@@ -64,6 +64,7 @@ class HttpTeakApi(
     private val writes = Mutex()
     private val live = LiveLibrary(root, httpClient, livePingMs)
     private val views: MutableSet<LiveView> = ConcurrentHashMap.newKeySet()
+    private val known = KnownAnswers()
 
     /** Whether the vault is telling the app of its changes. */
     @Volatile private var isLive = false
@@ -73,7 +74,12 @@ class HttpTeakApi(
     init {
         scope.launch { device.online.drop(1).filter { it }.collect { refresh() } }
         scope.launch { device.foreground.drop(1).filter { it }.collect { refresh() } }
-        scope.launch { sessionChanges.distinctUntilChanged().drop(1).collect { refresh() } }
+        scope.launch {
+            sessionChanges.distinctUntilChanged().drop(1).collect {
+                known.clear()
+                refresh()
+            }
+        }
         scope.launch {
             combine(sessionChanges, device.online, device.foreground) { account, online, foreground ->
                 account.takeIf { online && foreground }
@@ -88,6 +94,25 @@ class HttpTeakApi(
     override val authenticatedNow: Boolean get() = signedIn()
 
     fun refresh() = generation.update { it + 1 }
+
+    override fun known(request: V1Request): JsonElement? = known.at(generation.value, request)
+
+    /** The first pages of the lists read last, and the generation each was read in. */
+    private class KnownAnswers {
+        private val answers = object : LinkedHashMap<V1Request, Pair<Long, JsonElement>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<V1Request, Pair<Long, JsonElement>>) = size > KNOWN_ANSWERS
+        }
+
+        @Synchronized fun at(generation: Long, request: V1Request): JsonElement? =
+            answers[request]?.takeIf { it.first == generation }?.second
+
+        @Synchronized fun keep(generation: Long, request: V1Request, answer: JsonElement) {
+            if (request.operation != "listCards" || request.query.any { it.first == "cursor" }) return
+            answers[request] = generation to answer
+        }
+
+        @Synchronized fun clear() = answers.clear()
+    }
 
     /** How many of the vault's changes a view shows, and the answer the latest brought along, if any. */
     private class Told(val changes: Long, val answer: JsonObject? = null)
@@ -153,6 +178,7 @@ class HttpTeakApi(
             val started = now()
             val asAccount = signedIn()
             val outcome = if (brought != null) Result.success(brought) else read(request)
+            outcome.onSuccess { known.keep(asked, request, it) }
             updatedAt = (outcome.getOrNull() as? JsonObject)?.updatedAt() ?: Double.NEGATIVE_INFINITY
             val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) }) +
                 "|" + asAccount
@@ -283,6 +309,10 @@ class HttpTeakApi(
         const val AFTER_WRITE_WINDOW_MS = 20_000L
         const val RETRY_MS = 10_000L
         private const val CALL_TIMEOUT_MS = 30_000L
+
+        /** Enough for Home, its pinned cards, the folders read ahead and a few views opened since. */
+        private const val KNOWN_ANSWERS = 12
+
         private const val MAX_ANSWER_BYTES = 8 * 1024 * 1024
         private val JSON = "application/json".toMediaType()
         const val TEAK_CLIENT_HEADER = "Teak-Client"

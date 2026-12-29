@@ -68,10 +68,15 @@ import com.praveenjuge.teak.core.i18n.tr
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.UiText
 
+/** As many as Apple's Folders page reads. */
+private const val FOLDERS_READ_AHEAD = 4
+
 @Composable
 fun FoldersRoute(onOpenFolder: (String) -> Unit) {
     val viewModel: FoldersViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val likelyNext = state.folders.take(FOLDERS_READ_AHEAD).map(Folder::id)
+    LaunchedEffect(likelyNext) { viewModel.readAhead(likelyNext) }
     FoldersScreen(
         state = state,
         actions = FoldersActions(

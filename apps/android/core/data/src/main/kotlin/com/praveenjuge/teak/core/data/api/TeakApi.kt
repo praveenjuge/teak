@@ -37,6 +37,9 @@ interface TeakApi {
     /** A live view of a read: it reads again whenever something may have changed it. */
     fun subscribe(request: V1Request): Flow<Result<JsonElement>>
 
+    /** The last answer to a list's first page, unless something since then may have changed it. */
+    fun known(request: V1Request): JsonElement?
+
     /** A write, after the ones before it; then every live view reads again. */
     suspend fun write(request: V1Request): JsonElement
 

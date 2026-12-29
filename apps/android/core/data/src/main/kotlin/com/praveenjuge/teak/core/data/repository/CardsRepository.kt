@@ -66,10 +66,19 @@ data class CardQuery(
     val folderId: String? = null,
 )
 
+/** Every card, newest first: what Home opens with. */
+private val WHOLE_LIBRARY = CardQuery()
+
 enum class LibraryView(val wireName: String) { All("all"), Favorites("favorites"), Archive("archive"), Trash("trash") }
 
 interface CardsRepository {
     fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>>
+
+    /**
+     * What a view can open with while [page] reads it: its first page from earlier, or for some types or
+     * Favorites, the matching cards among the library's newest. Those come without a cursor.
+     */
+    fun known(query: CardQuery, numItems: Int): CardSummaryPage?
 
     fun card(id: String): Flow<Result<Card?>>
 
@@ -129,8 +138,28 @@ class DefaultCardsRepository @Inject constructor(
     private val outbox: Outbox,
     private val copies: OfflineCopies,
 ) : CardsRepository {
-    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
-        val params = buildList {
+    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> =
+        combine(api.subscribe(listCall(query, cursor, numItems)), outbox.pendingEdits) { result, pending ->
+            result.map { page -> page.withPending(pending, query.filters) }
+        }
+
+    override fun known(query: CardQuery, numItems: Int): CardSummaryPage? {
+        knownPage(query, numItems)?.let { return it }
+        val (favorites, types) = query.filters.let { it.favoritesOnly to it.types }
+        if (query.copy(filters = query.filters.copy(favoritesOnly = false, types = emptyList())) != WHOLE_LIBRARY) return null
+        val matching = knownPage(WHOLE_LIBRARY, numItems)?.page.orEmpty()
+            .filter { (types.isEmpty() || it.type in types) && (!favorites || it.isFavorited == true) }
+        return if (matching.isEmpty()) null else CardSummaryPage(matching, isDone = false)
+    }
+
+    private fun knownPage(query: CardQuery, numItems: Int): CardSummaryPage? {
+        val call = listCall(query, null, numItems)
+        val page = api.known(call.request)?.let { runCatching { call.decode(it) }.getOrNull() }
+        return page?.withPending(outbox.pendingEdits.value, query.filters)
+    }
+
+    private fun listCall(query: CardQuery, cursor: String?, numItems: Int) = V1.listCards(
+        buildList {
             add("limit" to numItems.toString())
             cursor?.let { add("cursor" to it) }
             addAll(query.filters.toListParams(query.search))
@@ -139,11 +168,8 @@ class DefaultCardsRepository @Inject constructor(
                 add("createdAfter" to it.start.toLong().toString())
                 add("createdBefore" to (it.endExclusive.toLong() - 1).toString())
             }
-        }
-        return combine(api.subscribe(V1.listCards(params)), outbox.pendingEdits) { result, pending ->
-            result.map { page -> page.withPending(pending, query.filters) }
-        }
-    }
+        },
+    )
 
     override fun card(id: String): Flow<Result<Card?>> {
         val shown = flow {

@@ -62,6 +62,10 @@ class FakeCardsRepository : CardsRepository {
         }
     }
 
+    var known: Map<CardQuery, CardSummaryPage> = emptyMap()
+
+    override fun known(query: CardQuery, numItems: Int): CardSummaryPage? = known[query]
+
     override fun card(id: String): Flow<Result<Card?>> = cards.map { Result.success(it[id]) }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) = write("favorite:$id:$favorite", id) {

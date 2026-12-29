@@ -147,6 +147,22 @@ class HttpTeakApiTest {
     }
 
     @Test
+    fun `a list's first page stays known until a write, and only then`() = runBlocking {
+        answering { _, _ -> json("""{"items":[],"pageInfo":{"hasMore":false,"nextCursor":null}}""") }
+        val api = api()
+        val folder = V1.listCards(listOf("folder" to "f1"))
+        assertNull(api.known(folder.request))
+
+        api.subscribe(folder).first().getOrThrow()
+        api.send(V1.recordCardOpened("c1"))
+        assertTrue(api.known(folder.request) != null)
+        assertNull(api.known(V1.listCards(listOf("folder" to "f2")).request))
+
+        api.send(V1.deleteCard("c1"))
+        assertNull(api.known(folder.request))
+    }
+
+    @Test
     fun `an expired token is refreshed once and the call sent again`() = runBlocking {
         val auth = ConcurrentLinkedQueue<String?>()
         answering { _, request ->

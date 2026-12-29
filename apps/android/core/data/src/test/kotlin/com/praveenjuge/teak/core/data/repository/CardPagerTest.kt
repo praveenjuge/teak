@@ -45,6 +45,7 @@ class CardPagerTest {
             return flowOf(Result.success(CardSummaryPage(listOf(Card2), isDone = true)))
         }
 
+        override fun known(query: CardQuery, numItems: Int): CardSummaryPage? = null
         override fun card(id: String): Flow<Result<Card?>> = error("unused")
         override suspend fun setFavorite(id: String, favorite: Boolean) = error("unused")
         override suspend fun moveToTrash(id: String) = error("unused")
@@ -212,6 +213,38 @@ class CardPagerTest {
             assertEquals(listOf("card_0", "card_1"), pager.state.value.cards.map { it.id })
             assertTrue(pager.state.value.isDone)
         }
+
+    @Test
+    fun `a view opens with the cards already known, and reads on once it has its cursor`() = runTest(UnconfinedTestDispatcher()) {
+        val first = MutableSharedFlow<Result<CardSummaryPage>>()
+        val reads = mutableListOf<String?>()
+        val repository = object : CardsRepository by DeployedRepository() {
+            override fun known(query: CardQuery, numItems: Int) =
+                CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false).takeIf { query.folderId != null }
+
+            override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+                reads += cursor
+                return if (cursor == null) first else flowOf(Result.success(CardSummaryPage(listOf(DeployedRepository.Card2), isDone = true)))
+            }
+        }
+        val pager = CardPager(repository, backgroundScope)
+
+        pager.load(CardQuery(folderId = "f1"))
+        assertEquals(listOf("card_1"), pager.state.value.cards.map { it.id })
+        assertFalse(pager.state.value.isLoading || pager.state.value.showsOtherQuery || pager.state.value.isDone)
+        pager.loadMore()
+        assertEquals(listOf<String?>(null), reads)
+
+        first.emit(Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false, continueCursor = "c1")))
+        assertEquals(listOf(null, "c1"), reads)
+        assertEquals(listOf("card_1", "card_2"), pager.state.value.cards.map { it.id })
+
+        pager.refresh()
+        assertTrue(pager.state.value.isRefreshing)
+        first.emit(Result.success(CardSummaryPage(listOf(DeployedRepository.Card2), isDone = true)))
+        assertFalse(pager.state.value.isRefreshing)
+        assertEquals(listOf("card_2"), pager.state.value.cards.map { it.id })
+    }
 
     @Test
     fun `other page errors are still shown`() = runTest(UnconfinedTestDispatcher()) {

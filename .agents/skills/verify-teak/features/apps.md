@@ -107,6 +107,7 @@ Preconditions:
 Steps:
 
 - **Sort.** Every order matches the web; "Shuffle" reorders each time; end on "Newest first".
+- **Opens with cards.** Wait on Folders, then open one of the first four: its cards show with no loading state. The "Favorites" and type chips start with the matches among Home's newest, then fill in.
 - **Pin.** Long-press a tile → "Pin to top": a "Pinned" row above Home's grid; searching, a chip, another sort or a folder hides it. A 13th pin is refused.
 - **Archive.** The "Archive" chip titles the view. Long-press "Archived design note" → "Unarchive": "Returned 1 card to the library" with "Undo".
 - **Bulk.** "Select cards", two tiles, "More actions" → "Add tags…" → `verify-<run-id>`: "Added tags to 2 cards". "Add to folder…" → new name → "Create folder “…”".

@@ -15,6 +15,7 @@ import com.praveenjuge.teak.core.data.params
 import com.praveenjuge.teak.core.model.BulkAction
 import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardFieldChange
+import com.praveenjuge.teak.core.model.CardSort
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.CreatedAtRange
 import com.praveenjuge.teak.core.model.LibraryFilters
@@ -102,6 +103,30 @@ class DefaultCardsRepositoryTest {
         assertEquals(listOf("#FF0000"), card.colors)
         assertEquals("abc", page.continueCursor)
         assertFalse(page.isDone)
+    }
+
+    @Test
+    fun `types and Favorites open with the matching newest cards, counting edits not sent yet`() = runTest {
+        fun card(id: String, type: String, favorited: Boolean = false) =
+            V1Answers.card(id, type, buildJsonObject { put("isFavorited", favorited) })
+        api.responses["listCards"] = {
+            page(card("c1", "text"), card("c2", "link", favorited = true), card("c3", "link"), card("c4", "image"), nextCursor = "abc")
+        }
+        repository.page(CardQuery(), null, 20).first()
+        api.known = mapOf(api.calls.single() to api.responses.getValue("listCards")(api.calls.single()))
+        outbox.add(listOf(OutboxItem.Edit("e1", "c4", CardFieldChange.Favorite(true))))
+        fun known(filters: LibraryFilters, search: String = "") = repository.known(CardQuery(search, filters = filters), 20)
+
+        val favorites = known(LibraryFilters(favoritesOnly = true))
+        assertEquals(listOf("c2", "c4"), favorites?.page?.map { it.id })
+        assertEquals(false to null, favorites?.isDone to favorites?.continueCursor)
+        assertEquals(listOf("c2", "c3"), known(LibraryFilters(types = listOf(CardType.Link)))?.page?.map { it.id })
+        assertEquals("abc", known(LibraryFilters.Empty)?.continueCursor)
+
+        assertNull(known(LibraryFilters(types = listOf(CardType.Video))), "no match isn't an empty view")
+        assertNull(known(LibraryFilters(favoritesOnly = true, sort = CardSort.Oldest)), "the newest don't start another order")
+        assertNull(known(LibraryFilters(archivedOnly = true)))
+        assertNull(known(LibraryFilters(favoritesOnly = true), search = "figma"))
     }
 
     @Test

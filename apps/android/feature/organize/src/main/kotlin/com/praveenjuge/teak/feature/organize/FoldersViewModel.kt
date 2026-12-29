@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.api.teakText
+import com.praveenjuge.teak.core.data.repository.CardPager
+import com.praveenjuge.teak.core.data.repository.CardQuery
+import com.praveenjuge.teak.core.data.repository.CardsRepository
 import com.praveenjuge.teak.core.data.repository.FoldersRepository
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.UiText
@@ -12,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -54,6 +58,7 @@ data class FoldersUiState(
 @HiltViewModel
 class FoldersViewModel @Inject constructor(
     private val repository: FoldersRepository,
+    private val cards: CardsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FoldersUiState())
     val state: StateFlow<FoldersUiState> = _state.asStateFlow()
@@ -79,6 +84,15 @@ class FoldersViewModel @Inject constructor(
                 )
             }
         }.launchIn(viewModelScope)
+    }
+
+    /** Reads the cards of these folders, one after another, so opening one shows them at once. */
+    suspend fun readAhead(folderIds: List<String>) {
+        for (id in folderIds) {
+            val query = CardQuery(folderId = id)
+            if (cards.known(query, CardPager.PAGE_SIZE) != null) continue
+            if (cards.page(query, null, CardPager.PAGE_SIZE).first().isFailure) return
+        }
     }
 
     fun open(editor: FolderEditor) = _state.update { it.copy(editor = editor, editorError = null) }

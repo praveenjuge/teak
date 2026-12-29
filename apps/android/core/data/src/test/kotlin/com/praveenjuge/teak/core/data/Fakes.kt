@@ -51,6 +51,10 @@ class FakeTeakApi : TeakApi {
         )
     }
 
+    var known: Map<V1Request, JsonElement> = emptyMap()
+
+    override fun known(request: V1Request): JsonElement? = known[request]
+
     override suspend fun write(request: V1Request): JsonElement {
         if (offline || dropsMidCall) throw offlineException()
         calls += request

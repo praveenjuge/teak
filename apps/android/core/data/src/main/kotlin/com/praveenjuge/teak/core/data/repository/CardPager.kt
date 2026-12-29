@@ -39,6 +39,9 @@ class CardPager(
     private var refreshing = false
     private var restartedForCursor = false
 
+    /** Whether more was asked for while the first page was still without its cursor. */
+    private var wantsMore = false
+
     private var previous: List<CardSummary> = emptyList()
 
     private var shownQuery: CardQuery? = null
@@ -49,7 +52,7 @@ class CardPager(
         query = newQuery
         refreshing = false
         restartedForCursor = false
-        restart()
+        restart(repository.known(newQuery, pageSize))
     }
 
     fun refresh() {
@@ -61,7 +64,11 @@ class CardPager(
     fun loadMore() {
         val last = slots.lastOrNull()?.page ?: return
         val next = last.continueCursor
-        if (last.isDone || next == null) return
+        if (last.isDone) return
+        if (next == null) {
+            wantsMore = true
+            return
+        }
         subscribe(Slot(next))
     }
 
@@ -74,11 +81,13 @@ class CardPager(
         subscribe(Slot(slot.cursor))
     }
 
-    private fun restart() {
+    /** Reads the view from its top, showing [known] until the answer comes. */
+    private fun restart(known: CardSummaryPage? = null) {
+        wantsMore = false
         previous = _state.value.cards
         slots.forEach { it.job?.cancel() }
         slots.clear()
-        subscribe(Slot(null))
+        subscribe(Slot(null, page = known))
     }
 
     private fun subscribe(slot: Slot) {
@@ -103,6 +112,10 @@ class CardPager(
                 }.onFailure { slot.error = it }
                 if (slot === slots.firstOrNull()) refreshing = false
                 publish()
+                if (wantsMore && slot.page?.continueCursor != null) {
+                    wantsMore = false
+                    loadMore()
+                }
             }
         }
     }

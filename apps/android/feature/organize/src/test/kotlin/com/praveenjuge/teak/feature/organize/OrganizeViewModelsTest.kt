@@ -1,6 +1,8 @@
 package com.praveenjuge.teak.feature.organize
 
 import com.praveenjuge.teak.core.data.api.TeakException
+import com.praveenjuge.teak.core.data.repository.CardQuery
+import com.praveenjuge.teak.core.model.CardSummaryPage
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
 import com.praveenjuge.teak.core.model.TagCount
@@ -8,6 +10,7 @@ import com.praveenjuge.teak.core.model.TagOperationKind
 import com.praveenjuge.teak.core.model.TagOperationStatus
 import com.praveenjuge.teak.core.model.TagSummary
 import com.praveenjuge.teak.core.model.UiText
+import com.praveenjuge.teak.core.testing.FakeCardsRepository
 import com.praveenjuge.teak.core.testing.FakeFoldersRepository
 import com.praveenjuge.teak.core.testing.FakeTagsRepository
 import com.praveenjuge.teak.core.testing.MainDispatcherRule
@@ -26,10 +29,11 @@ class OrganizeViewModelsTest {
 
     private val folders = FakeFoldersRepository()
     private val tags = FakeTagsRepository()
+    private val cards = FakeCardsRepository()
 
     @Test
     fun `a smart folder needs a search, and saves it`() = runTest {
-        val viewModel = FoldersViewModel(folders)
+        val viewModel = FoldersViewModel(folders, cards)
         viewModel.open(FolderEditor.New(smart = true))
         viewModel.save("Design links", query = " ")
         assertEquals(UiText.of("errors.folders.EMPTY_QUERY"), viewModel.state.value.editorError)
@@ -43,7 +47,7 @@ class OrganizeViewModelsTest {
     @Test
     fun `the server's reason shows in the folder dialog, in the app's language`() = runTest {
         folders.error = TeakException("CONFLICT", "A folder with this name already exists")
-        val viewModel = FoldersViewModel(folders)
+        val viewModel = FoldersViewModel(folders, cards)
         viewModel.open(FolderEditor.New(smart = false))
         viewModel.save("Reading", query = null)
         advanceUntilIdle()
@@ -56,9 +60,16 @@ class OrganizeViewModelsTest {
     }
 
     @Test
+    fun `folders are read ahead, except ones already known`() = runTest {
+        cards.known = mapOf(CardQuery(folderId = "f1") to CardSummaryPage(emptyList(), isDone = true))
+        FoldersViewModel(folders, cards).readAhead(listOf("f1", "f2", "f3"))
+        assertEquals(listOf("f2", "f3"), cards.queries.map { it.folderId })
+    }
+
+    @Test
     fun `folders that fail to load can be tried again`() = runTest {
         folders.loadError = TeakException("OFFLINE", "offline")
-        val viewModel = FoldersViewModel(folders)
+        val viewModel = FoldersViewModel(folders, cards)
         advanceUntilIdle()
         assertTrue(viewModel.state.value.failed)
 
@@ -72,7 +83,7 @@ class OrganizeViewModelsTest {
 
     @Test
     fun `a folder name is saved trimmed`() = runTest {
-        val viewModel = FoldersViewModel(folders)
+        val viewModel = FoldersViewModel(folders, cards)
         viewModel.open(FolderEditor.New(smart = true))
         viewModel.save("  Design  ", query = "  tag:design ")
         advanceUntilIdle()
@@ -82,7 +93,7 @@ class OrganizeViewModelsTest {
     @Test
     fun `deleting a folder can be undone`() = runTest {
         folders.all.value = listOf(Folder(id = "f1", name = "Reading"))
-        val viewModel = FoldersViewModel(folders)
+        val viewModel = FoldersViewModel(folders, cards)
         viewModel.delete(folders.all.value.single())
         advanceUntilIdle()
         val note = viewModel.state.value.note!!
