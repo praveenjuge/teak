@@ -299,6 +299,29 @@ describe("media links", () => {
     })
   );
 
+  it.live("gives a GIF the grid's light copy of itself as its thumbnail", () =>
+    Effect.gen(function* () {
+      const fileKey = `${prefix}/k1/file/cat.gif`;
+      const file = (mimeType: string) =>
+        doc("cards", {
+          type: "video",
+          content: "",
+          createdAt: 1,
+          updatedAt: 1,
+          fileKey,
+          fileMetadata: { fileName: "cat", fileSize: 9, mimeType },
+        });
+      const gif = file("image/gif");
+      const video = file("video/mp4");
+      yield* world.put("cards", [gif, video]);
+      const card = (cardId: string) => read("getCard", "", { cardId });
+      const shown = yield* card(gif.id);
+      expect(shown.body.thumbnailUrl).toContain("/grid/");
+      expect(shown.body.thumbnailUrl).toContain(encodeURIComponent(fileKey));
+      expect((yield* card(video.id)).body.thumbnailUrl ?? null).toBeNull();
+    })
+  );
+
   it.live("refuses a link that isn't one of the card's files", () =>
     Effect.gen(function* () {
       const cardId = yield* putImage();

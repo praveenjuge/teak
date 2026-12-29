@@ -139,6 +139,12 @@ interface CardStorageKeys {
   thumbnailOverrideKey?: string;
 }
 
+/** A GIF is its own still: the grid's copy of it moves, and is far lighter. */
+const animationKey = (card: CardDoc): string | undefined =>
+  card.type === "video" && card.fileMetadata?.mimeType === "image/gif"
+    ? card.fileKey
+    : undefined;
+
 export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
   env: ReadEnv,
   cards: CardDoc[],
@@ -156,9 +162,10 @@ export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
       }
       keys.fileKey = card.fileKey;
     }
-    if (card.thumbnailKey) {
-      gridImageKeys.add(card.thumbnailKey);
-      keys.thumbnailKey = card.thumbnailKey;
+    const thumbnailKey = card.thumbnailKey ?? animationKey(card);
+    if (thumbnailKey) {
+      gridImageKeys.add(thumbnailKey);
+      keys.thumbnailKey = thumbnailKey;
     }
     if (card.scrubKey && card.fileMetadata?.scrub) {
       storageKeys.add(card.scrubKey);

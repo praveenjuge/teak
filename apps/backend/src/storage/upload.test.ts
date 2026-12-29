@@ -119,6 +119,45 @@ describe("signed single-file uploads", () => {
       })
   );
 
+  it.live("starts the renderer while a video comes in, and only then", () =>
+    Effect.gen(function* () {
+      const asked: string[] = [];
+      const worldEnv = {
+        ...env(),
+        MEDIA_RENDERER: {
+          get: () => ({
+            fetch: (request: Request) => {
+              asked.push(new URL(request.url).pathname);
+              return Promise.resolve(Response.json({}));
+            },
+          }),
+          idFromName: (name: string) => ({ name }),
+        },
+      } as unknown as Env;
+      const bytes = new TextEncoder().encode("x");
+      const send = Effect.fnUntraced(function* (
+        contentType: string,
+        overrides?: Record<string, string>
+      ) {
+        const request = yield* signedUploadRequest(
+          bytes,
+          { contentType },
+          overrides
+        );
+        yield* Effect.promise(() =>
+          worker.fetch(request, worldEnv, {
+            waitUntil: () => undefined,
+          } as never)
+        );
+      });
+      yield* send("image/png");
+      yield* send("video/mp4", { sig: "0".repeat(64) });
+      expect(asked).toEqual([]);
+      yield* send("video/mp4");
+      expect(asked).toEqual(["/health"]);
+    })
+  );
+
   it.live("rejects expired signatures", () =>
     Effect.gen(function* () {
       const awaited1 = yield* signedUploadRequest(

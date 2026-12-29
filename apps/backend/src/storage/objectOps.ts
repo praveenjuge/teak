@@ -6,6 +6,7 @@ import {
 import { Clock, Data, Effect, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { freezeObject } from "../deletionGate/deletionGate";
+import { indexFirst } from "../media/faststart";
 import { InvalidOpInput, OpFailure } from "../ops/opFailure";
 import {
   ObjectKey,
@@ -207,8 +208,17 @@ export const uploadFinalized = (
       yield* r2(sourceKey, () => source.body.cancel());
       return yield* new OpFailure("source_changed");
     }
+    const reordered = yield* indexFirst(env.BUCKET, {
+      contentType: source.httpMetadata?.contentType,
+      etag: source.etag,
+      key: sourceKey,
+      size: source.size,
+    });
+    if (reordered) {
+      yield* r2(sourceKey, () => source.body.cancel());
+    }
     let content: string | undefined;
-    let body: ReadableStream | Uint8Array = source.body;
+    let body: ReadableStream | Uint8Array = reordered ?? source.body;
     if (request.readText) {
       const bytes = new Uint8Array(
         yield* Effect.tryPromise({

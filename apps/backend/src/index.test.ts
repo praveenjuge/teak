@@ -788,7 +788,7 @@ describe("Workers Cache file reads", () => {
       yield* settled;
       made.length = 0;
       const bucket = env_.BUCKET as unknown as FakeBucket;
-      bucket.failKeys.add(key);
+      bucket.get = () => new Promise(() => undefined) as never;
       const second = yield* get(url, { range: "bytes=4-7" });
       expect(second.status).toBe(206);
       expect(

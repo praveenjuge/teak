@@ -77,6 +77,23 @@ describe("Containers", () => {
     })
   );
 
+  it.effect("a probe starts the instance the next job goes to", () =>
+    Effect.gen(function* () {
+      const { namespace, seen } = fakeNamespace(() => new Response("ok"));
+      const containers = Containers.make({
+        MEDIA_RENDERER: namespace,
+        MEDIA_RENDERER_INSTANCES: "4",
+      });
+      yield* TestClock.adjust(WARM_START_WINDOW_MS);
+      yield* containers.probe("renderer", "/health", 1000);
+      yield* containers.post("renderer", post("/frame"));
+      expect(seen).toEqual([
+        "renderer-1 GET /health",
+        "renderer-1 POST /frame",
+      ]);
+    })
+  );
+
   it.live("post fails as unavailable without the binding", () =>
     Effect.gen(function* () {
       const containers = Containers.make({});

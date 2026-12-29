@@ -97,7 +97,7 @@ export const serveFiles = Effect.fnUntraced(function* (
     if (requestMethod !== "PUT") {
       return methodNotAllowed(request, "PUT");
     }
-    return yield* handleMultipartPart(request, env, url);
+    return yield* handleMultipartPart(request, env, url, ctx);
   }
 
   if (url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`)) {
@@ -160,16 +160,15 @@ export const serveFiles = Effect.fnUntraced(function* (
     return refusal;
   }
 
-  // A GET goes through the cached entrypoint (fileReads.ts), a range only when
-  // a copy is kept. A HEAD, a revalidation or an export is served here.
+  // A GET goes through the cached entrypoint (fileReads.ts), a range there and
+  // to R2 at once. A HEAD, a revalidation or an export is served here.
   const fileReads = cachedFileReads(ctx);
   const read = fileReads ? cachedObjectRead(request, key) : null;
-  if (fileReads && read === "whole") {
-    return yield* cachedRead(fileReads, request);
+  const direct = serveObject(request, env, ctx, key);
+  if (!(fileReads && read)) {
+    return yield* direct;
   }
-  const range =
-    fileReads && read === "range"
-      ? yield* cachedRange(fileReads, request, ctx)
-      : null;
-  return range ?? (yield* serveObject(request, env, ctx, key));
+  return read === "whole"
+    ? yield* cachedRead(fileReads, request)
+    : yield* cachedRange(fileReads, request, direct, ctx);
 });

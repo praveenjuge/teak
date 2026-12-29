@@ -1,7 +1,8 @@
-import { Context, Effect, Layer, Random } from "effect";
+import { Context, Effect, Layer } from "effect";
 import {
   type ContainerError,
   type ContainerPool,
+  containerInstanceOrder,
   containerPoolSize,
   type PoolRequest,
   poolPost,
@@ -54,16 +55,12 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
     random?: Effect.Effect<number>
   ): ContainersShape => {
     const pools = poolsFor(env);
-    // The renderer takes one job at a time, so its callers spread out; the
-    // fetcher takes several, so they share the instance that's already awake.
+    // Callers go to the instance that's already awake; a busy one, such as a
+    // renderer with a job, passes them on.
+    const startAt = (host: ContainerHost) =>
+      random ?? warmStart(pools[host].size);
     const postTo = (host: ContainerHost, request: PoolRequest) =>
-      host === "fetcher"
-        ? poolPost(
-            pools.fetcher,
-            request,
-            random ?? warmStart(pools.fetcher.size)
-          )
-        : poolPost(pools.renderer, request, random ?? Random.next);
+      poolPost(pools[host], request, startAt(host));
     return {
       post: (host, request) =>
         postTo(host, request).pipe(
@@ -72,17 +69,25 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
           })
         ),
       probe: (host, path, timeoutMs) => {
-        const { namespace } = pools[host];
+        const { namespace, size } = pools[host];
         if (!namespace) {
           return Effect.succeed(undefined);
         }
-        return Effect.tryPromise(() =>
-          namespace.get(namespace.idFromName(`${host}-0`)).fetch(
-            new Request(`http://${host}${path}`, {
-              signal: AbortSignal.timeout(timeoutMs),
+        return startAt(host).pipe(
+          Effect.flatMap((start) =>
+            Effect.tryPromise(() => {
+              const [name = `${host}-0`] = containerInstanceOrder(
+                size,
+                start,
+                host
+              );
+              return namespace.get(namespace.idFromName(name)).fetch(
+                new Request(`http://${host}${path}`, {
+                  signal: AbortSignal.timeout(timeoutMs),
+                })
+              );
             })
-          )
-        ).pipe(
+          ),
           Effect.orElseSucceed(() => undefined),
           Effect.withSpan(`Containers.${host}.probe`, {
             attributes: { "container.path": path },

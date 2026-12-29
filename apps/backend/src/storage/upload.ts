@@ -4,6 +4,7 @@ import type { AppUrlEnv } from "../backend/reads/appUrl";
 import { madeCardFields } from "../backend/uploads/owner";
 import { ObjectWriteBlockedError } from "../deletionGate/deletionGate";
 import { errorMessage } from "../errors";
+import { type RendererEnv, wakeRendererFor } from "../media/rendererClient";
 import {
   type FilesErrorCode,
   filesErrorEnvelope,
@@ -16,7 +17,7 @@ import { uuidUnsafe } from "../services/crypto";
 import { log } from "../services/logging";
 import { Vaults } from "../services/vaults";
 
-export interface UploadEnv {
+export interface UploadEnv extends RendererEnv {
   BUCKET: R2Bucket;
   FILES_SIGNING_SECRET: string;
 }
@@ -92,12 +93,13 @@ export const handleSignedUpload = (
   env: UploadEnv & AppUrlEnv,
   url: URL,
   ctx: Pick<ExecutionContext, "waitUntil">
-) => outlivingClient(takeSignedUpload(request, env, url), ctx);
+) => outlivingClient(takeSignedUpload(request, env, url, ctx), ctx);
 
 const takeSignedUpload = Effect.fnUntraced(function* (
   request: Request,
   env: UploadEnv & AppUrlEnv,
-  url: URL
+  url: URL,
+  ctx: Pick<ExecutionContext, "waitUntil">
 ) {
   const requestId =
     request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? uuidUnsafe();
@@ -140,6 +142,7 @@ const takeSignedUpload = Effect.fnUntraced(function* (
     );
   }
 
+  wakeRendererFor(contentType, env, ctx);
   const body = request.body;
   // Pass the original fixed-length stream straight to R2; wrapping it would
   // drop the runtime's known-length metadata and break direct uploads.

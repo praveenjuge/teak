@@ -1,5 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Data, Effect, Random, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
@@ -259,7 +259,7 @@ export const rendererJob = (
 export const renderer = (
   env: RendererEnv,
   job: RendererJob,
-  random: Effect.Effect<number> = Random.next
+  random?: Effect.Effect<number>
 ): Effect.Effect<RendererResult, RendererError> =>
   rendererJob(job).pipe(Effect.provide(Containers.layer(env, random)));
 
@@ -288,3 +288,17 @@ export const rendererHealth = (
       rendererProtocol: protocol,
     };
   }).pipe(Effect.provide(Containers.layer(env)));
+
+/**
+ * Starts the renderer while a video is still on its way in: a cold one takes
+ * seconds, and the video's still waits for it.
+ */
+export const wakeRendererFor = (
+  contentType: string | null | undefined,
+  env: RendererEnv,
+  ctx: Pick<ExecutionContext, "waitUntil">
+): void => {
+  if (contentType?.startsWith("video/") && env.MEDIA_RENDERER) {
+    ctx.waitUntil(Effect.runPromise(rendererHealth(env)));
+  }
+};

@@ -2,6 +2,7 @@ import { Effect, Result } from "effect";
 import { ObjectWriteBlockedError } from "../deletionGate/deletionGate";
 import { errorMessage } from "../errors";
 import type { CoreEnv } from "../index";
+import { wakeRendererFor } from "../media/rendererClient";
 import { multipartPartLimit, multipartPartUrlCheck } from "../protocol";
 import { readSecret, settings } from "../services/config";
 import {
@@ -14,7 +15,8 @@ import {
 export const handleMultipartPart = Effect.fnUntraced(function* (
   request: Request,
   env: CoreEnv,
-  url: URL
+  url: URL,
+  ctx: Pick<ExecutionContext, "waitUntil">
 ) {
   const requestId = requestIdOf(request);
   const part = yield* multipartPartUrlCheck(
@@ -48,6 +50,9 @@ export const handleMultipartPart = Effect.fnUntraced(function* (
       "Multipart part size is invalid",
       413
     );
+  }
+  if (partNumber === 1) {
+    wakeRendererFor(request.headers.get("content-type"), env, ctx);
   }
   const body = request.body;
   // Pass the original fixed-length request stream to R2. Wrapping it in a
