@@ -9,7 +9,6 @@ import { testGlobal } from "../test/storage";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { type WatchedD1, watchedD1 } from "../test/watchedD1";
 import { writeV1 } from "../test/writeCalls";
-import { writeMeta } from "../vault/meta";
 
 // D1 can be a continent away from the vault, so an everyday edit must not
 // wait for it, nor stop when it is down. A write that starts asking D1 again
@@ -62,20 +61,17 @@ describe("an everyday write", () => {
     );
   }
 
-  it.live("a keyed save asks D1 nothing a day after the vault's first", () =>
+  it.live("a keyed save asks D1 nothing, from the vault's first key on", () =>
     Effect.gen(function* () {
       const save = (key: string) =>
         writeV1(world, "createCard", {
           body: { content: `Saved with ${key}` },
           idempotencyKey: key,
         });
-      yield* save("first");
-      yield* writeMeta(world.stores.vault, "idempotency_since", "1");
-      d1.asked = 0;
       d1.down = true;
-      const saved = yield* save("second");
+      const saved = yield* save("first");
       expect(saved.status).toBe(200);
-      expect((yield* save("second")).body).toEqual(saved.body);
+      expect((yield* save("first")).body).toEqual(saved.body);
       expect(d1.asked).toBe(0);
     })
   );

@@ -38,7 +38,6 @@ const schedule = (name: string, cron: string): JobSchedule => ({ cron, name });
 
 const EVERY_TICK = schedule("every-tick", BACKEND_TICK);
 const HOURLY_30 = schedule("hourly-30", "30 * * * *");
-const HOURLY_45 = schedule("hourly-45", "45 * * * *");
 const EVERY_6H = schedule("every-6h", "0 1,7,13,19 * * *");
 const DAILY_01 = schedule("daily-01", "0 1 * * *");
 const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
@@ -210,34 +209,6 @@ export const resumeVaultSweep = Effect.fn("resumeVaultSweep")(function* () {
   );
 });
 
-const IDEMPOTENCY_BATCH = 500;
-const IDEMPOTENCY_MAX_BATCHES = 20;
-
-/**
- * `startIdempotencyCleanup`: expired `/v1` idempotency keys go from D1, which
- * has only those from before vaults kept their own (cards/v1/idempotency.ts).
- */
-export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
-  function* () {
-    const now = yield* Clock.currentTimeMillis;
-    const { sql } = yield* GlobalDatabase;
-    let deleted = 0;
-    for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
-      // One statement: a key renewed by a new request meanwhile is kept.
-      const gone = yield* asGlobalFailure(
-        sql<{
-          id: string;
-        }>`DELETE FROM api_idempotency_keys WHERE id IN (SELECT id FROM api_idempotency_keys WHERE expires_at < ${now} LIMIT ${IDEMPOTENCY_BATCH}) RETURNING id`
-      );
-      deleted += gone.length;
-      if (gone.length < IDEMPOTENCY_BATCH) {
-        break;
-      }
-    }
-    return deleted;
-  }
-);
-
 const HOUR_MS = 60 * 60 * 1000;
 
 /** `listWorkosAuthFailures`: WorkOS's failed sign-ins in a range. */
@@ -339,11 +310,6 @@ export const CRON_JOBS: readonly CronJob[] = [
     name: "vault-sweep-resume",
     schedule: EVERY_TICK,
     run: () => resumeVaultSweep(),
-  },
-  {
-    name: "idempotency-cleanup",
-    schedule: HOURLY_45,
-    run: () => cleanUpIdempotencyKeys(),
   },
   {
     name: "sweep-stale-pending-uploads",

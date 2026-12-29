@@ -6,7 +6,6 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
-import { sha256Hex } from "../../../services/crypto";
 import { failureText } from "../../../test/effects";
 import { testGlobal } from "../../test/storage";
 import {
@@ -179,75 +178,6 @@ describe("a keyed save", () => {
         status: 200,
         body: "done",
       });
-    })
-  );
-});
-
-describe("a key D1 holds from before vaults kept their own", () => {
-  const BEFORE = {
-    appUrl: "https://teakvault.com/app/?card=card_before",
-    cardId: "card_before",
-    status: "created",
-  };
-  const putInD1 = Effect.fnUntraced(function* (
-    key: string,
-    fields: { expiresAt: number; state: "completed" | "pending" }
-  ) {
-    const { sql } = world.stores.global;
-    yield* sql`INSERT INTO api_idempotency_keys ${sql.insert({
-      created_at: 1,
-      creation_time: 1,
-      expires_at: fields.expiresAt,
-      id: key,
-      key_hash: yield* sha256Hex(`${TEAK_USER}:${key}`),
-      method: "POST",
-      path: "/v1/cards",
-      request_hash: yield* sha256Hex(
-        JSON.stringify({
-          body: { content: "From before" },
-          method: "POST",
-          path: "/v1/cards",
-        })
-      ),
-      response_body: JSON.stringify(BEFORE),
-      response_status: 200,
-      state: fields.state,
-      updated_at: 1,
-      user_id: TEAK_USER,
-    })}`;
-  });
-
-  it.live("is honoured until it expires", () =>
-    Effect.gen(function* () {
-      const later = Date.now() + 60_000;
-      yield* putInD1("done", { expiresAt: later, state: "completed" });
-      yield* putInD1("cut-off", { expiresAt: later, state: "pending" });
-      yield* putInD1("expired", { expiresAt: 1, state: "completed" });
-      expect((yield* save("From before", "done")).body).toEqual(BEFORE);
-      expect((yield* save("Another", "done")).body.code).toBe("CONFLICT");
-      expect((yield* save("From before", "cut-off")).body.code).toBe(
-        "IN_PROGRESS"
-      );
-      expect(cardCount()).toBe(0);
-      expect((yield* save("From before", "expired")).body.status).toBe(
-        "created"
-      );
-      // Still honoured once the vault has kept a key of its own.
-      expect((yield* save("From before", "done")).body.cardId).toBe(
-        "card_before"
-      );
-      expect(cardCount()).toBe(1);
-    })
-  );
-
-  it.live("stops the save when D1 can't say", () =>
-    Effect.gen(function* () {
-      yield* save("Wakes the vault", "warm-up");
-      d1.down = true;
-      expect((yield* save("Unsure", "maybe-old")).status).toBe(500);
-      expect(cardCount()).toBe(1);
-      d1.down = false;
-      expect((yield* save("Unsure", "maybe-old")).status).toBe(200);
     })
   );
 });

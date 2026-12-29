@@ -14,7 +14,6 @@ import { failed, until } from "../../test/effects";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
-import { fakeD1, migratedGlobalDb } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -44,7 +43,6 @@ import {
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import {
   CRON_JOBS,
-  cleanUpIdempotencyKeys,
   cronOf,
   dueVaultSweeps,
   resumeVaultSweep,
@@ -892,45 +890,6 @@ describe("sweeps", () => {
     })
   );
 
-  it.live("deletes expired idempotency keys at a quarter to", () =>
-    Effect.gen(function* () {
-      const keys = () =>
-        GlobalDatabase.use(
-          ({ sql }) =>
-            sql<{ id: string }>`SELECT id FROM api_idempotency_keys ORDER BY id`
-        );
-      const putKey = (id: string, expiresAt: number) =>
-        GlobalDatabase.use(
-          ({ sql }) =>
-            sql`INSERT INTO api_idempotency_keys ${sql.insert({
-              created_at: 1,
-              creation_time: 1,
-              expires_at: expiresAt,
-              id,
-              key_hash: id,
-              method: "POST",
-              path: "/v1/cards",
-              request_hash: "hash",
-              response_body: "null",
-              response_status: 0,
-              state: "pending",
-              updated_at: 1,
-              user_id: TEAK_USER,
-            })}`
-        );
-      yield* Effect.gen(function* () {
-        yield* putKey("expired", 1);
-        yield* putKey("kept", Date.now() + 60_000);
-        const env = {} as unknown as Parameters<typeof runCrons>[0];
-        const ctx = { waitUntil: () => undefined };
-        yield* runCrons(env, Date.UTC(2026, 11, 7, 3, 0), ctx);
-        expect(yield* keys()).toHaveLength(2);
-        yield* runCrons(env, Date.UTC(2026, 11, 7, 3, 45), ctx);
-        expect(yield* keys()).toEqual([{ id: "kept" }]);
-      }).pipe(Effect.provide(cronLayer()));
-    })
-  );
-
   it.live("deletes cards Trash kept past its retention", () =>
     Effect.gen(function* () {
       const old = yield* createCard({ content: "Old", cardType: "text" });
@@ -983,38 +942,6 @@ describe("sweeps", () => {
       expect(
         documents(world, vault.semanticSearchResults).map((row) => row.key)
       ).toEqual(["b"]);
-    })
-  );
-});
-
-describe("the expired idempotency key clean-up", () => {
-  it.live("deletes each batch with one statement and keeps live keys", () =>
-    Effect.gen(function* () {
-      const sqlite = migratedGlobalDb();
-      const add = sqlite.prepare(
-        "INSERT INTO api_idempotency_keys (id, creation_time, user_id, key_hash, method, path, request_hash, state, response_status, response_body, expires_at, created_at, updated_at) VALUES (?1, 1, 'u', ?1, 'POST', '/v1/cards', 'r', 'completed', 200, 'null', ?2, 1, 1)"
-      );
-      sqlite.transaction(() => {
-        for (let index = 0; index < 1200; index += 1) {
-          add.run(`expired-${index}`, 1);
-        }
-        add.run("live", Date.now() + 60_000);
-      })();
-      // The fake runs `query` once per statement executed.
-      let executed = 0;
-      const query = sqlite.query.bind(sqlite);
-      sqlite.query = ((text: string) => {
-        executed += 1;
-        return query(text);
-      }) as typeof sqlite.query;
-      const deleted = yield* cleanUpIdempotencyKeys().pipe(
-        Effect.provide(GlobalDatabase.layer(fakeD1(sqlite)))
-      );
-      expect(deleted).toBe(1200);
-      expect(executed).toBe(3);
-      expect(sqlite.query("SELECT id FROM api_idempotency_keys").all()).toEqual(
-        [{ id: "live" }]
-      );
     })
   );
 });

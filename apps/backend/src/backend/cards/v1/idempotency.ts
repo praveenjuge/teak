@@ -1,10 +1,9 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { Clock, Effect, Schema } from "effect";
 import { sha256Hex } from "../../../services/crypto";
-import { asGlobalFailure } from "../../../services/globalDatabase";
-import type { GlobalDb, VaultDb } from "../../reads/context";
+import type { VaultDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
-import { addMeta, readMeta, writeMeta } from "../../vault/meta";
+import { readMeta, writeMeta } from "../../vault/meta";
 import { vaultRun } from "../../vault/vaultSql";
 import type { WriteContext } from "../../writes/context";
 import {
@@ -32,8 +31,6 @@ type Vault = Pick<VaultDb, "sql">;
 const KEY_PREFIX = "idempotency:";
 /** The first key past every one with the prefix (";" follows ":"). */
 const KEY_PREFIX_END = "idempotency;";
-/** When this vault first kept a key itself; until then D1 had them all. */
-const SINCE_KEY = "idempotency_since";
 
 const Kept = Schema.fromJsonString(
   Schema.Struct({
@@ -102,53 +99,6 @@ const IN_PROGRESS: V1Answer = {
   headers: { "Retry-After": "1" },
 };
 
-const GlobalKeyRow = Schema.Struct({
-  method: Schema.String,
-  path: Schema.String,
-  request_hash: Schema.String,
-  response_body: Schema.fromJsonString(Schema.Unknown),
-  response_status: Schema.Number,
-  state: Schema.Literals(["pending", "completed"]),
-});
-const decodeGlobalRows = Schema.decodeUnknownEffect(Schema.Array(GlobalKeyRow));
-
-/**
- * The answer to a key D1 `api_idempotency_keys` still holds. Keys were kept
- * there before vaults kept their own, and count until they expire.
- */
-const answerFromD1 = Effect.fn("idempotency.fromD1")(function* (
-  { sql }: GlobalDb,
-  request: { keyHash: string; path: string; requestHash: string },
-  prepare: PrepareContext
-) {
-  const [row] = yield* asGlobalFailure(
-    sql`SELECT * FROM api_idempotency_keys WHERE user_id = ${prepare.teakUserId} AND key_hash = ${request.keyHash} AND expires_at > ${prepare.now} LIMIT 1`.pipe(
-      Effect.flatMap(decodeGlobalRows)
-    )
-  );
-  if (!row) {
-    return null;
-  }
-  if (
-    row.method !== "POST" ||
-    row.path !== request.path ||
-    row.request_hash !== request.requestHash
-  ) {
-    return CONFLICT;
-  }
-  return row.state === "completed"
-    ? { status: row.response_status, body: row.response_body }
-    : IN_PROGRESS;
-});
-
-/** Whether D1 may hold a key from before this vault kept its own. */
-const mayBeInD1 = Effect.fnUntraced(function* (vault: Vault, now: number) {
-  const since = yield* readMeta(vault, SINCE_KEY);
-  return (
-    since === undefined || now < Number(since) + API_IDEMPOTENCY_KEY_TTL_MS
-  );
-});
-
 /** Keeps the request's key with what its write did, in that transaction. */
 export type KeepKey<Outcome> = (
   ctx: WriteContext,
@@ -195,10 +145,8 @@ export const idempotently = <Outcome, E, E2>(
         path,
         requestHash,
       } satisfies Kept);
-    const keep: KeepKey<Outcome> = Effect.fnUntraced(function* (ctx, outcome) {
-      yield* addMeta(ctx.vault, SINCE_KEY, String(ctx.now));
-      yield* writeMeta(ctx.vault, key, kept(outcome, ctx.now));
-    });
+    const keep: KeepKey<Outcome> = (ctx, outcome) =>
+      writeMeta(ctx.vault, key, kept(outcome, ctx.now));
 
     const run = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -211,16 +159,6 @@ export const idempotently = <Outcome, E, E2>(
           status: 200,
           body: known.answer ?? (yield* answer(known.outcome as Outcome)),
         };
-      }
-      if (yield* mayBeInD1(vault, now)) {
-        const old = yield* answerFromD1(
-          prepare.global,
-          { keyHash, path, requestHash },
-          { ...prepare, now }
-        );
-        if (old) {
-          return old;
-        }
       }
       const outcome = yield* work(keep);
       const saved = yield* readKept(vault, key);

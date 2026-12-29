@@ -371,7 +371,6 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
   yield* asGlobalFailure(
     d1.batch([
       d1`DELETE FROM account_storage_objects WHERE user_id = ${teakUserId}`,
-      d1`DELETE FROM api_idempotency_keys WHERE user_id = ${teakUserId}`,
       d1`DELETE FROM inbound_email_settings WHERE user_id = ${teakUserId}`,
     ])
   );
