@@ -65,6 +65,14 @@ const Asked = UiSchema.TaggedEnum({
   RevokeAll: {},
 });
 
+/** A key made in place of `old`. Never its secret: it goes in the Model. */
+const Replacement = Schema.Struct({
+  old: Schema.String,
+  id: Schema.String,
+  keyPrefix: Schema.String,
+  createdAt: Schema.Finite,
+});
+
 const Message = UiSchema.TaggedEnum({
   UpdatedName: { value: Schema.String },
   SubmittedName: {},
@@ -78,7 +86,7 @@ const Message = UiSchema.TaggedEnum({
   Cancelled: {},
   Confirmed: {},
   Created: {},
-  Rotated: { id: Schema.String },
+  Rotated: { made: Replacement },
   Revoked: { id: Schema.String },
   RevokedAll: { hasMore: Schema.Boolean },
   Failed: {},
@@ -146,7 +154,10 @@ class RotateKey extends Command.Service<RotateKey>()("settings/RotateKey", {
         send({ params: { keyId: id } }).pipe(
           Effect.tap(secrets.show),
           Effect.match({
-            onSuccess: (made) => Message.Rotated({ id: made.id }),
+            onSuccess: ({ id: newId, keyPrefix, createdAt }) =>
+              Message.Rotated({
+                made: { old: id, id: newId, keyPrefix, createdAt },
+              }),
             onFailure: failed,
           })
         );
@@ -243,6 +254,8 @@ const Model = Schema.Struct({
   }),
   /** The key whose row focus goes to once `busy` is revoked. */
   next: Schema.NullOr(Schema.String),
+  /** Regenerated here, so shown at once, before the list is read again. */
+  replaced: Schema.Array(Replacement),
   /** Revoked here, so gone at once, before the list is read again. */
   revoked: Schema.Array(Schema.String),
 });
@@ -254,8 +267,32 @@ const visibleName = (name: string) =>
 
 const keysLeft = (
   keys: readonly ApiKey[] | undefined,
-  revoked: readonly string[]
-) => keys?.filter(({ id }) => !revoked.includes(id));
+  { replaced, revoked }: Pick<Model, "replaced" | "revoked">
+) => {
+  if (!keys) {
+    return;
+  }
+  // In order, so a key regenerated twice ends as its latest.
+  const now = replaced.reduce(
+    (list, { old, id, keyPrefix, createdAt }) =>
+      list.some((key) => key.id === id)
+        ? list.filter((key) => key.id !== old)
+        : list.map((key) =>
+            key.id === old
+              ? {
+                  ...key,
+                  id,
+                  keyPrefix,
+                  createdAt,
+                  status: "active" as const,
+                  maskedKey: key.maskedKey.replace(key.keyPrefix, keyPrefix),
+                }
+              : key
+          ),
+    keys
+  );
+  return now.filter(({ id }) => !revoked.includes(id));
+};
 
 const confirmCopy = (
   asked: typeof Asked.Type,
@@ -514,6 +551,7 @@ export const ApiKeysSection = Html.component({
       live: false,
       name: "",
       next: null,
+      replaced: [],
       revoked: [],
     }),
     update: {
@@ -567,7 +605,7 @@ export const ApiKeysSection = Html.component({
           return $.model;
         }
         const id = asked._tag === "RevokeAll" ? "all" : asked.id;
-        const keys = keysLeft(dataOf($.reads.keys), $.model.revoked) ?? [];
+        const keys = keysLeft(dataOf($.reads.keys), $.model) ?? [];
         return $.evolve({
           asking: false,
           busy: id,
@@ -580,10 +618,11 @@ export const ApiKeysSection = Html.component({
           busy: null,
           dialog: (dialog) => ({ ...dialog, step: "key" as const }),
         }).run(HtmlCommand.focus(revealField, () => Message.Moved())),
-      Rotated: ($, { id }) =>
+      Rotated: ($, { made }) =>
         $.evolve({
           busy: null,
-          dialog: { open: true, rotated: id, step: "key" },
+          dialog: { open: true, rotated: made.id, step: "key" },
+          replaced: (before) => [...before, made],
         }),
       Revoked: ($, { id }) => {
         // The row takes the focused button with it: go to the row that takes
@@ -611,7 +650,7 @@ export const ApiKeysSection = Html.component({
     view: (h, model) => {
       const { i18n } = h.reads;
       const t = i18n.t("settings.apiKeys");
-      const keys = keysLeft(dataOf(h.reads.keys), model.revoked);
+      const keys = keysLeft(dataOf(h.reads.keys), model);
       const { asked, busy, feedback } = model;
       const small = (variant: "ghost" | "outline") =>
         plainButton(h).class(

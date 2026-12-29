@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { refuse } from "../helpers/answers";
+import { hold, refuse } from "../helpers/answers";
 import { apiStatus, openSecurity } from "../helpers/app";
 import { pressWhileComposing, recordCopies } from "../helpers/page-hooks";
 import { describe, type Screen } from "../helpers/test";
@@ -186,6 +186,8 @@ describe("Settings: API keys", () => {
         );
         yield* outage.works;
 
+        // On a slow connection the list still has the old key by then.
+        const list = yield* hold(browser, "GET", "/v1/api-keys");
         yield* ask("Regenerate", "One");
         yield* confirm("Regenerate this API key?", "Regenerate key");
         yield* Effect.promise(() =>
@@ -200,10 +202,18 @@ describe("Settings: API keys", () => {
         yield* Effect.promise(() =>
           expect(button("Regenerate", "One")).toBeFocused()
         );
+        yield* Effect.promise(() => expect(keys.row("One")).toHaveCount(1));
+        list.send();
+        yield* Effect.promise(() =>
+          browser.unroute({ method: "GET", url: "**/v1/api-keys" })
+        );
 
         // The new key's row comes first once the list is read again.
         yield* Effect.promise(() =>
           expect(keys.region.getByRole("listitem").first()).toContainText("One")
+        );
+        yield* Effect.promise(() =>
+          expect(button("Regenerate", "One")).toBeFocused()
         );
 
         // The row that takes a revoked key's place gets the focus.
