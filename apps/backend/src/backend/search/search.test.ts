@@ -107,6 +107,14 @@ const sketchWord = card({ content: "Sketch of the porch" });
 const sketchExact = card({ content: "Sketch" });
 // 34 bytes: the index and the query both drop it.
 const longWord = card({ content: "Supercalifragilisticexpialidocious tune" });
+// None of these scripts puts spaces between words, so the index keeps each
+// run as one word.
+const japanese = card({ content: "週末に行く東京タワーのメモ" });
+const chinese = card({ content: "明天去超市买牛奶" });
+const thai = card({ content: "สูตรแกงเขียวหวาน" });
+const korean = card({ content: "주간회의를 정리한 노트" });
+const momsPie = card({ content: "Mom\u2019s rhubarb pie" });
+const spareKeys = card({ content: "Spare keys, somewhere safe" });
 const all = [
   soup,
   bread,
@@ -125,6 +133,12 @@ const all = [
   sketchWord,
   sketchExact,
   longWord,
+  japanese,
+  chinese,
+  thai,
+  korean,
+  momsPie,
+  spareKeys,
 ];
 
 beforeAll(() =>
@@ -143,8 +157,8 @@ beforeAll(() =>
         doc("cardTextContents", {
           cardId: pdf.id,
           kind: "document",
-          text: "A field guide to heirloom tomatoes",
-          charCount: 34,
+          text: "A field guide to heirloom tomatoes, or 家庭菜園の手引き",
+          charCount: 47,
           truncated: false,
         }),
       ]);
@@ -295,11 +309,64 @@ describe("keyword search", () => {
       expect(ids(yield* search({ searchQuery: "दुनिया" }))).toEqual(
         sorted(hindi)
       );
-      expect(ftsQuery("text", "สวัสดี ครับ")).toBe(
-        '{text} : ("สวัสดี" OR "ครับ"*)'
-      );
       // A virama isn't Alphabetic, so the word splits there.
       expect(ftsQuery("text", "नमस्ते")).toBe('{text} : ("नमस" OR "ते"*)');
+    })
+  );
+
+  it.live("finds a word inside text written without spaces", () =>
+    Effect.gen(function* () {
+      const finds = Effect.fnUntraced(function* (
+        searchQuery: string,
+        ...expected: { id: string }[]
+      ) {
+        expect(ids(yield* search({ searchQuery }))).toEqual(
+          sorted(...expected)
+        );
+      });
+      yield* finds("メモ", japanese);
+      yield* finds("東京タワー", japanese);
+      yield* finds("牛奶", chinese);
+      yield* finds("เขียวหวาน", thai);
+      yield* finds("회의", korean);
+      // Longer than the index's 31 bytes.
+      yield* finds("週末に行く東京タワーのメモ", japanese);
+      // A file's text too.
+      yield* finds("菜園", pdf);
+      yield* finds("珈琲");
+      // Any of the words, with the index's own beside them.
+      yield* finds("メモ 牛奶", japanese, chinese);
+      yield* finds("sourdou 牛奶", chinese);
+      yield* finds("牛奶 sourdou", bread, chinese);
+    })
+  );
+
+  it.live("keeps the filters on a search inside unspaced text", () =>
+    Effect.gen(function* () {
+      expect(
+        ids(yield* search({ searchQuery: "メモ", favoritesOnly: true }))
+      ).toEqual([]);
+      expect(
+        ids(yield* search({ searchQuery: "メモ", types: ["link"] }))
+      ).toEqual([]);
+    })
+  );
+
+  it.live("reads a word with an apostrophe as one word", () =>
+    Effect.gen(function* () {
+      // "s" by itself, as a prefix, would find "Spare", "soup" and more.
+      expect(ids(yield* search({ searchQuery: "mom's" }))).toEqual(
+        sorted(momsPie)
+      );
+      expect(ids(yield* search({ searchQuery: "Mom\u2019s" }))).toEqual(
+        sorted(momsPie)
+      );
+      expect(ftsQuery("text", "mom's pie")).toBe(
+        '{text} : ("mom s" OR "mom" OR "pie"*)'
+      );
+      expect(ftsQuery("text", "it's")).toBe('{text} : ("it s"*)');
+      expect(ftsQuery("text", "l'été")).toBe('{text} : ("l été"* OR "été"*)');
+      expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
     })
   );
 
