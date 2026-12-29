@@ -165,7 +165,11 @@ const browserCards: AppCard[] = [
 const developerCards: DeveloperCard[] = [
   {
     name: "ChatGPT Plugin",
-    logo: { src: "/platform-icons/chatgpt.svg", alt: "ChatGPT logo" },
+    logo: {
+      src: "/platform-icons/chatgpt.svg",
+      alt: "ChatGPT logo",
+      class: "dark:invert",
+    },
     copy: "Save, search, and revisit cards from ChatGPT and Codex.",
     meta: "ChatGPT and Codex directory",
     shell: false,
