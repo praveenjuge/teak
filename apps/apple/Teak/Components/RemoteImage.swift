@@ -20,8 +20,7 @@ extension Image {
 actor ImagePipeline {
     static let shared = ImagePipeline()
 
-    private let session: URLSession
-    private nonisolated let disk: URLCache
+    private let images: StableImageCache
     // `NSCache` locks itself, so a view can read it while it draws.
     private nonisolated(unsafe) let memory = NSCache<NSString, CGImageBox>()
     /// The size each address was last decoded at.
@@ -30,13 +29,13 @@ actor ImagePipeline {
 
     init() {
         let configuration = URLSessionConfiguration.default
-        disk = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 512 * 1024 * 1024,
+        let disk = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 512 * 1024 * 1024,
                         directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
                             .first?.appending(path: "Images"))
-        // `load` keeps images itself, under addresses that outlive a signature.
+        // `StableImageCache` keeps them itself, under addresses that outlive a signature.
         configuration.urlCache = nil
         configuration.httpMaximumConnectionsPerHost = 6
-        session = URLSession(configuration: configuration)
+        images = StableImageCache(disk: disk, session: URLSession(configuration: configuration))
         // Twice this in practice: the system keeps its own copy of a picture it draws for as long as this one lives.
         memory.totalCostLimit = 48 * 1024 * 1024
     }
@@ -55,8 +54,8 @@ actor ImagePipeline {
         let key = Self.key(url, maxPixelSize)
         if let cached = memory.object(forKey: key as NSString) { return cached.image }
         if let task = inFlight[key] { return await task.value }
-        let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [session, disk] in
-            guard let data = try? await StableImageCache(disk: disk, session: session).data(for: url) else { return nil }
+        let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [images] in
+            guard let data = try? await images.data(for: url) else { return nil }
             return Self.decode(data, maxPixelSize: maxPixelSize)
         }
         inFlight[key] = task
@@ -71,13 +70,13 @@ actor ImagePipeline {
 
     /// Forgets every picture, on the device too, when someone signs out.
     func clear() {
-        session.configuration.urlCache?.removeAllCachedResponses()
+        images.clear()
         memory.removeAllObjects()
         sizes.removeAllObjects()
     }
 
     func data(for url: URL) async throws -> Data {
-        try await StableImageCache(disk: disk, session: session).data(for: url)
+        try await images.data(for: url)
     }
 
     /// The address without its query, which signed addresses change.

@@ -25,6 +25,11 @@ public struct StableImageCache: Sendable {
         return data
     }
 
+    /// Forgets every image, on the device too.
+    public func clear() {
+        disk.removeAllCachedResponses()
+    }
+
     /// The address without its signature, or as it is when it isn't signed.
     static func stableAddress(_ url: URL) -> URL {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false), let items = parts.queryItems,

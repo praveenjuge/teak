@@ -41,6 +41,15 @@ private final class ImageServer: URLProtocol, @unchecked Sendable {
         #expect(ImageServer.asked.next() - before == 2, "one download between the two counts")
     }
 
+    @Test func clearingForgetsTheImagesOnTheDevice() async throws {
+        let cache = cache()
+        let before = ImageServer.asked.next()
+        _ = try await cache.data(for: link("photo", 1))
+        cache.clear()
+        _ = try await cache.data(for: link("photo", 1))
+        #expect(ImageServer.asked.next() - before == 3)
+    }
+
     @Test func aFailureIsNotKept() async throws {
         let cache = cache()
         let before = ImageServer.asked.next()
