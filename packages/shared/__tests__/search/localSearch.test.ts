@@ -213,6 +213,51 @@ describe("shared search helpers", () => {
     expect(results.map((card): string => card.id)).toEqual(["1"]);
   });
 
+  it("matches words with or without their accents and curly apostrophes", () => {
+    const cards = [
+      makeCard({
+        id: "dessert",
+        content: "Crème brûlée, it\u2019s Zoë\u2019s",
+      }),
+      makeCard({ id: "plain", content: "creme de la creme" }),
+      makeCard({ id: "kana", content: "がっこう" }),
+      makeCard({ id: "hindi", content: "किताब" }),
+    ];
+    const ids = (searchTerms: string) =>
+      filterLocalCards([...cards], { searchTerms })
+        .map((card): string => card.id)
+        .sort();
+
+    expect(ids("creme")).toEqual(["dessert", "plain"]);
+    expect(ids("CRÈME")).toEqual(["dessert", "plain"]);
+    expect(ids("cre\u0300me brulee")).toEqual(["dessert"]);
+    expect(ids("it's zoe's")).toEqual(["dessert"]);
+    expect(ids('"creme brulee"')).toEqual(["dessert"]);
+    expect(ids("brulee OR nothing")).toEqual(["dessert"]);
+    // Marks that make another letter still count.
+    expect(ids("かっこう")).toEqual([]);
+    expect(ids("がっこう")).toEqual(["kana"]);
+    expect(ids("कताब")).toEqual([]);
+    expect(ids("किताब")).toEqual(["hindi"]);
+  });
+
+  it("finds what the note editor escapes", () => {
+    const cards = [
+      makeCard({ id: "typed", content: "Set foo\\_bar\\[0\\] to 5\\*3" }),
+      makeCard({ id: "pasted", content: "Set foo_bar[0] to 5*3" }),
+      makeCard({ id: "path", content: "C:\\temp\\_old" }),
+    ];
+    const ids = (searchTerms: string) =>
+      filterLocalCards([...cards], { searchTerms })
+        .map((card): string => card.id)
+        .sort();
+
+    expect(ids("foo_bar")).toEqual(["pasted", "typed"]);
+    expect(ids("5*3")).toEqual(["pasted", "typed"]);
+    expect(ids('"foo_bar[0] to"')).toEqual(["pasted", "typed"]);
+    expect(ids("temp\\_old")).toEqual(["path"]);
+  });
+
   it("respects type, favorites, and trash filters", () => {
     const cards = [
       makeCard({

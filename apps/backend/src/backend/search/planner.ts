@@ -7,6 +7,7 @@ import {
   expressionWantsArchived,
   matchesExpression,
 } from "@teak/shared/search/expression";
+import { foldSearchText } from "@teak/shared/search/foldText";
 import {
   combineSearchQueries,
   matchesDoneState,
@@ -387,11 +388,9 @@ export const resolveSearch = Effect.fnUntraced(function* (
       (document.urlHost !== undefined && sites.includes(document.urlHost))) &&
     matchesSearchPhrases(document.searchableText, phrases);
 
-  const words = tokenizeSearchInput(parsed.terms.join(" ")).map((word) =>
-    word.toLowerCase()
-  );
+  const words = tokenizeSearchInput(parsed.terms.join(" ")).map(foldSearchText);
   const matchesWords = (searchableText: string) => {
-    const text = searchableText.toLowerCase();
+    const text = foldSearchText(searchableText);
     return (
       words.every((word) => text.includes(word)) &&
       matchesSearchPhrases(text, phrases)

@@ -1,3 +1,4 @@
+import { foldSearchText } from "@teak/shared/search/foldText";
 import type { SearchSimilarity } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
@@ -30,9 +31,7 @@ export const loadSimilarCards = Effect.fnUntraced(function* (
   }
 ): Effect.fn.Return<CardDoc[]> {
   const { similarity } = options;
-  const words = tokenizeSearchInput(options.text).map((word) =>
-    word.toLowerCase()
-  );
+  const words = tokenizeSearchInput(options.text).map(foldSearchText);
   const readTranscript = movedTranscriptSearchText(ctx);
   const minScore =
     similarity.kind === "mood" ? SEMANTIC_MIN_SCORE : SIMILAR_MIN_SCORE;
@@ -72,7 +71,7 @@ export const loadSimilarCards = Effect.fnUntraced(function* (
       continue;
     }
     if (words.length > 0) {
-      const text = (searchableText ?? buildCardSearchText(card)).toLowerCase();
+      const text = foldSearchText(searchableText ?? buildCardSearchText(card));
       if (!words.every((word) => text.includes(word))) {
         continue;
       }

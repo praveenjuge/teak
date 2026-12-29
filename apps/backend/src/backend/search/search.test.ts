@@ -121,6 +121,7 @@ const itsRaining = card({ content: "It\u2019s raining" });
 const itShould = card({ content: "It should clear up" });
 const obrien = card({ content: "Call O\u2019Brien back" });
 const istanbul = card({ content: "İstanbul travel guide" });
+const cremeBrulee = card({ content: "Crème brûlée torch" });
 const all = [
   soup,
   bread,
@@ -151,6 +152,7 @@ const all = [
   itShould,
   obrien,
   istanbul,
+  cremeBrulee,
 ];
 
 beforeAll(() =>
@@ -420,6 +422,14 @@ describe("keyword search", () => {
       for (const searchQuery of ["İstanbul", "istanbul", "İstan"]) {
         expect(ids(yield* search({ searchQuery }))).toEqual(sorted(istanbul));
       }
+    })
+  );
+
+  it.live("counts a word without its accents as held", () =>
+    Effect.gen(function* () {
+      const page = yield* search({ searchQuery: "creme brulee" });
+      expect(ids(page)).toEqual(sorted(cremeBrulee));
+      expect(page.wordsMatched).toBe(true);
     })
   );
 

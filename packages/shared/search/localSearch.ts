@@ -13,6 +13,7 @@ import {
   expressionWantsArchived,
   matchesExpression,
 } from "./expression";
+import { foldSearchText } from "./foldText";
 import {
   matchesDoneState,
   matchesImageText,
@@ -91,7 +92,7 @@ const lacksMatchedText = (card: LocalSearchCard) =>
   lacksOcrText(card);
 
 export const tokenizeSearchQuery = (query: string) =>
-  tokenizeSearchInput(query).map((term) => term.toLowerCase());
+  tokenizeSearchInput(query).map(foldSearchText);
 
 const expressionCardOf = (card: LocalSearchCard): ExpressionCard => ({
   completedAt: card.completedAt ?? undefined,
@@ -137,7 +138,7 @@ const cardFieldText = (card: LocalSearchCard) => {
 export const buildSearchableText = (card: LocalSearchCard) => {
   let text = searchableTextCache.get(card);
   if (text === undefined) {
-    text = cardFieldText(card).toLowerCase();
+    text = foldSearchText(cardFieldText(card));
     searchableTextCache.set(card, text);
   }
   return text;
