@@ -12,7 +12,7 @@ import type { ReadContext } from "../reads/context";
 import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import { asUser } from "../test/writeCalls";
-import { ftsQuery } from "./fts";
+import { ftsQuery, searchDocuments } from "./fts";
 import { type SearchCardsPaginatedArgs, searchPaginated } from "./paginated";
 
 // Search and the card reads around it, on a seeded vault: which cards a
@@ -107,6 +107,20 @@ const sketchWord = card({ content: "Sketch of the porch" });
 const sketchExact = card({ content: "Sketch" });
 // 34 bytes: the index and the query both drop it.
 const longWord = card({ content: "Supercalifragilisticexpialidocious tune" });
+// None of these scripts puts spaces between words, so the index keeps each
+// run as one word.
+const japanese = card({ content: "週末に行く東京タワーのメモ" });
+const chinese = card({ content: "明天去超市买牛奶" });
+const thai = card({ content: "สูตรแกงเขียวหวาน" });
+const thaiWater = card({ content: "ดื่มน้ำเยอะๆ" });
+const cafe = card({ content: "東京CAFÉ" });
+const korean = card({ content: "주간회의를 정리한 노트" });
+const momsPie = card({ content: "Mom\u2019s rhubarb pie" });
+const spareKeys = card({ content: "Spare keys, somewhere safe" });
+const itsRaining = card({ content: "It\u2019s raining" });
+const itShould = card({ content: "It should clear up" });
+const obrien = card({ content: "Call O\u2019Brien back" });
+const istanbul = card({ content: "İstanbul travel guide" });
 const all = [
   soup,
   bread,
@@ -125,6 +139,18 @@ const all = [
   sketchWord,
   sketchExact,
   longWord,
+  japanese,
+  chinese,
+  thai,
+  thaiWater,
+  cafe,
+  korean,
+  momsPie,
+  spareKeys,
+  itsRaining,
+  itShould,
+  obrien,
+  istanbul,
 ];
 
 beforeAll(() =>
@@ -143,8 +169,8 @@ beforeAll(() =>
         doc("cardTextContents", {
           cardId: pdf.id,
           kind: "document",
-          text: "A field guide to heirloom tomatoes",
-          charCount: 34,
+          text: "A field guide to heirloom tomatoes, or 家庭菜園の手引き",
+          charCount: 47,
           truncated: false,
         }),
       ]);
@@ -295,11 +321,105 @@ describe("keyword search", () => {
       expect(ids(yield* search({ searchQuery: "दुनिया" }))).toEqual(
         sorted(hindi)
       );
-      expect(ftsQuery("text", "สวัสดี ครับ")).toBe(
-        '{text} : ("สวัสดี" OR "ครับ"*)'
-      );
       // A virama isn't Alphabetic, so the word splits there.
       expect(ftsQuery("text", "नमस्ते")).toBe('{text} : ("नमस" OR "ते"*)');
+    })
+  );
+
+  it.live("finds a word inside text written without spaces", () =>
+    Effect.gen(function* () {
+      const finds = Effect.fnUntraced(function* (
+        searchQuery: string,
+        ...expected: { id: string }[]
+      ) {
+        expect(ids(yield* search({ searchQuery }))).toEqual(
+          sorted(...expected)
+        );
+      });
+      yield* finds("メモ", japanese);
+      yield* finds("東京タワー", japanese);
+      yield* finds("牛奶", chinese);
+      yield* finds("เขียวหวาน", thai);
+      // Its tone mark isn't a letter; "น" and "ำ" apart are in every Thai note.
+      yield* finds("น้ำ", thaiWater);
+      yield* finds("회의", korean);
+      yield* finds("'メモ'", japanese);
+      yield* finds("\u2019牛奶\u2019", chinese);
+      // SQLite's own lowercase only knows ASCII letters.
+      yield* finds("東京café", cafe);
+      // Longer than the index's 31 bytes.
+      yield* finds("週末に行く東京タワーのメモ", japanese);
+      // A file's text too.
+      yield* finds("菜園", pdf);
+      yield* finds("珈琲");
+      // Any of the words, with the index's own beside them.
+      yield* finds("メモ 牛奶", japanese, chinese);
+      yield* finds("sourdou 牛奶", chinese);
+      yield* finds("牛奶 sourdou", bread, chinese);
+    })
+  );
+
+  it.live("ranks a card by how many of the words it holds", () =>
+    Effect.gen(function* () {
+      const found = yield* searchDocuments(
+        context(),
+        "searchableText",
+        "牛奶 sourdough bread",
+        { archived: "any", userId: TEAK_USER },
+        10
+      );
+      // The Chinese note is newer but holds one of the three.
+      expect(found.map((document) => document.cardId)).toEqual([
+        bread.id,
+        chinese.id,
+      ]);
+    })
+  );
+
+  it.live("keeps the filters on a search inside unspaced text", () =>
+    Effect.gen(function* () {
+      expect(
+        ids(yield* search({ searchQuery: "メモ", favoritesOnly: true }))
+      ).toEqual([]);
+      expect(
+        ids(yield* search({ searchQuery: "メモ", types: ["link"] }))
+      ).toEqual([]);
+    })
+  );
+
+  it.live("reads a word with an apostrophe as one word", () =>
+    Effect.gen(function* () {
+      // "s" by itself, as a prefix, would find "Spare", "soup" and more.
+      expect(ids(yield* search({ searchQuery: "mom's" }))).toEqual(
+        sorted(momsPie)
+      );
+      expect(ids(yield* search({ searchQuery: "Mom\u2019s" }))).toEqual(
+        sorted(momsPie)
+      );
+      // The index holds "it's" as "it" and then "s".
+      expect(ids(yield* search({ searchQuery: "it's" }))).toEqual(
+        sorted(itsRaining)
+      );
+      expect(ids(yield* search({ searchQuery: "o'bri" }))).toEqual(
+        sorted(obrien)
+      );
+      expect(ftsQuery("text", "mom's pie")).toBe(
+        `{text} : ("mom's" OR "mom" OR "pie"*)`
+      );
+      expect(ftsQuery("text", "abc'".repeat(500))).toBe(
+        `{text} : ("abc'abc'abc'abc"* OR "abc"* OR "abc"* OR "abc"* OR "abc"*)`
+      );
+      expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's")`);
+      expect(ftsQuery("text", "l'été")).toBe(`{text} : ("l'été"* OR "été"*)`);
+      expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
+    })
+  );
+
+  it.live("keeps a capital dotted İ in its word", () =>
+    Effect.gen(function* () {
+      for (const searchQuery of ["İstanbul", "istanbul", "İstan"]) {
+        expect(ids(yield* search({ searchQuery }))).toEqual(sorted(istanbul));
+      }
     })
   );
 
