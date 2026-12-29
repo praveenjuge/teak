@@ -44,7 +44,10 @@ const WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}\p{M}'\u2019]+/u;
 const EDGE_APOSTROPHES = /^['\u2019]+|['\u2019]+$/g;
 const INDEXED_WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}'\u2019]+/u;
 
-/** The shortest part of a word like "mom's" that is searched by itself. */
+/**
+ * The shortest part of a word like "mom's" that is searched by itself, or
+ * that a longer word may start with: "it's" isn't the start of "it should".
+ */
 const MIN_WORD_PART = 3;
 
 interface SearchWord {
@@ -93,6 +96,11 @@ const searchWords = (text: string): SearchWord[] =>
     .filter(({ forms }) => forms.length > 0)
     .slice(0, MAX_TERMS);
 
+const isWordStart = (form: string): boolean => {
+  const parts = form.split(TERM_SEPARATOR).filter(Boolean);
+  return parts.length < 2 || (parts.at(-1)?.length ?? 0) >= MIN_WORD_PART;
+};
+
 /** An FTS5 query for any of `words`, the search's last word as a prefix. */
 const matchOf = (
   column: string,
@@ -101,7 +109,9 @@ const matchOf = (
 ): string =>
   `{${column}} : (${words
     .flatMap((word) =>
-      word.forms.map((form) => `"${form}"${word === last ? "*" : ""}`)
+      word.forms.map(
+        (form) => `"${form}"${word === last && isWordStart(form) ? "*" : ""}`
+      )
     )
     .join(" OR ")})`;
 

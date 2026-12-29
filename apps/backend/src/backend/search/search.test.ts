@@ -117,6 +117,9 @@ const cafe = card({ content: "東京CAFÉ" });
 const korean = card({ content: "주간회의를 정리한 노트" });
 const momsPie = card({ content: "Mom\u2019s rhubarb pie" });
 const spareKeys = card({ content: "Spare keys, somewhere safe" });
+const itsRaining = card({ content: "It\u2019s raining" });
+const itShould = card({ content: "It should clear up" });
+const obrien = card({ content: "Call O\u2019Brien back" });
 const all = [
   soup,
   bread,
@@ -143,6 +146,9 @@ const all = [
   korean,
   momsPie,
   spareKeys,
+  itsRaining,
+  itShould,
+  obrien,
 ];
 
 beforeAll(() =>
@@ -388,10 +394,17 @@ describe("keyword search", () => {
       expect(ids(yield* search({ searchQuery: "Mom\u2019s" }))).toEqual(
         sorted(momsPie)
       );
+      // The index holds "it's" as "it" and then "s".
+      expect(ids(yield* search({ searchQuery: "it's" }))).toEqual(
+        sorted(itsRaining)
+      );
+      expect(ids(yield* search({ searchQuery: "o'bri" }))).toEqual(
+        sorted(obrien)
+      );
       expect(ftsQuery("text", "mom's pie")).toBe(
         `{text} : ("mom's" OR "mom" OR "pie"*)`
       );
-      expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's"*)`);
+      expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's")`);
       expect(ftsQuery("text", "l'été")).toBe(`{text} : ("l'été"* OR "été"*)`);
       expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
     })
