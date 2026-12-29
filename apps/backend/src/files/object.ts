@@ -86,15 +86,27 @@ const servedRange = (
 const EXPORT_KEY_ROOTS = FILES_KEY_PREFIXES.map(filesExportKeyRoot);
 
 /**
- * Whole-file, unconditional GETs of card files. Exports are large and read
- * once. Ranges, conditional GETs and HEADs stay on the direct path: `FileReads`
- * drops those headers, so on a cache miss it would answer a revalidation with
- * the whole file.
+ * How `FileReads` can answer a GET of a card's file, or null. Exports are
+ * large and read once. Conditional GETs (`If-Range` too) and HEADs stay on the
+ * direct path: `FileReads` drops those headers, so on a cache miss it would
+ * answer a revalidation with the whole file.
  */
-export const isCachedObjectRead = (request: Request, key: string): boolean =>
-  request.method.toUpperCase() === "GET" &&
-  !PARTIAL_OR_CONDITIONAL.some((name) => request.headers.has(name)) &&
-  !EXPORT_KEY_ROOTS.some((root) => key.startsWith(root));
+export const cachedObjectRead = (
+  request: Request,
+  key: string
+): "range" | "whole" | null => {
+  if (
+    request.method.toUpperCase() !== "GET" ||
+    EXPORT_KEY_ROOTS.some((root) => key.startsWith(root)) ||
+    request.headers.has("if-range") ||
+    PARTIAL_OR_CONDITIONAL.some(
+      (name) => name !== "range" && request.headers.has(name)
+    )
+  ) {
+    return null;
+  }
+  return request.headers.has("range") ? "range" : "whole";
+};
 
 /** A signed file, served from R2 with this data center's edge copy in front. */
 export const serveObject = Effect.fnUntraced(function* (

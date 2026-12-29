@@ -5,6 +5,7 @@ import { isMarkdownFileName } from "@teak/shared/text/markdown";
 import { FILE_UNREADABLE } from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { markUnfinishedCardStagesFailed } from "../../workflows/cardProcessing/vault/lifecycle";
+import { warmPicture } from "../../files/cachedReads";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { type DispatchRow, registerDispatchKind } from "../background/dispatch";
@@ -90,6 +91,10 @@ export const makeCardAtOnce = Effect.fn("uploads.makeCardAtOnce")(
     )
 );
 
+/** An SVG's sizes are drawn in a container, so they wait to be asked for. */
+const isPicture = (type?: string) =>
+  type?.startsWith("image/") === true && type !== "image/svg+xml";
+
 const cardOf = (ctx: WriteContext, cardId: string) =>
   ctx.docs.get<CardDoc>(cards, cardId);
 
@@ -168,6 +173,8 @@ export const storeCardFile = Effect.fn("uploads.storeCardFile")(function* (
     .pipe(Effect.tapCause(() => deleteStoredObject(bg, stored.fileKey)));
   if (!used) {
     yield* deleteStoredObject(bg, stored.fileKey);
+  } else if (isPicture(stored.storedFileType)) {
+    yield* Effect.forkDetach(warmPicture(bg.env, stored.fileKey));
   }
 });
 

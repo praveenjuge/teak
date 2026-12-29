@@ -210,7 +210,8 @@ export const bindingRendition = Effect.fn("bindingRendition")(function* (
   );
 });
 
-const BINDING_CACHE_VERSION = [
+/** Changes with the presets, so a kept picture never outlives them. */
+export const IMAGE_PRESETS_VERSION = [
   ...Object.values(IMAGE_RENDITIONS).map(
     ({ edge, quality }) => `${String(edge)}q${String(quality)}`
   ),
@@ -225,7 +226,7 @@ export const buildBindingCacheKey = (
   width?: number
 ): Request =>
   new Request(
-    `${url.origin}${url.pathname}?binding=${BINDING_CACHE_VERSION}&etag=${encodeURIComponent(sourceEtag)}&fmt=${format}${width === undefined ? "" : `&w=${String(width)}`}`,
+    `${url.origin}${url.pathname}?binding=${IMAGE_PRESETS_VERSION}&etag=${encodeURIComponent(sourceEtag)}&fmt=${format}${width === undefined ? "" : `&w=${String(width)}`}`,
     { method: "GET" }
   );
 

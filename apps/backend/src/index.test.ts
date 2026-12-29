@@ -610,6 +610,60 @@ describe("Worker handler", () => {
   });
 });
 
+/**
+ * Workers Cache as Cloudflare documents it: the callee runs on a miss, without
+ * the `Range`; a 200 with a CDN lifetime is kept under the caller's key and the
+ * `Accept` it varies by; ranges are cut from the kept copy.
+ */
+const workersCache = (
+  callee: (request: Request) => Promise<Response>,
+  dispatched: Request[]
+) => {
+  const copies = new Map<string, { bytes: ArrayBuffer; headers: Headers }>();
+  return async (
+    request: Request,
+    init?: { cf?: { cacheKey?: string } }
+  ): Promise<Response> => {
+    dispatched.push(request);
+    const url = new URL(request.url);
+    const key = [
+      init?.cf?.cacheKey ?? `${url.pathname}${url.search}`,
+      request.headers.get("accept"),
+    ].join(" ");
+    const range = /^bytes=(\d+)-(\d*)$/u.exec(
+      request.headers.get("range") ?? ""
+    );
+    if (!copies.has(key)) {
+      const headers = new Headers(request.headers);
+      headers.delete("range");
+      const answer = await callee(new Request(request.url, { headers }));
+      if (
+        answer.status !== 200 ||
+        !answer.headers.has("Cloudflare-CDN-Cache-Control")
+      ) {
+        return answer;
+      }
+      copies.set(key, {
+        bytes: await answer.arrayBuffer(),
+        headers: answer.headers,
+      });
+    }
+    const copy = copies.get(key);
+    if (!copy) {
+      throw new Error("no copy");
+    }
+    return range
+      ? new Response(
+          copy.bytes.slice(
+            Number(range[1]),
+            range[2] ? Number(range[2]) + 1 : undefined
+          ),
+          { headers: copy.headers, status: 206 }
+        )
+      : new Response(copy.bytes.slice(0), { headers: copy.headers });
+  };
+};
+
 describe("Workers Cache file reads", () => {
   const key = "users/u1/cards/f/x.png";
 
@@ -621,50 +675,49 @@ describe("Workers Cache file reads", () => {
     });
     const reads = new FileReads({ waitUntil: () => undefined } as never, env_);
     const dispatched: Request[] = [];
+    const made: string[] = [];
+    const pending: Promise<unknown>[] = [];
     const ctx = {
       exports: {
         FileReads: {
-          fetch: (request: Request) => {
-            dispatched.push(request);
+          fetch: workersCache((request) => {
+            made.push(new URL(request.url).pathname);
             return reads.fetch(request);
-          },
+          }, dispatched),
         },
       },
-      waitUntil: () => undefined,
+      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
     } as never;
-    return { ctx, dispatched, env_ };
+    const get = (url: string, headers: HeadersInit = {}) =>
+      Effect.promise(() =>
+        worker.fetch(new Request(url, { headers }), env_, ctx)
+      );
+    const settled = Effect.promise(() => Promise.all(pending));
+    return { ctx, dispatched, env_, get, made, settled };
   };
 
-  it.live(
-    "a whole-file GET goes to FileReads, tagged and kept for the link's life",
-    () =>
-      Effect.gen(function* () {
-        const { ctx, dispatched, env_ } = setup();
-        const awaited8 = yield* signedUrl(`/${key}`);
-        const response = yield* Effect.promise(() =>
-          worker.fetch(new Request(awaited8), env_, ctx)
-        );
-        expect(response.status).toBe(200);
-        expect(dispatched).toHaveLength(1);
-        expect(response.headers.get("Cache-Control")).toStartWith("private");
-        const lifetime = Number(
-          /max-age=(\d+)/u.exec(
-            response.headers.get("Cloudflare-CDN-Cache-Control") ?? ""
-          )?.[1]
-        );
-        expect(lifetime).toBeGreaterThan(3500);
-        expect(lifetime).toBeLessThanOrEqual(3600);
-        expect(response.headers.get("Cache-Tag")).toBe(
-          yield* fileCacheTag(key)
-        );
-        expect(
-          (yield* Effect.promise(() => response.arrayBuffer())).byteLength
-        ).toBeGreaterThan(0);
-      })
+  it.live("a whole-file GET goes to FileReads, tagged and kept", () =>
+    Effect.gen(function* () {
+      const { ctx, dispatched, env_ } = setup();
+      const awaited8 = yield* signedUrl(`/${key}`);
+      const response = yield* Effect.promise(() =>
+        worker.fetch(new Request(awaited8), env_, ctx)
+      );
+      expect(response.status).toBe(200);
+      expect(dispatched).toHaveLength(1);
+      expect(response.headers.get("Cache-Control")).toStartWith("private");
+      expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+        "public, max-age=2592000"
+      );
+      expect(response.headers.get("Cache-Tag")).toBe(yield* fileCacheTag(key));
+      expect(
+        (yield* Effect.promise(() => response.arrayBuffer())).byteLength
+      ).toBeGreaterThan(0);
+    })
   );
 
   it.live(
-    "a bad signature is refused before the cache, ranges and HEADs stay direct",
+    "a bad signature is refused before the cache, and HEADs stay direct",
     () =>
       Effect.gen(function* () {
         const { ctx, dispatched, env_ } = setup();
@@ -676,17 +729,6 @@ describe("Workers Cache file reads", () => {
         expect(refused.status).toBe(403);
         expect(refused.headers.get("Cache-Control")).toBe("no-store");
 
-        const awaited9 = yield* signedUrl(`/${key}`);
-        const ranged = yield* Effect.promise(() =>
-          worker.fetch(
-            new Request(awaited9, {
-              headers: { range: "bytes=0-3" },
-            }),
-            env_,
-            ctx
-          )
-        );
-        expect(ranged.ok).toBe(true);
         const awaited10 = yield* signedUrl(`/${key}`);
         const head = yield* Effect.promise(() =>
           worker.fetch(new Request(awaited10, { method: "HEAD" }), env_, ctx)
@@ -694,6 +736,85 @@ describe("Workers Cache file reads", () => {
         expect(head.status).toBe(200);
         expect(dispatched).toHaveLength(0);
       })
+  );
+
+  it.live(
+    "tomorrow's link gets today's copy, but only with its signature",
+    () =>
+      Effect.gen(function* () {
+        const { get, made } = setup();
+        yield* get(yield* signedUrl(`/${key}`));
+        const tomorrow = yield* signedUrl(`/${key}`, {}, 90_000);
+        expect((yield* get(tomorrow)).status).toBe(200);
+        expect(made).toHaveLength(1);
+        expect((yield* get(`${tomorrow}0`)).status).toBe(403);
+        const download = yield* signedUrl(`/${key}`, { cd: "attachment" });
+        expect((yield* get(download)).headers.get("Content-Disposition")).toBe(
+          "attachment"
+        );
+        expect(made).toHaveLength(2);
+      })
+  );
+
+  it.live("browsers that take the same format share a picture's copy", () =>
+    Effect.gen(function* () {
+      const { dispatched, env_, get } = setup();
+      // What it holds doesn't matter, only which copy is asked for.
+      (env_.BUCKET as unknown as FakeBucket).objects.delete(key);
+      const exp = String(Math.floor(Date.now() / 1000) + 3600);
+      const sig = yield* hmacSha256Hex(
+        SECRET,
+        buildImageSigningPayload({ expiresAt: exp, key, rendition: "grid" })
+      );
+      const url = `https://files.teakvault.com/__images/v1/grid/${key}?exp=${exp}&sig=${sig}`;
+      yield* get(url, { accept: "image/avif,image/webp,image/apng,*/*;q=0.8" });
+      yield* get(url, { accept: "image/webp,image/avif,video/*;q=0.8" });
+      yield* get(url, { accept: "image/webp,*/*" });
+      expect(dispatched.map(({ headers }) => headers.get("accept"))).toEqual([
+        "image/avif",
+        "image/avif",
+        "image/webp",
+      ]);
+    })
+  );
+
+  it.live("a player's second range is cut from the kept copy", () =>
+    Effect.gen(function* () {
+      const { env_, get, made, settled } = setup();
+      const whole = makePng(32, 32);
+      const url = yield* signedUrl(`/${key}`);
+      const first = yield* get(url, { range: "bytes=0-3" });
+      expect(first.ok).toBe(true);
+      yield* settled;
+      made.length = 0;
+      const bucket = env_.BUCKET as unknown as FakeBucket;
+      bucket.failKeys.add(key);
+      const second = yield* get(url, { range: "bytes=4-7" });
+      expect(second.status).toBe(206);
+      expect(
+        new Uint8Array(yield* Effect.promise(() => second.arrayBuffer()))
+      ).toEqual(whole.subarray(4, 8));
+      expect(made).toEqual([]);
+    })
+  );
+
+  it.live("a range with no copy never waits for the whole file", () =>
+    Effect.gen(function* () {
+      const { env_, get, settled } = setup();
+      const bucket = env_.BUCKET as unknown as FakeBucket;
+      const read = bucket.get.bind(bucket);
+      const wholeReads: string[] = [];
+      bucket.get = (...args: Parameters<FakeBucket["get"]>) => {
+        if (!args[1]?.range) {
+          wholeReads.push(args[0]);
+        }
+        return read(...args);
+      };
+      const url = yield* signedUrl(`/${key}`);
+      expect((yield* get(url, { range: "bytes=8-" })).ok).toBe(true);
+      yield* settled;
+      expect(wholeReads).toEqual([]);
+    })
   );
 
   it.live("a revalidation stays direct, so a matching ETag answers 304", () =>

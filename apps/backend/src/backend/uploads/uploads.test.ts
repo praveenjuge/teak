@@ -21,6 +21,7 @@ import {
 } from "../test/vaultScenario";
 import { asUser, documents, testSession, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { setFileReadsLookup } from "../../storage/fileCache";
 import { storeCardFile } from "./fileCards";
 import { finishPendingUpload } from "./finishUpload";
 import { expiredUploadSessionsCleanup, MULTIPART_PART_SIZE } from "./multipart";
@@ -741,6 +742,28 @@ describe("an upload that says what card it becomes", () => {
           type: "video",
         }),
       ]);
+    })
+  );
+
+  it.live("makes a stored picture's tile and full view ahead of a look", () =>
+    Effect.gen(function* () {
+      const asked: string[] = [];
+      setFileReadsLookup(() => ({
+        fetch: (request: Request) => {
+          const { pathname, searchParams } = new URL(request.url);
+          asked.push([pathname.split("/")[3], searchParams.get("w")].join(" "));
+          return Promise.resolve(new Response("picture"));
+        },
+      }));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => setFileReadsLookup(() => undefined))
+      );
+      decodedAs("image/jpeg");
+      const { body } = yield* start({}, PHOTO);
+      yield* finish(body.fileKey);
+      yield* storeFiles();
+      yield* Effect.sleep(20);
+      expect(asked.sort()).toEqual(["detail ", "grid 384"]);
     })
   );
 

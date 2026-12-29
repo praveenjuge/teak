@@ -30,6 +30,9 @@ export const setFileReadsLookup = (lookup: () => unknown): void => {
   lookupFileReads = lookup;
 };
 
+/** The `FileReads` entrypoint, for code that has no request to reach it by. */
+export const fileReadsNow = (): unknown => lookupFileReads();
+
 const fileReadsEntrypoint = (): FileReadsPurger | null => {
   const reads = lookupFileReads() as Partial<FileReadsPurger> | undefined;
   return reads && typeof reads.purge === "function"

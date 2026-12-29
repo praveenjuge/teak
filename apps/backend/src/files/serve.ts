@@ -17,8 +17,9 @@ import type { CoreEnv, Env } from "../index";
 import { preparedTextOf } from "../preparedText/read";
 import { FILES_MULTIPART_PART_PATH, FILES_UPLOAD_PATH } from "../protocol";
 import { handleSignedUpload } from "../storage/upload";
+import { cachedFileReads, cachedRange, cachedRead } from "./cachedReads";
 import { handleMultipartPart } from "./multipartPart";
-import { isCachedObjectRead, serveObject } from "./object";
+import { cachedObjectRead, serveObject } from "./object";
 import {
   allowAnyOriginForSignedUrl,
   corsPreflight,
@@ -30,17 +31,6 @@ import {
   signedObjectRefusal,
 } from "./responses";
 
-interface CachedFileReads {
-  fetch: (request: Request) => Promise<Response>;
-}
-
-/** The `FileReads` entrypoint, when this invocation can reach it. */
-const cachedFileReads = (ctx: ExecutionContext): CachedFileReads | null => {
-  const reads = (ctx as { exports?: { FileReads?: CachedFileReads } }).exports
-    ?.FileReads;
-  return reads && typeof reads.fetch === "function" ? reads : null;
-};
-
 const imageAnswer = Effect.fnUntraced(function* (
   request: Request,
   env: CoreEnv,
@@ -51,7 +41,7 @@ const imageAnswer = Effect.fnUntraced(function* (
   if (reads && request.method.toUpperCase() === "GET") {
     const refused = yield* imageRequestRefusal(env, url);
     return refused === null
-      ? yield* fromPromise(() => reads.fetch(request))
+      ? yield* cachedRead(reads, request)
       : new Response(null, {
           status: refused,
           headers: { "Cache-Control": "no-store" },
@@ -152,7 +142,7 @@ export const serveFiles = Effect.fnUntraced(function* (
     }
     const preparedReads = cachedFileReads(ctx);
     return preparedReads
-      ? yield* fromPromise(() => preparedReads.fetch(request))
+      ? yield* cachedRead(preparedReads, request)
       : yield* preparedTextResponse(env, prepared);
   }
 
@@ -170,11 +160,16 @@ export const serveFiles = Effect.fnUntraced(function* (
     return refusal;
   }
 
-  // A whole-file GET goes through the cached entrypoint (fileCache.ts); a
-  // HEAD, a range or an export is served here, uncached by Workers Cache.
+  // A GET goes through the cached entrypoint (fileReads.ts), a range only when
+  // a copy is kept. A HEAD, a revalidation or an export is served here.
   const fileReads = cachedFileReads(ctx);
-  if (fileReads && isCachedObjectRead(request, key)) {
-    return yield* fromPromise(() => fileReads.fetch(request));
+  const read = fileReads ? cachedObjectRead(request, key) : null;
+  if (fileReads && read === "whole") {
+    return yield* cachedRead(fileReads, request);
   }
-  return yield* serveObject(request, env, ctx, key);
+  const range =
+    fileReads && read === "range"
+      ? yield* cachedRange(fileReads, request, ctx)
+      : null;
+  return range ?? (yield* serveObject(request, env, ctx, key));
 });

@@ -100,8 +100,12 @@
     "ClusterSingleton": { "type": "durable-object", "state": "deleted" },
     // Signed file and thumbnail GETs (src/index.ts FileReads), behind
     // Workers Cache: a hit is served without running the Worker. Every other
-    // entrypoint stays uncached, so API answers never reach the cache.
-    "FileReads": { "type": "worker", "cache": { "enabled": true } }
+    // entrypoint stays uncached, so API answers never reach the cache. Copies
+    // outlive a deploy; src/files/cachedReads.ts holds their version.
+    "FileReads": {
+      "type": "worker",
+      "cache": { "enabled": true, "cross_version_cache": true }
+    }
   },
   "containers": [
     {
