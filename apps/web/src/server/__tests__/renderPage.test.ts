@@ -177,6 +177,8 @@ it.live("a library with slow cards sends its frame first, then the cards", () =>
     expect(rest).toStartWith('<template id="screen-html"');
     expect(rest).toContain('data-card-id="card_1"');
     expect(rest).toContain('<script nonce="nonce">');
+    // The cards are placed as they come in, before they are painted.
+    expect(rest).toMatch(/replaceChildren\(t\.content\);.*__teakGrid=/);
     expect(rest).toEndWith("</body></html>");
     expect(data(rest, "screen").entries).not.toHaveLength(0);
   })

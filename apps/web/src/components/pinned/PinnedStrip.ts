@@ -21,7 +21,7 @@ import { GridCard, GridCardEvent } from "../cards/GridCard";
 import type { CardWithUrls } from "../cards/types";
 import { gridCommands, RunCard } from "../grids/gridCommands";
 import { GridKey, GridKeys } from "../grids/gridKeyListener";
-import { tileSizes } from "../media/gridTileWidth";
+import { TILE_SIZES } from "../media/gridTileWidth";
 import { HANDLE, ITEM, LIST, StripReport, TrackStrip } from "./stripTracker";
 
 const HELP_ID = "pinned-strip-help";
@@ -195,7 +195,7 @@ export const PinnedStrip = Html.component({
                 open: card.id === openId,
                 selected: false,
                 selecting: false,
-                sizes: tileSizes(0),
+                sizes: TILE_SIZES,
                 tabStop: true,
               },
               onEmit: (event) => ({ _tag: "Card", card, event }) as const,

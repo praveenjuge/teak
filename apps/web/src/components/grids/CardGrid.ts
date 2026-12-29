@@ -9,7 +9,7 @@ import { I18n } from "@/lib/i18n";
 import { TileCard } from "../cards/CardTile";
 import { GridCard, GridCardEvent } from "../cards/GridCard";
 import { type CardWithUrls, isOptimisticCard } from "../cards/types";
-import { tileSizes } from "../media/gridTileWidth";
+import { TILE_SIZES } from "../media/gridTileWidth";
 import {
   columnsForWidth,
   columnWidthIn,
@@ -57,8 +57,8 @@ const ACTIONS: CardActionId[] = [...GRID_CARD_ACTIONS];
  * keeps its full height, and the card that has the focus stays rendered
  * wherever it is.
  *
- * Before the page has a width (the server render and the first paint) all the
- * cards flow in plain grid rows.
+ * Before the page has a width (the server render, and its first one here) the
+ * cards are in plain grid rows, hidden until `firstLayout` places them.
  */
 export const CardGrid = Html.component({
   name: "CardGrid",
@@ -84,8 +84,6 @@ export const CardGrid = Html.component({
     ),
     frame: Schema.NullOr(Frame),
     heights: Schema.NullOr(Heights),
-    /** The widest the tiles have been: pictures don't go back to a smaller copy. */
-    pictureWidth: Schema.Number,
     /** More cards were asked for, and haven't come. */
     requested: Schema.Boolean,
     visible: Schema.Number,
@@ -100,7 +98,6 @@ export const CardGrid = Html.component({
       active: null,
       frame: before?.frame ?? null,
       heights: before?.heights ?? null,
-      pictureWidth: before ? columnWidthIn(before.frame.width) : 0,
       requested: false,
       visible: firstVisible(props.resetKey, props.cards.length),
     };
@@ -130,10 +127,6 @@ export const CardGrid = Html.component({
         return $.evolve({
           frame: message.frame,
           heights: message.heights ?? $.model.heights,
-          pictureWidth: Math.max(
-            $.model.pictureWidth,
-            columnWidthIn(message.frame.width)
-          ),
         });
       case "Measured":
         return $.evolve({ heights: message.heights });
@@ -178,7 +171,7 @@ export const CardGrid = Html.component({
       }
     }
   },
-  view: (h, { active, frame, heights, pictureWidth, visible }) => {
+  view: (h, { active, frame, heights, visible }) => {
     const {
       cards,
       composerHeight,
@@ -212,7 +205,8 @@ export const CardGrid = Html.component({
         columns,
         estimate: columnWidth,
         gutter: GRID_GUTTER,
-        heightOf: (key) => known?.get(key),
+        heightOf: (key) =>
+          (key === COMPOSER_KEY ? composerHeight : null) ?? known?.get(key),
         keys,
         rtl: frame.rtl,
         width: frame.width,
@@ -239,16 +233,13 @@ export const CardGrid = Html.component({
             ])
           )
         : keys;
-    const sizes = tileSizes(pictureWidth);
 
     const cell = (key: string) => {
       const card = byKey.get(key);
       const placement = plan?.placements.get(key);
       const element = h.div
         .attr(KEY_ATTRIBUTE, key)
-        // Placed cards are new elements: moving the ones the server painted
-        // in rows would count as a layout shift.
-        .key(placement && card ? `placed:${key}` : key)
+        .key(key)
         .class(placement && "card-grid-cell")
         .style(
           placement
@@ -278,7 +269,7 @@ export const CardGrid = Html.component({
             open: key === openId,
             selected: picked.has(key),
             selecting,
-            sizes,
+            sizes: TILE_SIZES,
             tabStop: key === tabStop,
           },
           onEmit: (event) => ({ _tag: "Card", card, event }) as const,

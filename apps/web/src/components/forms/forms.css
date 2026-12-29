@@ -54,6 +54,10 @@
     padding: 0;
   }
 
+  .composer-box {
+    display: block;
+  }
+
   .composer-open {
     display: flex;
     align-items: flex-start;
@@ -62,7 +66,8 @@
   .composer-box,
   .composer-open {
     width: 100%;
-    height: 9rem;
+    /* With the borders, as tall as the grid leaves room for. */
+    height: calc(9rem - 2px);
     padding: 0.75rem;
     line-height: 1.5;
     text-align: start;

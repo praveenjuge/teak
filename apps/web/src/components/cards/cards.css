@@ -143,6 +143,11 @@
     grid-auto-rows: max-content;
     align-content: flex-start;
     align-items: flex-start;
+
+    /* Until `firstLayout` places them, never in the wrong place. */
+    & > * {
+      visibility: hidden;
+    }
   }
 
   .card-grid-more {

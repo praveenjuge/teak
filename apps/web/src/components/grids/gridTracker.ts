@@ -10,6 +10,7 @@ import {
   observeResize,
 } from "@/lib/scoped";
 import { cardElement, cardElements, cardIdOf } from "../cards/cardElement";
+import { keepScroll, layOutFirst } from "./firstLayout";
 import { columnWidthIn } from "./gridColumns";
 import { KEY_ATTRIBUTE, makeGridGlide } from "./gridGlide";
 import { rememberedGrid, rememberGrid } from "./gridMemory";
@@ -126,6 +127,14 @@ export const TrackGrid = Mount.makeStream(
           Queue.offerUnsafe(queue, report);
         };
 
+        // Drawn before the grid had a width: its cards are placed right away.
+        if (args.columnWidth === 0) {
+          yield* Effect.acquireRelease(
+            Effect.sync(() => layOutFirst(grid)),
+            (end) => Effect.sync(end)
+          );
+        }
+
         const glide = makeGridGlide(grid);
         let frame: typeof Frame.Type | null = null;
         let heights: typeof Heights.Type = rememberedGrid(args.listKey)
@@ -179,6 +188,11 @@ export const TrackGrid = Mount.makeStream(
             ]),
             width: columnWidth,
           };
+          if (!frame) {
+            // `layOutFirst` has them at this width.
+            heights = changedHeights(grid.children) ?? heights;
+            return;
+          }
           const placed = [...grid.children].filter(
             (cell): cell is HTMLElement =>
               cell instanceof HTMLElement && cell.style.width !== ""
@@ -352,6 +366,7 @@ export const TrackGrid = Mount.makeStream(
 
         yield* listen(window, "scroll", inFrame, { passive: true });
         yield* listen(window, "resize", inFrame);
+        yield* listen(window, "pagehide", keepScroll);
         yield* listen(window, "wheel", letGo, { passive: true });
         yield* listen(window, "touchmove", letGo, { passive: true });
         yield* observeResize(grid, inFrame);

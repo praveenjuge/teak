@@ -1,6 +1,6 @@
 import { draw } from "@/__tests__/helpers/page";
 import { GRID_CARD_ACTIONS } from "@/lib/cardActions";
-import { tileSizes } from "../../media/gridTileWidth";
+import { TILE_SIZES } from "../../media/gridTileWidth";
 import { GridCard, type GridCardEvent } from "../GridCard";
 import type { CardProps } from "../types";
 
@@ -29,7 +29,7 @@ export const Card = ({
       isPriority,
       selected: isSelected,
       selecting: isSelectionMode,
-      sizes: tileSizes(0),
+      sizes: TILE_SIZES,
       tabStop: isTabStop,
     },
     (event: typeof GridCardEvent.Type) => {

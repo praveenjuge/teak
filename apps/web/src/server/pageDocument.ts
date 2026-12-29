@@ -1,6 +1,7 @@
 import { TEAK_APP_URL } from "@teak/shared/web/webRoutes";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type { DehydratedEntry } from "@/lib/appStore/store";
+import { LAY_OUT_GRID } from "@/components/grids/firstLayout";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
 import type { PageData, ScreenData } from "@/lib/pageData";
 import { filesOrigin } from "@/lib/public-env";
@@ -33,7 +34,7 @@ const link = (attributes: Readonly<Record<string, string>>) =>
  * Puts the streamed screen in the page, unless the app is already running
  * there: then it only says the answers are in, and the app draws them.
  */
-const SHOW_SCREEN = `(()=>{const t=document.getElementById("screen-html");if(!window.__teakRunning){document.getElementById("app").replaceChildren(t.content);if(t.dataset.title)document.title=t.dataset.title}t.remove();dispatchEvent(new Event("${SCREEN_ARRIVED}"))})()`;
+const SHOW_SCREEN = `(()=>{const t=document.getElementById("screen-html");if(!window.__teakRunning){document.getElementById("app").replaceChildren(t.content);${LAY_OUT_GRID};if(t.dataset.title)document.title=t.dataset.title}t.remove();dispatchEvent(new Event("${SCREEN_ARRIVED}"))})()`;
 
 const FILES_ORIGIN = filesOrigin();
 
@@ -125,7 +126,7 @@ export const pageDocument = (
     readonly styles: readonly string[];
   }
 ): readonly [start: string, end: string] => {
-  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], styles, nonce)}</head><body><div id="app"><!--app-html--></div><div aria-live="polite" id="toasts"></div>${json("page", { ...data, session: { ...data.session, accessToken: "" } })}${TOKEN_SCRIPT}${HtmlServer.serializeState(data.session.accessToken as never)}</script>${TAIL}`;
+  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], styles, nonce)}</head><body><div id="app"><!--app-html--></div><script nonce="${nonce}">${LAY_OUT_GRID}</script><div aria-live="polite" id="toasts"></div>${json("page", { ...data, session: { ...data.session, accessToken: "" } })}${TOKEN_SCRIPT}${HtmlServer.serializeState(data.session.accessToken as never)}</script>${TAIL}`;
   const page = HtmlServer.document(template, rendered, { nonce });
   // Last, so the app and its state are there when it runs, and `async`, so it
   // doesn't wait for the rest of a page that still streams.

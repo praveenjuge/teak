@@ -1,0 +1,121 @@
+import { Option } from "effect";
+import { GRID_GUTTER, MAX_COLUMNS, MIN_COLUMN_WIDTH } from "./gridColumns";
+import { planMasonry } from "./masonryWindow";
+
+declare global {
+  interface Window {
+    /** The grid the server drew, laid out by the page's own script. */
+    __teakGrid?: { readonly end: () => void; readonly grid: Element };
+  }
+}
+
+const SIZES = {
+  gutter: GRID_GUTTER,
+  maxColumns: MAX_COLUMNS,
+  minWidth: MIN_COLUMN_WIDTH,
+};
+
+/**
+ * Puts a grid's cards where they belong before the browser first paints them,
+ * at the heights they have in this window. Its rules sit in a style sheet
+ * beside the page's, so hydrating, which rewrites every element's style, can't
+ * undo them. They stop counting once the grid renders its cards placed.
+ *
+ * The page runs this from its source, so it may use only its arguments.
+ */
+const layOut = (
+  grid: Element,
+  plan: typeof planMasonry,
+  { gutter, maxColumns, minWidth }: typeof SIZES
+): (() => void) => {
+  const rows = '[data-slot="masonry-layout"].card-grid-rows';
+  const sheet = new CSSStyleSheet();
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  // Kept while the cards are measured again: a page that got shorter would
+  // lose its scroll position.
+  let tall = "";
+  const place = () => {
+    const width = grid.clientWidth;
+    if (width === 0) {
+      return;
+    }
+    const columns = Math.min(
+      maxColumns,
+      Math.max(1, Math.floor((width + gutter) / (minWidth + gutter)))
+    );
+    const columnWidth = Math.max(0, (width + gutter) / columns - gutter);
+    const cells = `${rows}{display:block;overflow:clip;overflow-clip-margin:12px}${rows}>*{visibility:visible;position:absolute;top:0;left:0;width:${columnWidth}px}`;
+    sheet.replaceSync(cells + tall);
+    const heights = new Map(
+      [...grid.children].map((cell) => [
+        cell.getAttribute("data-masonry-key") ?? "",
+        Math.round(cell.getBoundingClientRect().height * 64) / 64,
+      ])
+    );
+    const { height, placements } = plan({
+      columns,
+      estimate: columnWidth,
+      gutter,
+      heightOf: (key) => heights.get(key),
+      keys: [...heights.keys()],
+      rtl: getComputedStyle(grid).direction === "rtl",
+      width,
+    });
+    const placed = [...placements].map(
+      ([key, { left, top }]) =>
+        `${rows}>[data-masonry-key=${JSON.stringify(key)}]{transform:translate(${left}px,${top}px)}`
+    );
+    tall = `${rows}{height:${height}px}`;
+    sheet.replaceSync(cells + tall + placed.join(""));
+  };
+  place();
+  // The font or a picture can still change a card's height.
+  const cells = new ResizeObserver(place);
+  for (const cell of grid.children) {
+    cells.observe(cell);
+  }
+  window.addEventListener("resize", place);
+  return () => {
+    cells.disconnect();
+    window.removeEventListener("resize", place);
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (each) => each !== sheet
+    );
+  };
+};
+
+/** Lays the cards out until the grid renders them placed, or this is ended. */
+export const layOutFirst = (grid: Element) => {
+  const drawn = window.__teakGrid;
+  window.__teakGrid = undefined;
+  if (drawn?.grid === grid) {
+    return drawn.end;
+  }
+  drawn?.end();
+  return layOut(grid, planMasonry, SIZES);
+};
+
+const SCROLL_KEY = "teak:grid-scroll";
+
+/**
+ * Notes where the page is scrolled to, for its next load. Without storage the
+ * router scrolls it once the app runs.
+ */
+export const keepScroll = Option.liftThrowable(() =>
+  sessionStorage.setItem(
+    SCROLL_KEY,
+    JSON.stringify([window.location.href, window.scrollY])
+  )
+);
+
+/**
+ * Scrolls a reloaded page back before its first paint. The router does so too,
+ * but only once the app runs, so the page would show its top until then.
+ */
+const RESTORE_SCROLL = `try{const [href,y]=JSON.parse(sessionStorage.getItem("${SCROLL_KEY}"));if(href===location.href&&scrollY===0&&performance.getEntriesByType("navigation")[0].type!=="navigate")scrollTo(0,y)}catch{}`;
+
+/**
+ * The same, for the page to run on the server's HTML. A bundler that keeps
+ * names wraps functions in `__name`, which the page doesn't have.
+ */
+export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL}})()`;
