@@ -103,16 +103,26 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
     ) {
       return { status: "denied", reason: "invalid_credential" };
     }
-    const owner = yield* connectOwner(db, principal.workosUserId);
+    const { sql } = db;
+    // Read together: D1's primary can be an ocean away, and every request of a
+    // connected app waits here.
+    const [owner, consentRead] = yield* Effect.all(
+      [
+        connectOwner(db, principal.workosUserId),
+        Effect.result(
+          asGlobalFailure(
+            sql`SELECT * FROM workos_consents WHERE consent_id = ${principal.consentId} LIMIT 2`
+          )
+        ),
+      ],
+      { concurrency: "unbounded" }
+    );
     if (owner.status !== "ok") {
       return owner;
     }
-    const { sql } = db;
     const matches = documentsOfRows<ConsentDoc>(
       workosConsents,
-      yield* asGlobalFailure(
-        sql`SELECT * FROM workos_consents WHERE consent_id = ${principal.consentId} LIMIT 2`
-      )
+      yield* Effect.fromResult(consentRead)
     );
     if (matches.length > 1) {
       return { status: "denied", reason: "duplicate_consent" };
