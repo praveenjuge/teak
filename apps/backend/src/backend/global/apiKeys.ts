@@ -277,29 +277,35 @@ export const validateKey = Effect.fn("apiKeys.validate")(function* (
 });
 
 /**
- * `resolveStoredOwner` for an owner ID a credential names: the user row it
- * names, live, not being deleted, with a verified address.
+ * Whether the owner of a key is live: a user row of theirs, not being
+ * deleted, with a verified address. Found by the token's lookup prefix, so it
+ * can be read beside the key itself; `ownerId` is the validated key's.
  */
-export const storedOwnerIsLive = Effect.fnUntraced(function* (
+export const keyOwnerCheck = Effect.fnUntraced(function* (
   db: GlobalDb,
-  teakUserId: string
+  token: string
 ) {
-  const [row] = yield* asGlobalFailure(
+  const lookupPrefix = token.split("_")[3] ?? "";
+  const rows = yield* asGlobalFailure(
     db.sql<{
       deletedAt: number | null;
       deletionStartedAt: number | null;
       emailVerified: number | null;
+      teakUserId: string;
       workosDeletedAt: number | null;
       workosUserId: string | null;
-    }>`SELECT workos_user_id AS "workosUserId", deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt", deletion_started_at AS "deletionStartedAt", email_verified AS "emailVerified" FROM users WHERE teak_user_id = ${teakUserId} LIMIT 2`
+    }>`SELECT teak_user_id AS "teakUserId", workos_user_id AS "workosUserId", deleted_at AS "deletedAt", workos_deleted_at AS "workosDeletedAt", deletion_started_at AS "deletionStartedAt", email_verified AS "emailVerified" FROM users WHERE teak_user_id IN (SELECT owner_id FROM api_keys WHERE lookup_prefix = ${lookupPrefix})`
   );
-  return Boolean(
-    row?.workosUserId &&
-    row.deletedAt === null &&
-    row.workosDeletedAt === null &&
-    row.deletionStartedAt === null &&
-    row.emailVerified !== 0
-  );
+  return (ownerId: string) => {
+    const row = rows.find((owner) => owner.teakUserId === ownerId);
+    return Boolean(
+      row?.workosUserId &&
+      row.deletedAt === null &&
+      row.workosDeletedAt === null &&
+      row.deletionStartedAt === null &&
+      row.emailVerified !== 0
+    );
+  };
 });
 
 export const API_KEY_ACCESS = "full_access";

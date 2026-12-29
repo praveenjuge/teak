@@ -9,11 +9,11 @@ import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
-  storedOwnerIsLive,
+  keyOwnerCheck,
   type ValidatedKey,
   validateKey,
 } from "../global/apiKeys";
-import type { GlobalDb, SessionCaller } from "../reads/context";
+import type { SessionCaller } from "../reads/context";
 import { claimsSessionIssuer } from "../workos/workosApi";
 import { bearerCredentialKind, parseBearer } from "./bearer";
 import { connectCheck } from "./connect";
@@ -64,15 +64,10 @@ const refusal = (status: number, code: string, error: string): V1Refusal => ({
 const INVALID_API_KEY = () =>
   refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
 
-const keyIsUsable = (
-  db: GlobalDb,
-  key: Pick<ValidatedKey, "env" | "ownerId" | "scopes" | "type">
-) =>
+const keyGivesAccess = (key: Pick<ValidatedKey, "env" | "scopes" | "type">) =>
   key.type === "secret" &&
   key.env === "live" &&
-  key.scopes.includes(API_KEY_ACCESS)
-    ? storedOwnerIsLive(db, key.ownerId)
-    : Effect.succeed(false);
+  key.scopes.includes(API_KEY_ACCESS);
 
 /**
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
@@ -80,11 +75,20 @@ const keyIsUsable = (
  */
 const keyOwner = Effect.fnUntraced(function* (token: string) {
   const { db } = yield* GlobalDatabase;
-  const key = yield* validateKey(db, token, yield* Clock.currentTimeMillis);
+  // Read together: D1's primary can be an ocean away, and every request with
+  // an API key waits here.
+  const [key, ownerRead] = yield* Effect.all(
+    [
+      validateKey(db, token, yield* Clock.currentTimeMillis),
+      Effect.result(keyOwnerCheck(db, token)),
+    ],
+    { concurrency: "unbounded" }
+  );
   if (!key) {
     return { keyId: undefined, teakUserId: null };
   }
-  const usable = yield* keyIsUsable(db, key);
+  const usable =
+    keyGivesAccess(key) && (yield* Effect.fromResult(ownerRead))(key.ownerId);
   return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
 });
 
