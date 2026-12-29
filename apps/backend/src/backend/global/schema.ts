@@ -1,12 +1,5 @@
 import { flag, json, systemFields, whole } from "../schema/columns";
-import {
-  index,
-  integer,
-  real,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from "../schema/table";
+import { index, real, sqliteTable, text } from "../schema/table";
 
 // D1 `teak-global`: tables a request reads before it knows whose vault to
 // open, or that a job sweeps across users. Document IDs are opaque text
@@ -56,34 +49,6 @@ export const workosConsents = sqliteTable(
       t.disconnectCompletedAt
     ),
     index("workos_consents_user_first_seen").on(t.userId, t.firstSeenAt),
-  ]
-);
-
-/** `apiIdempotencyKeys`: replayable responses for `Idempotency-Key`. */
-export const apiIdempotencyKeys = sqliteTable(
-  "api_idempotency_keys",
-  {
-    id: text("id").primaryKey(),
-    creationTime: real("creation_time").notNull(),
-    userId: text("user_id").notNull(),
-    keyHash: text("key_hash").notNull(),
-    method: text("method").notNull(),
-    path: text("path").notNull(),
-    requestHash: text("request_hash").notNull(),
-    state: text("state", { enum: ["pending", "completed"] }).notNull(),
-    leaseToken: text("lease_token"),
-    responseStatus: integer("response_status").notNull(),
-    responseBody: text("response_body", { mode: "json" }).notNull(),
-    expiresAt: integer("expires_at").notNull(),
-    createdAt: integer("created_at").notNull(),
-    updatedAt: integer("updated_at").notNull(),
-  },
-  (table) => [
-    uniqueIndex("api_idempotency_keys_user_key_hash").on(
-      table.userId,
-      table.keyHash
-    ),
-    index("api_idempotency_keys_expires_at").on(table.expiresAt),
   ]
 );
 

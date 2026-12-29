@@ -32,7 +32,6 @@ export type TableName =
   | "linkPasteJobs"
   | "cardSearchTags"
   | "operationalRetentionStates"
-  | "apiIdempotencyKeys"
   | "cardTombstones"
   | "apiKeyAuthCache"
   | "importJobItems"

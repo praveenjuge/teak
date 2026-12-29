@@ -62,11 +62,6 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
     "WorkOS events name a consent or a WorkOS user, not a Teak user."
   ),
   inGlobal(
-    "apiIdempotencyKeys",
-    global.apiIdempotencyKeys,
-    "Checked at the API edge before the vault opens, and swept across users by expiry."
-  ),
-  inGlobal(
     "accountDeletionStates",
     global.accountDeletionStates,
     "Deletion runs outlive the vault they empty, and a sweep resumes stalled ones across users."

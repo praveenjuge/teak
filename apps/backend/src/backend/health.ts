@@ -24,6 +24,7 @@ export const GLOBAL_MIGRATION_NAMES = [
   "0005_account_router",
   "0006_drop_shadow_tables",
   "0007_drop_account_router",
+  "0008_drop_api_idempotency_keys",
 ] as const;
 
 export const GLOBAL_MIGRATIONS = GLOBAL_MIGRATION_NAMES.length;

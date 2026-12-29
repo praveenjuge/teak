@@ -2,7 +2,6 @@ import type { Schema } from "effect";
 import {
   accountDeletionStates,
   accountStorageObjects,
-  apiIdempotencyKeys,
   apiKeyAuthCache,
   appApiSessions,
   devPushLeases,
@@ -60,7 +59,6 @@ export type { Id, TableName } from "./model/ids";
 export const TABLES = {
   accountDeletionStates,
   accountStorageObjects,
-  apiIdempotencyKeys,
   apiKeyAuthCache,
   appApiSessions,
   cardEmbeddings,

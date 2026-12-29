@@ -48,23 +48,6 @@ export const apiKeyAuthCache = Schema.Struct({
   verifiedAt: Schema.Number,
 });
 
-export const apiIdempotencyKeys = Schema.Struct({
-  id: IdOf("apiIdempotencyKeys"),
-  creationTime: Schema.Number,
-  leaseToken: Schema.optional(Schema.String),
-  expiresAt: Schema.Number,
-  userId: Schema.String,
-  updatedAt: Schema.Number,
-  createdAt: Schema.Number,
-  state: Schema.Literals(["pending", "completed"]),
-  keyHash: Schema.String,
-  method: Schema.String,
-  path: Schema.String,
-  requestHash: Schema.String,
-  responseStatus: Schema.Number,
-  responseBody: Schema.Any,
-});
-
 export const devPushLeases = Schema.Struct({
   id: IdOf("devPushLeases"),
   creationTime: Schema.Number,
