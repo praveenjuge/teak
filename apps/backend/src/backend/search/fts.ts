@@ -50,6 +50,9 @@ const INDEXED_WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}'\u2019]+/u;
  */
 const MIN_WORD_PART = 3;
 
+/** Names like "rock'n'roll" have three parts; the rest of a longer one is left. */
+const MAX_WORD_PARTS = 4;
+
 interface SearchWord {
   /** Look for the word anywhere in the text too, not only in the index. */
   anywhere: boolean;
@@ -65,12 +68,15 @@ const fitsIndex = (term: string) => utf8.encode(term).length < MAX_TERM_BYTES;
  * "mom" alone: a bare "s" as a prefix would find nearly every card.
  */
 const indexedForms = (word: string): string[] => {
-  const parts = word.split(TERM_SEPARATOR).filter(Boolean);
+  const parts = word
+    .split(TERM_SEPARATOR)
+    .filter(Boolean)
+    .slice(0, MAX_WORD_PARTS);
   if (parts.length < 2) {
     return parts.filter(fitsIndex);
   }
   return [
-    ...(parts.every(fitsIndex) ? [word] : []),
+    ...(parts.every(fitsIndex) ? [parts.join("'")] : []),
     ...parts.filter((part) => part.length >= MIN_WORD_PART && fitsIndex(part)),
   ];
 };

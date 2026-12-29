@@ -406,6 +406,9 @@ describe("keyword search", () => {
       expect(ftsQuery("text", "mom's pie")).toBe(
         `{text} : ("mom's" OR "mom" OR "pie"*)`
       );
+      expect(ftsQuery("text", "abc'".repeat(500))).toBe(
+        `{text} : ("abc'abc'abc'abc"* OR "abc"* OR "abc"* OR "abc"* OR "abc"*)`
+      );
       expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's")`);
       expect(ftsQuery("text", "l'été")).toBe(`{text} : ("l'été"* OR "été"*)`);
       expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
