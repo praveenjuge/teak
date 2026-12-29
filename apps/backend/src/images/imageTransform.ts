@@ -22,7 +22,7 @@ import { imagesBindingOutput } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./svgRenderer";
 
-const IMAGE_URL_MAX_TTL_SECONDS = 8 * 24 * 60 * 60;
+export const IMAGE_URL_MAX_TTL_SECONDS = 8 * 24 * 60 * 60;
 const SOURCE_URL_TTL_SECONDS = 5 * 60;
 const IMAGE_CACHE_CONTROL = "private, max-age=518400, immutable";
 const IMAGE_EDGE_CACHE_CONTROL = "public, max-age=518400, immutable";

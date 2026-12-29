@@ -129,6 +129,10 @@
     position: absolute;
     top: 0;
     left: 0;
+
+    &.is-unmeasured {
+      visibility: hidden;
+    }
   }
 
   .card-grid-masonry {
@@ -953,18 +957,20 @@
     height: 100%;
     width: 100%;
     object-fit: cover;
+  }
 
-    &[data-broken] {
-      opacity: 0;
-    }
+  .card-grid-rows img[data-broken],
+  .card-grid-masonry img[data-broken],
+  .picture[data-broken] {
+    opacity: 0;
   }
 
   .picture-fading {
-    opacity: 0;
     transition: opacity 200ms var(--ease);
 
-    &[data-loaded] {
-      opacity: 1;
+    &[data-waiting] {
+      opacity: 0;
+      transition: none;
     }
 
     @media (prefers-reduced-motion: reduce) {

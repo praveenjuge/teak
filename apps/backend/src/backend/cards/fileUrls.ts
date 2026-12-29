@@ -16,10 +16,12 @@ import { readSecret, readText, settings } from "../../services/config";
 import { hmacSha256Hex } from "../../services/crypto";
 import type { ReadEnv } from "../reads/context";
 
-// Signed file links, in 6-hour expiry buckets, so the same file signed in
-// the same window gets the same link.
+// Signed file links, in 23-hour expiry buckets, so the same file signed in the
+// same window gets the same link. Browsers cache a picture by its link: each new
+// one loads every picture again. A longer window would pass the 8 days an image
+// link may last (`IMAGE_URL_MAX_TTL_SECONDS`).
 
-const SIGNED_URL_BUCKET_SECONDS = 6 * 60 * 60;
+const SIGNED_URL_BUCKET_SECONDS = 23 * 60 * 60;
 
 export const bucketedSignatureExpiry = (nowSeconds: number): number =>
   (Math.floor(nowSeconds / SIGNED_URL_BUCKET_SECONDS) + 1) *

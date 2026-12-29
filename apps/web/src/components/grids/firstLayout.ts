@@ -115,7 +115,26 @@ export const keepScroll = Option.liftThrowable(() =>
 const RESTORE_SCROLL = `try{const [href,y]=JSON.parse(sessionStorage.getItem("${SCROLL_KEY}"));if(href===location.href&&scrollY===0&&performance.getEntriesByType("navigation")[0].type!=="navigate")scrollTo(0,y)}catch{}`;
 
 /**
+ * Has the pictures and site icons on the screen in the page's first paint when
+ * the browser has them cached. Lazy ones, and ones decoded on the side, come a
+ * few frames after it. Runs from its source too.
+ */
+const showPictures = (grid: Element) => {
+  for (const image of grid.querySelectorAll("img")) {
+    // Hides the browser's broken picture until the app takes over.
+    image.addEventListener("error", () => {
+      image.dataset.broken = "";
+    });
+    const { bottom, top } = image.getBoundingClientRect();
+    if (top < window.innerHeight && bottom > 0) {
+      image.decoding = "sync";
+      image.loading = "eager";
+    }
+  }
+};
+
+/**
  * The same, for the page to run on the server's HTML. A bundler that keeps
  * names wraps functions in `__name`, which the page doesn't have.
  */
-export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL}})()`;
+export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL}(${showPictures})(grid)})()`;

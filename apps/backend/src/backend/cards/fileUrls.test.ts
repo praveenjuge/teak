@@ -12,6 +12,7 @@ import {
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { buildImageSigningPayload } from "../../protocol";
+import { IMAGE_URL_MAX_TTL_SECONDS } from "../../images/imageTransform";
 import { failureText } from "../../test/effects";
 import type { ReadEnv } from "../reads/context";
 import {
@@ -22,8 +23,8 @@ import {
 } from "./fileUrls";
 
 // Signed file links: the same signature over the same payload, the type
-// and disposition a file opens with, one expiry for each
-// 6-hour window, and no link for a key outside the deployment's namespace.
+// and disposition a file opens with, one expiry for each window, and no link
+// for a key outside the deployment's namespace.
 
 const SECRET = "test-signing-secret";
 const BASE = "https://files.example.test";
@@ -34,7 +35,7 @@ const env: ReadEnv = {
   R2_KEY_PREFIX: "dev/",
 };
 const KEY = "dev/users/u1/cards/c1/photo.png";
-const WINDOW = 6 * 60 * 60;
+const WINDOW = 23 * 60 * 60;
 const NOW = (Math.floor(1_792_000_000 / WINDOW) * WINDOW + 1) * 1000;
 const EXP = String(
   Math.floor(NOW / 1000 / WINDOW + 1) * WINDOW +
@@ -114,12 +115,22 @@ describe("signed file links", () => {
     })
   );
 
-  it("keep one expiry for a whole 6-hour window", () => {
+  it("keep one expiry for a whole window", () => {
     const start = NOW / 1000 - 1;
     const expiry = bucketedSignatureExpiry(start);
     expect(bucketedSignatureExpiry(start + WINDOW - 1)).toBe(expiry);
     expect(bucketedSignatureExpiry(start + WINDOW)).toBe(expiry + WINDOW);
     expect(String(bucketedSignatureExpiry(NOW / 1000))).toBe(EXP);
+  });
+
+  it("change links once a day at most, within what an image link may last", () => {
+    const start = NOW / 1000 - 1;
+    expect(bucketedSignatureExpiry(start + 22 * 60 * 60)).toBe(
+      bucketedSignatureExpiry(start)
+    );
+    expect(bucketedSignatureExpiry(start) - start).toBeLessThan(
+      IMAGE_URL_MAX_TTL_SECONDS
+    );
   });
 
   it.live("give no link for a key outside the namespace", () =>

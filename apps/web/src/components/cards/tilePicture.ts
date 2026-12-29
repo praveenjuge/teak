@@ -17,11 +17,16 @@ export const TilePicture = Schema.Struct({
 });
 export type TilePicture = typeof TilePicture.Type;
 
+/** A picture there sooner than this, as from the cache, just shows. */
+const SLOW_MS = 100;
+
 /**
- * Reports the URL that failed, which `srcset` picks, and marks a loaded picture
- * `data-loaded` so it fades in. The mark goes straight on the element: a grid
- * of loading pictures shouldn't draw every tile again. `data-broken` hides the
- * browser's broken picture until a fresh URL loads.
+ * Reports the URL that failed, which `srcset` picks, and marks a picture that
+ * takes a while `data-waiting`, so it fades in. Nothing else hides one: the
+ * page can show the server's pictures long before the app runs. The marks go
+ * straight on the element: a grid of loading pictures shouldn't draw every tile
+ * again. `data-broken` hides the browser's broken picture until a fresh URL
+ * loads.
  */
 const watchPicture = Mount.makeStream(
   "WatchPicture",
@@ -30,18 +35,19 @@ const watchPicture = Mount.makeStream(
     Stream.callback<string>((failures) =>
       Effect.gen(function* () {
         const loaded = () => {
-          image.dataset.loaded = "";
+          delete image.dataset.waiting;
           delete image.dataset.broken;
         };
         yield* listen(image, "load", loaded);
         yield* listen(image, "error", () => {
-          delete image.dataset.loaded;
+          delete image.dataset.waiting;
           image.dataset.broken = "";
           Queue.offerUnsafe(failures, image.currentSrc || image.src);
         });
-        // One from the cache, or the server's, can finish before this.
-        if (image.complete && image.naturalWidth > 0) {
-          loaded();
+        yield* Effect.sleep(SLOW_MS);
+        // One that already shows its first lines goes on without a fade.
+        if (!image.complete && image.naturalWidth === 0) {
+          image.dataset.waiting = "";
         }
       })
     )

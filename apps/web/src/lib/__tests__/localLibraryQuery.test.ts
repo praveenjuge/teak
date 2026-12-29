@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ClientCard } from "../cardTypes";
+import { keepNewestLinks, keepSignedLinks } from "../localLibrary/links";
 import {
   gridCardOf,
-  keepSignedLinks,
   localAnswer,
   localOffset,
   matchLocal,
@@ -164,5 +164,18 @@ describe("gridCardOf", () => {
       "https://files.test/b/other.jpg?sig=new"
     );
     expect(replaced.value.metadata.imageUrl).toBeNull();
+  });
+
+  test("a card on the page keeps the image link that lasts longest", () => {
+    const at = (exp: number) =>
+      card({
+        id: "photo",
+        thumbnailUrl: `https://files.test/a.jpg?exp=${exp}&sig=${exp}`,
+      });
+    const link = (shown: ClientCard | undefined, next: ClientCard) =>
+      keepNewestLinks(shown, next).thumbnailUrl;
+    expect(link(at(9), at(5))).toBe(at(9).thumbnailUrl);
+    expect(link(at(5), at(9))).toBe(at(9).thumbnailUrl);
+    expect(link(undefined, at(5))).toBe(at(5).thumbnailUrl);
   });
 });

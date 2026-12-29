@@ -115,9 +115,8 @@ it.live(
 
       img()?.dispatchEvent(new Event("load"));
       expect(img()?.hasAttribute("data-broken")).toBe(false);
-      expect(img()?.hasAttribute("data-loaded")).toBe(true);
       img()?.dispatchEvent(new Event("error"));
-      expect(img()?.hasAttribute("data-loaded")).toBe(false);
+      expect(img()?.hasAttribute("data-broken")).toBe(true);
     })
 );
 

@@ -1,6 +1,8 @@
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 
 export const KEY_ATTRIBUTE = "data-masonry-key";
+/** A cell that stays hidden, and has no place yet, until it's measured. */
+export const UNMEASURED = "is-unmeasured";
 
 /** Long enough to follow a card with the eye, and over with the panel's fade. */
 const GLIDE = { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" };
@@ -101,7 +103,10 @@ export const makeGridGlide = (grid: HTMLElement) => {
       hold: string | null;
       moved: boolean;
     }) => {
-      const cells = [...grid.children].map((cell) => ({
+      const shown = [...grid.children].filter(
+        (cell) => !cell.classList.contains(UNMEASURED)
+      );
+      const cells = shown.map((cell) => ({
         cell,
         key: cell.getAttribute(KEY_ATTRIBUTE) ?? "",
         offset: offsetOf(cell),

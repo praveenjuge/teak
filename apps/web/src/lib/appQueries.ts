@@ -21,7 +21,9 @@ import {
 } from "./appStore/store";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
-import { localPage } from "./localLibrary/reader";
+import { keepNewestLinks } from "./localLibrary/links";
+import { localPage, readsLocally } from "./localLibrary/reader";
+import { withTileTexts } from "./markdownLater";
 import { refusalOf, type V1Refusal } from "./v1Errors";
 import { withWaitingNotes } from "./waitingNotes";
 
@@ -47,6 +49,10 @@ const pagesKeyOf = <Name extends string, A>(
 export interface PageParam {
   cursor: string | null;
   numItems: number;
+}
+
+interface CardPage {
+  readonly items: readonly ClientCard[];
 }
 
 export const inputOf = (queryKey: QueryKey): Record<string, unknown> =>
@@ -75,14 +81,21 @@ export const fetchKey = (
       : localPage(queryKey, pageParam as PageParam);
   if (local) {
     const { cursor } = pageParam as PageParam;
+    const page = Effect.flatMap(local, (answer) => {
+      const { items, ...rest } = answer as { items: ClientCard[] };
+      return Effect.map(withTileTexts(items), (cards) => ({
+        ...rest,
+        items: [...cards],
+      }));
+    });
     return cursor === null
-      ? Effect.map(local, (page) =>
+      ? Effect.map(page, (first) =>
           withWaitingNotes(
-            page as { items: ClientCard[] },
+            first,
             (inputOf(queryKey).query ?? {}) as LibraryQuery
           )
         )
-      : local;
+      : page;
   }
   if ((pageParam as PageParam | undefined)?.cursor?.startsWith("local:")) {
     // The local copy that issued this cursor closed: the list ends here
@@ -115,12 +128,36 @@ const readKey = (
 ): Effect.Effect<unknown, unknown> =>
   Effect.suspend(() => {
     const before = writeState(client, queryKey);
-    return load.pipe(
+    const answer = readsLocally(queryKey)
+      ? Effect.map(load, (page) =>
+          withShownLinks(client.getQueryData(queryKey), page)
+        )
+      : load;
+    return answer.pipe(
       Effect.map((result) =>
         keptAfterWrites(client, queryKey, pageParam, before, result)
       )
     );
   });
+
+/**
+ * The browser's own copy can hold older links to the pictures the server's
+ * page already shows. Those on the page stay, so they don't load again.
+ */
+const withShownLinks = (held: unknown, page: unknown) => {
+  const shown = new Map(
+    ((held as InfiniteData<CardPage, PageParam> | undefined)?.pages ?? [])
+      .flatMap(({ items }) => items)
+      .map((card) => [card.id, card])
+  );
+  const answer = page as CardPage;
+  return {
+    ...answer,
+    items: answer.items.map((card) =>
+      keepNewestLinks(shown.get(card.id), card)
+    ),
+  };
+};
 
 const keptAfterWrites = (
   client: AppStore,

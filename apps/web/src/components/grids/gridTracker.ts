@@ -35,12 +35,14 @@ export const Frame = Schema.Struct({
   width: Schema.Number,
 });
 
-/**
- * Cards' heights at this column width. One not rendered since the width
- * changed keeps its old height, which is close, until it's measured.
- */
+/** Cards' heights at this column width. */
 export const Heights = Schema.Struct({
   byKey: Schema.ReadonlyMap(Schema.String, Schema.Number),
+  /**
+   * Those whose height is from another width. It's close, and holds their
+   * place until they are measured again.
+   */
+  stale: Schema.ReadonlySet(Schema.String),
   width: Schema.Number,
 });
 
@@ -138,7 +140,7 @@ export const TrackGrid = Mount.makeStream(
         const glide = makeGridGlide(grid);
         let frame: typeof Frame.Type | null = null;
         let heights: typeof Heights.Type = rememberedGrid(args.listKey)
-          ?.heights ?? { byKey: new Map(), width: 0 };
+          ?.heights ?? { byKey: new Map(), stale: new Set(), width: 0 };
         const keptHeights = new Map<number, typeof Heights.Type>();
         /** The width the grid went to, until it renders in it. */
         let resizing: { hold: string | null; width: number } | null = null;
@@ -150,20 +152,19 @@ export const TrackGrid = Mount.makeStream(
         let focused: string | null = null;
 
         const changedHeights = (measured: Iterable<Element>) => {
-          let next: Map<string, number> | null = null;
+          const byKey = new Map(heights.byKey);
+          const stale = new Set(heights.stale);
+          let changed = false;
           for (const cell of measured) {
             const key = cell.getAttribute(KEY_ATTRIBUTE);
             const height = heightOf(cell);
-            if (
-              key !== null &&
-              height > 0 &&
-              (next ?? heights.byKey).get(key) !== height
-            ) {
-              next ??= new Map(heights.byKey);
-              next.set(key, height);
+            if (key !== null && height > 0) {
+              changed =
+                stale.delete(key) || byKey.get(key) !== height || changed;
+              byKey.set(key, height);
             }
           }
-          return next && { byKey: next, width: heights.width };
+          return changed ? { byKey, stale, width: heights.width } : null;
         };
         const measure = (measured: Iterable<Element>) => {
           const next = changedHeights(measured);
@@ -181,11 +182,14 @@ export const TrackGrid = Mount.makeStream(
           if (keptHeights.size > KEPT_WIDTHS && oldest !== undefined) {
             keptHeights.delete(oldest);
           }
+          const kept = keptHeights.get(columnWidth);
           heights = {
-            byKey: new Map([
-              ...heights.byKey,
-              ...(keptHeights.get(columnWidth)?.byKey ?? []),
-            ]),
+            byKey: new Map([...heights.byKey, ...(kept?.byKey ?? [])]),
+            stale: new Set(
+              [...heights.byKey.keys()]
+                .filter((key) => !kept?.byKey.has(key))
+                .concat([...(kept?.stale ?? [])])
+            ),
             width: columnWidth,
           };
           if (!frame) {
@@ -431,7 +435,8 @@ export const NearEnd = Mount.makeStream(
               Queue.offerUnsafe(queue, GridReport.RanOut());
             }
           },
-          { rootMargin: "200px 0px" }
+          // A screen ahead, so they are placed before anyone gets there.
+          { rootMargin: "100% 0px" }
         )
       )
     )

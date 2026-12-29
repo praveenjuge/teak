@@ -5,10 +5,10 @@ import type { LibraryQuery } from "../librarySearch";
 import { resource } from "../scoped";
 import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
+import { keepSignedLinks } from "./links";
 import {
   broughtChanges,
   gridCardOf,
-  keepSignedLinks,
   localAnswer,
   localOffset,
   matchLocal,

@@ -64,3 +64,21 @@ test("the window covers a screen either side and moves in half screens", () => {
   expect(windowAround(399, 800)).toEqual({ from: -800, to: 2000 });
   expect(windowAround(400, 800)).toEqual({ from: -400, to: 2400 });
 });
+
+test("a card not measured yet moves none of the others", () => {
+  const placed = (keys: string[]) =>
+    planMasonry({
+      columns: 2,
+      estimate: 500,
+      gutter: 16,
+      heightOf: (key) => heights[key],
+      keys,
+      width: 216,
+    });
+  const before = placed(["a", "b", "c", "d"]);
+  const after = placed(["new", "a", "b", "c", "d"]);
+  expect([...after.unmeasured]).toEqual(["new"]);
+  for (const key of ["a", "b", "c", "d"]) {
+    expect(after.placements.get(key)).toEqual(before.placements.get(key));
+  }
+});

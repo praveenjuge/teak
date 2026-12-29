@@ -16,7 +16,7 @@ import {
   GRID_COLUMNS_TEMPLATE,
   GRID_GUTTER,
 } from "./gridColumns";
-import { KEY_ATTRIBUTE } from "./gridGlide";
+import { KEY_ATTRIBUTE, UNMEASURED } from "./gridGlide";
 import { rememberedGrid } from "./gridMemory";
 import { priorityCardIds } from "./gridPriority";
 import { Frame, GridReport, Heights, NearEnd, TrackGrid } from "./gridTracker";
@@ -53,9 +53,10 @@ const ACTIONS: CardActionId[] = [...GRID_CARD_ACTIONS];
 
 /**
  * A masonry grid that renders only the cards near the screen, each under the
- * shortest column at the height it last measured (square until then). The grid
- * keeps its full height, and the card that has the focus stays rendered
- * wherever it is.
+ * shortest column at its measured height. Cards not measured in this width
+ * render too, once: a height found only as a card scrolls in would move the
+ * ones after it. New ones stay hidden until then. The grid keeps its full
+ * height, and the card that has the focus stays rendered wherever it is.
  *
  * Before the page has a width (the server render, and its first one here) the
  * cards are in plain grid rows, hidden until `firstLayout` places them.
@@ -198,7 +199,7 @@ export const CardGrid = Html.component({
 
     const columns = frame ? columnsForWidth(frame.width) : 0;
     const columnWidth = frame ? columnWidthIn(frame.width) : 0;
-    const known = heights?.width === columnWidth ? heights.byKey : undefined;
+    const known = heights?.width === columnWidth ? heights : undefined;
     const plan =
       frame &&
       planMasonry({
@@ -206,7 +207,8 @@ export const CardGrid = Html.component({
         estimate: columnWidth,
         gutter: GRID_GUTTER,
         heightOf: (key) =>
-          (key === COMPOSER_KEY ? composerHeight : null) ?? known?.get(key),
+          (key === COMPOSER_KEY ? composerHeight : null) ??
+          known?.byKey.get(key),
         keys,
         rtl: frame.rtl,
         width: frame.width,
@@ -230,6 +232,8 @@ export const CardGrid = Html.component({
               COMPOSER_KEY,
               tabStop ?? COMPOSER_KEY,
               openId ?? COMPOSER_KEY,
+              ...plan.unmeasured,
+              ...(known?.stale ?? []),
             ])
           )
         : keys;
@@ -240,7 +244,10 @@ export const CardGrid = Html.component({
       const element = h.div
         .attr(KEY_ATTRIBUTE, key)
         .key(key)
-        .class(placement && "card-grid-cell")
+        .class(
+          placement && "card-grid-cell",
+          plan?.unmeasured.has(key) && UNMEASURED
+        )
         .style(
           placement
             ? {

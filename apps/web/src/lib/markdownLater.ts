@@ -1,5 +1,6 @@
 import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import { Effect } from "effect";
+import type { ClientCard } from "./cardTypes";
 
 /**
  * The Markdown tools, loaded once the page is idle so the parser stays out of
@@ -28,6 +29,36 @@ export const markdownTools: Effect.Effect<MarkdownTools> = Effect.suspend(() =>
 
 /** The tools if they have arrived, else null. */
 export const loadedMarkdownTools = (): MarkdownTools | null => tools;
+
+const tileTexts = new WeakMap<ClientCard, ClientCard>();
+
+/**
+ * Cards from the browser's own copy with the words their tiles show, as the
+ * server sends them. Without, their tiles would show a rough reading for a
+ * moment, in another height.
+ */
+export const withTileTexts = (
+  cards: readonly ClientCard[]
+): Effect.Effect<readonly ClientCard[]> =>
+  markdownTools.pipe(
+    Effect.timeout("2 seconds"),
+    Effect.map(({ cardTileText }) =>
+      cards.map((card) => {
+        if (card.tileText) {
+          return card;
+        }
+        let read = tileTexts.get(card);
+        if (!read) {
+          const tileText = cardTileText(card);
+          read = tileText ? { ...card, tileText } : card;
+          tileTexts.set(card, read);
+        }
+        return read;
+      })
+    ),
+    // Offline, say: the tiles read them once the tools arrive.
+    Effect.catchCause(() => Effect.succeed(cards))
+  );
 
 const MAX_ROUGH_LENGTH = 500;
 const ENTITY = /&(lt|gt|amp|quot|#39|nbsp);/g;

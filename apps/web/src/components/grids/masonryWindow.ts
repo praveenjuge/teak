@@ -14,6 +14,8 @@ export interface MasonryPlan {
   /** The grid's full height, cards not rendered included. */
   readonly height: number;
   readonly placements: ReadonlyMap<string, Placement>;
+  /** Cards not measured yet, in the places they'd have as squares. */
+  readonly unmeasured: ReadonlySet<string>;
 }
 
 export interface MasonryInput {
@@ -31,7 +33,10 @@ export interface MasonryInput {
 export const columnWidthOf = (width: number, columns: number, gutter: number) =>
   Math.max(0, (width + gutter) / columns - gutter);
 
-/** Each card in order, into the shortest column: the masonry layout. */
+/**
+ * Each card in order, into the shortest column: the masonry layout. Cards not
+ * measured yet come after all others, so their guessed heights move none.
+ */
 export const planMasonry = ({
   columns,
   estimate,
@@ -44,7 +49,12 @@ export const planMasonry = ({
   const heights = Array.from({ length: columns }, () => 0);
   const stride = (width + gutter) / columns;
   const placements = new Map<string, Placement>();
-  for (const key of keys) {
+  const unmeasured = new Set(keys.filter((key) => heightOf(key) === undefined));
+  const inOrder =
+    unmeasured.size > 0
+      ? [...keys.filter((key) => !unmeasured.has(key)), ...unmeasured]
+      : keys;
+  for (const key of inOrder) {
     let column = 0;
     for (let index = 1; index < columns; index += 1) {
       if ((heights[index] ?? 0) < (heights[column] ?? 0)) {
@@ -63,6 +73,7 @@ export const planMasonry = ({
   return {
     height: Math.max(0, Math.max(0, ...heights) - gutter),
     placements,
+    unmeasured,
   };
 };
 
