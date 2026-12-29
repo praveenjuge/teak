@@ -58,6 +58,27 @@ const checkLoaded = Mount.make(
       node.complete && node.naturalWidth > 0 ? Loaded.make({}) : Component.noop
     )
 );
+
+/**
+ * Shows the very copy of `url` that the card's tile already has, which the
+ * browser draws at once, or else `url` itself.
+ */
+const showTileCopy = Mount.make(
+  "ShowTileCopy",
+  { args: { url: Schema.String } },
+  (node: HTMLImageElement, { url }) =>
+    Effect.sync(() => {
+      const tile = Array.from(document.images).find(
+        (image) =>
+          image !== node &&
+          image.getAttribute("src") === url &&
+          image.naturalWidth > 0
+      );
+      node.src = tile?.currentSrc || url;
+      return Component.noop;
+    })
+);
+
 export const ImagePreview = Html.component({
   name: "ImagePreview",
   props: Schema.Struct({
@@ -67,6 +88,8 @@ export const ImagePreview = Html.component({
     height: Schema.Number,
     alt: Schema.String,
     labels: LightboxLabels,
+    /** The tile's smaller picture, shown until the whole one has loaded. */
+    under: Schema.NullOr(Schema.String),
     unavailable: Schema.String,
   }),
   model: Schema.Struct({
@@ -146,7 +169,15 @@ export const ImagePreview = Html.component({
           !loaded &&
             h.div
               .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
-              .class("image-preview-loading", MEDIA_LOADING_CLASS),
+              .class("image-preview-loading", !p.under && MEDIA_LOADING_CLASS)
+              .children(
+                p.under &&
+                  h.img
+                    .key(p.under)
+                    .attrs({ alt: "" })
+                    .class("image-preview-under")
+                    .onMount(showTileCopy({ url: p.under }))
+              ),
           h.button
             .key("enlarge")
             .attrs({
@@ -184,13 +215,15 @@ export const ImagePreview = Html.component({
 export const imagePreviewProps = (card: ClientCard, i18n: Translations) => {
   const t = i18n.t("cardPreviews.image");
   const { fileWidth: width, fileHeight: height } = card;
+  const src = card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl ?? null;
   return {
     cardId: card.id,
-    src: card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl ?? null,
+    src,
     width: width ?? 512,
     height: height ?? 512,
     alt: imageAltText(card, t("alt")),
     labels: lightboxLabels(i18n),
+    under: src === card.thumbnailUrl ? null : (card.thumbnailUrl ?? null),
     unavailable: card.fileName || t("unavailable"),
   };
 };
@@ -203,4 +236,5 @@ export const gifPreviewProps = (
   ...imagePreviewProps(card, i18n),
   alt: card.fileName || card.content || i18n.t("cardPreviews.video")("gifAlt"),
   src,
+  under: card.thumbnailUrl ?? null,
 });

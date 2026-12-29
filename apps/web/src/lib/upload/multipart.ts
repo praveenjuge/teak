@@ -37,7 +37,7 @@ interface MultipartUploadSession {
   uploadKey: string;
 }
 
-export const MULTIPART_CONCURRENCY = 3;
+export const MULTIPART_CONCURRENCY = 4;
 
 export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
   function* ({

@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import { it, TestClock } from "@teak/shared/testing/effectTest";
-import { Cause, Duration, Effect, Exit, Fiber } from "effect";
+import { Cause, Deferred, Duration, Effect, Exit, Fiber } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import {
   putParts,
@@ -201,5 +201,33 @@ describe("putParts", () => {
         });
         expect(progress.at(-1)).toBe(5);
       })
+  );
+
+  it.live("sends the next part while an earlier one is being recorded", () =>
+    Effect.gen(function* () {
+      const fetch = mock(() => ok({ ETag: '"part"' }));
+      const recorded = yield* Deferred.make<void>();
+      const fiber = yield* Effect.forkChild(
+        withFetch(
+          fetch,
+          putParts({
+            concurrency: 1,
+            file: blob(3),
+            onBytes: () => Effect.void,
+            parts: [1, 2, 3].map((partNumber) => ({
+              partNumber,
+              url: `https://up.example/${partNumber}`,
+            })),
+            partSize: 1,
+            record: () => Deferred.await(recorded),
+          })
+        )
+      );
+      yield* Effect.sleep(50);
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      yield* Deferred.succeed(recorded, undefined);
+      yield* Fiber.join(fiber);
+    })
   );
 });

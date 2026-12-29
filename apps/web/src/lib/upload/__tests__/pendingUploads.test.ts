@@ -77,7 +77,10 @@ it.effect(
         cardId: "card_clip",
         progress: 100,
       });
-      yield* TestClock.adjust("10 seconds");
+      // A video's own still takes about ten seconds.
+      yield* TestClock.adjust("29 seconds");
+      expect(yield* shown(id)).not.toBeNull();
+      yield* TestClock.adjust("1 second");
       expect(yield* shown(id)).toBeNull();
     }).pipe(Effect.provide(AtomRegistry.layer))
 );

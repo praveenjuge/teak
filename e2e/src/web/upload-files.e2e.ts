@@ -88,7 +88,9 @@ test(
         expect(card?.mimeType ?? null).toBe("image/png");
         expect(card?.fileSize ?? 0).toBeGreaterThan(0);
         yield* Effect.promise(() => tile.click());
-        const image = browser.locator('[role="dialog"] main img');
+        const image = browser.locator(
+          '[role="dialog"] main img:not([data-slot="media-loading"] img)'
+        );
         yield* Effect.promise(() => expect(image).toBeVisible());
         yield* Effect.promise(() =>
           expect(
@@ -101,7 +103,7 @@ test(
               browser.evaluate(
                 () =>
                   document.querySelector<HTMLImageElement>(
-                    '[role="dialog"] main img'
+                    '[role="dialog"] main img:not([data-slot="media-loading"] img)'
                   )?.naturalWidth ?? 0
               )
             )

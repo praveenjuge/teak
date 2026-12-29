@@ -4,6 +4,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { isCardProcessing } from "@/components/cards/cardDisplay";
 import type { ClientCard } from "../cardTypes";
+import { videoStill } from "./videoStill";
 
 /**
  * Files on their way up, shown in the grid at once as cards of their own
@@ -25,6 +26,8 @@ export interface PendingUpload {
 
 /** How long a made card's placeholder may wait for the card to show. */
 const SAVED_LINGER = "10 seconds";
+/** A video's card gets its own still about ten seconds after it is made. */
+const VIDEO_LINGER = "30 seconds";
 
 /** The files on their way up, newest first, like the library. */
 export const pendingUploadsAtom = Atom.make<readonly PendingUpload[]>([]).pipe(
@@ -48,7 +51,7 @@ export const uploadShowsMore = (
   upload: PendingUpload,
   made: ClientCard
 ): boolean =>
-  Boolean(upload.card.fileUrl) &&
+  Boolean(upload.card.thumbnailUrl) &&
   !(made.thumbnailUrl ?? made.compactUrl ?? made.fileUrl) &&
   isCardProcessing(made);
 
@@ -57,7 +60,14 @@ export const withLocalPreview = (
   made: ClientCard,
   { card }: PendingUpload
 ): ClientCard =>
-  card.fileUrl ? { ...made, localPreviewUrl: card.fileUrl } : made;
+  card.thumbnailUrl
+    ? {
+        ...made,
+        fileHeight: made.fileHeight ?? card.fileHeight,
+        fileWidth: made.fileWidth ?? card.fileWidth,
+        localPreviewUrl: card.thumbnailUrl,
+      }
+    : made;
 
 const cardTypeOf = (file: File): CardType => {
   const kind = file.type.split("/", 1)[0];
@@ -117,8 +127,8 @@ export const forgetUpload = Effect.fnUntraced(function* (id: string) {
     entries.filter((other) => other !== entry)
   );
   // The card of a file is only ever drawn from its preview.
-  if (entry.card.fileUrl) {
-    URL.revokeObjectURL(entry.card.fileUrl);
+  if (entry.card.thumbnailUrl) {
+    URL.revokeObjectURL(entry.card.thumbnailUrl);
   }
 });
 
@@ -152,7 +162,25 @@ export const uploadStarts = Effect.fnUntraced(function* (file: File) {
     { card, file, progress: 0 },
     ...entries,
   ]);
-  if (card.fileUrl && typeof Image === "function") {
+  if (card.type === "video") {
+    yield* videoStill(file).pipe(
+      Effect.flatMap(
+        Effect.fnUntraced(function* ({ blob, ...size }) {
+          const url = URL.createObjectURL(blob);
+          yield* change(file, (entry) => ({
+            ...entry,
+            card: { ...entry.card, ...size, thumbnailUrl: url },
+          }));
+          // The card may have gone meanwhile.
+          if (!(yield* Atom.get(pendingUploadOf(card.id)))) {
+            URL.revokeObjectURL(url);
+          }
+        })
+      ),
+      Effect.ignore,
+      Effect.forkDetach
+    );
+  } else if (card.fileUrl && typeof Image === "function") {
     yield* pictureSize(card.fileUrl).pipe(
       Effect.flatMap((size) =>
         Option.isSome(size) && size.value.fileWidth > 0
@@ -188,7 +216,7 @@ export const uploadLands = Effect.fnUntraced(function* (
   const landed = entries.find((entry) => entry.file === file);
   if (landed) {
     yield* forgetUpload(landed.card.id).pipe(
-      Effect.delay(SAVED_LINGER),
+      Effect.delay(landed.card.type === "video" ? VIDEO_LINGER : SAVED_LINGER),
       Effect.forkDetach
     );
   }

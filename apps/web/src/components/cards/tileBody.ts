@@ -54,9 +54,9 @@ export const tileSource = (
       };
     }
     case "video":
-      return isGifCard(card) && card.fileUrl
-        ? { src: card.fileUrl }
-        : inGrid(card.thumbnailUrl);
+      return inGrid(
+        card.thumbnailUrl ?? (isGifCard(card) ? card.fileUrl : undefined)
+      );
     case "document":
       return inGrid(card.thumbnailUrl);
     case "link":
@@ -171,8 +171,7 @@ export const tileBody = (input: TileInput): TileBody => {
             })
           : picture(t.previews("videoThumbnail")),
         ratio: mediaAspectRatio(width, height, 16 / 9),
-        // Only a GIF's local copy is a picture.
-        under: (isGif && card.localPreviewUrl) || null,
+        under: card.localPreviewUrl ?? null,
       };
     }
     case "audio":

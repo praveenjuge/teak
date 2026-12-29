@@ -109,6 +109,24 @@ describe("Cards/Card", () => {
     expect(draw()).not.toContain("background-image");
   });
 
+  test("a GIF's tile shows the grid's light copy of it, not the original", () => {
+    const markup = renderMarkup(
+      Card({
+        card: createLinkCard({
+          fileUrl: "https://example.com/cat.gif",
+          fileHeight: 500,
+          fileWidth: 300,
+          mimeType: "image/gif",
+          thumbnailUrl: "https://example.com/cat-grid",
+          type: "video",
+          url: undefined,
+        }) as any,
+      })
+    );
+    expect(markup).toContain('src="https://example.com/cat-grid"');
+    expect(markup).not.toContain("cat.gif");
+  });
+
   test("draws a note's tile from the server's tile text when it came with one", () => {
     const markup = renderMarkup(
       Card({

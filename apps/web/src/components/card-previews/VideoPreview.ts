@@ -127,6 +127,8 @@ export const VideoPreview = Html.component({
     labels: LightboxLabels,
     url: Schema.String,
     name: Schema.String,
+    /** A still from the video, shown until it plays. */
+    poster: Schema.NullOr(Schema.String),
     unsupported: Schema.String,
   }),
   model: Schema.Struct({
@@ -191,12 +193,18 @@ export const VideoPreview = Html.component({
     }
   },
   view: (h, { enlarged, media, resume, size, sound }) => {
-    const { labels, name, unsupported } = h.props;
+    const { labels, name, poster, unsupported } = h.props;
     // A new URL needs a new element: a source change doesn't reload.
     const player = (id: string, at: typeof resume) =>
       h.video
         .key(media.src ?? "")
-        .attrs({ controls: "", id: h.id(id), preload: "metadata" })
+        .attrs({
+          controls: "",
+          id: h.id(id),
+          // One that carries on from a later moment isn't at its first frame.
+          poster: at ? undefined : (poster ?? undefined),
+          preload: "metadata",
+        })
         .onMount(playback({ resume: at, sound }))
         .children(
           // Without its type: browsers skip "video/quicktime" unread, though
@@ -247,6 +255,7 @@ export const videoPreviewProps = (
   cardId: card.id,
   labels: lightboxLabels(i18n),
   name: card.fileName || i18n.t("cards.types")("video"),
+  poster: card.thumbnailUrl ?? null,
   unsupported: i18n.t("cardPreviews.video")("unsupported"),
   url,
 });

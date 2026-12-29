@@ -21,11 +21,16 @@ import {
   CARD_MARK,
   CARD_PREVIEW,
   CARD_TILE,
-  MEDIA_SURFACE,
   readableTextOn,
 } from "./cardDisplay";
 import { picture, type TilePicture } from "./tilePicture";
-import { HoverVideoTile, playBadge, ScrubTile, type Strip } from "./tileVideo";
+import {
+  HoverVideoTile,
+  playBadge,
+  ScrubTile,
+  type Strip,
+  surface,
+} from "./tileVideo";
 
 type Site = { readonly host: string; readonly icon: string | null } | null;
 
@@ -273,19 +278,6 @@ const audio = (h: H, { duration, heights }: Body<"Audio">) =>
     duration && h.span.class("tile-audio-length").children(duration)
   );
 
-/** Room for a picture, over the local copy it takes the place of. */
-const surface = (
-  h: H,
-  ratio: number,
-  under: string | null = null,
-  color: string | null = null
-) =>
-  h.div.class(MEDIA_SURFACE, under && "tile-surface").style({
-    aspectRatio: String(ratio),
-    backgroundColor: color,
-    backgroundImage: under && `url("${under}")`,
-  });
-
 const image = (h: H, body: Body<"Image">) =>
   surface(h, body.ratio, body.under, body.color).children(
     body.picture && picture(h, body.picture, pictureFailed)
@@ -299,18 +291,18 @@ const video = (h: H, body: Body<"Video">) => {
   if (hover && "video" in hover) {
     return HoverVideoTile(h, {
       onEmit,
-      props: { duration, ratio, still, url: hover.video },
+      props: { duration, ratio, still, under, url: hover.video },
     });
   }
   if (hover) {
     return ScrubTile(h, {
       onEmit,
-      props: { duration, ratio, scrub: hover, still },
+      props: { duration, ratio, scrub: hover, still, under },
     });
   }
-  if (still) {
+  if (still || under) {
     return surface(h, ratio, under).children(
-      picture(h, still, pictureFailed),
+      still && picture(h, still, pictureFailed),
       !isGif && playBadge(h, duration)
     );
   }

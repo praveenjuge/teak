@@ -1184,6 +1184,12 @@
     inset: 0;
   }
 
+  .image-preview-under {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
   .image-preview-zoom {
     position: relative;
     display: block;

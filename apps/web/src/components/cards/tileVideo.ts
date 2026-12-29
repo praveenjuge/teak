@@ -144,10 +144,25 @@ export const playBadge = <M>(h: Html.H<M>, duration: string | null) =>
     .class(CARD_BADGE)
     .children(Icon(h, Play, { class: "tile-play-icon" }), duration);
 
+/** Room for a picture, over the local copy it takes the place of. */
+export const surface = <M>(
+  h: Html.H<M>,
+  ratio: number,
+  under: string | null = null,
+  color: string | null = null
+) =>
+  h.div.class(MEDIA_SURFACE, under && "tile-surface").style({
+    aspectRatio: String(ratio),
+    backgroundColor: color,
+    backgroundImage: under && `url("${under}")`,
+  });
+
 const video = {
   duration: Schema.NullOr(Schema.String),
   ratio: Schema.Number,
   still: Schema.NullOr(TilePicture),
+  /** A local copy of the still, shown until that has loaded. */
+  under: Schema.NullOr(Schema.String),
 };
 /** A strip of a video's frames, side by side. */
 export const Strip = Schema.Struct({
@@ -184,10 +199,8 @@ export const ScrubTile = Html.component({
     SpriteLoaded: ($) => $.evolve({ loaded: true }),
   },
   view: (h, { hovered, loaded, position }) => {
-    const { duration, ratio, scrub, still } = h.props;
-    return h.div
-      .class(MEDIA_SURFACE)
-      .style({ aspectRatio: String(ratio) })
+    const { duration, ratio, scrub, still, under } = h.props;
+    return surface(h, ratio, under)
       .onMount(
         followMouse().pipe(Mount.map((next) => Moved.make({ position: next })))
       )
@@ -246,10 +259,8 @@ export const HoverVideoTile = Html.component({
     }),
   },
   view: (h, { loaded, over }) => {
-    const { duration, ratio, still, url } = h.props;
-    return h.div
-      .class(MEDIA_SURFACE)
-      .style({ aspectRatio: String(ratio) })
+    const { duration, ratio, still, under, url } = h.props;
+    return surface(h, ratio, under)
       .onMount(watchHover().pipe(Mount.map((state) => Hovered.make({ state }))))
       .children(
         still &&

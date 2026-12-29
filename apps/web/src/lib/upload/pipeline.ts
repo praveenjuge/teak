@@ -1,4 +1,12 @@
-import { Duration, Effect, Predicate, Ref, Schedule, Schema } from "effect";
+import {
+  Duration,
+  Effect,
+  Predicate,
+  Ref,
+  Schedule,
+  Schema,
+  Semaphore,
+} from "effect";
 import {
   HttpBody,
   HttpClient,
@@ -170,7 +178,8 @@ export interface SentPart {
 /**
  * Sends `parts` of `file` (each `partSize` long), `concurrency` at a time,
  * recording each with `record` as it lands and reporting the bytes sent so
- * far with `onBytes`. The first failure interrupts the parts still going.
+ * far with `onBytes`. The next part doesn't wait for a record, but this
+ * ends once all are in. The first failure interrupts the parts still going.
  */
 export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
   readonly concurrency: number;
@@ -184,6 +193,7 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
   const { concurrency, contentType, file, onBytes, partSize, parts, record } =
     options;
   const progress = yield* Ref.make({ bytes: 0, parts: 0 });
+  const sending = yield* Semaphore.make(concurrency);
   yield* Effect.forEach(
     parts,
     Effect.fnUntraced(function* (part) {
@@ -193,7 +203,10 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
         Math.min(start + partSize, file.size),
         contentType
       );
-      const response = yield* putUpload(part.url, chunk, contentType);
+      const response = yield* Semaphore.withPermit(
+        sending,
+        putUpload(part.url, chunk, contentType)
+      );
       const etag = uploadEtag(response);
       if (!etag) {
         return yield* new UploadPartUnreadable({
@@ -207,7 +220,7 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
       }));
       yield* onBytes(done.bytes, done.parts);
     }),
-    { concurrency, discard: true }
+    { concurrency: "unbounded", discard: true }
   );
 });
 
