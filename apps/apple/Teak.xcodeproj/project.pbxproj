@@ -40,6 +40,7 @@
 		2E166D46FB2B7B0DCBA9E11E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B83C864DD2BAFB4E482041 /* SettingsView.swift */; };
 		2F23AD9D465E912BC02A00EE /* TeakUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */; };
 		2F7FE638815987C34F8F1690 /* TeakWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 765D5C7C127FCACD4165A25C /* TeakWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		307E9725D19B994D1221D4D7 /* StableImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DE22A81FCC421BCF40B187 /* StableImageCache.swift */; };
 		30A45942EBCE0415DEB04D11 /* AddView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2D4635BF4CC78ADEDD823F /* AddView.swift */; };
 		30ADC10754A1888C9797A570 /* FavoritesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A45CCD2A6E5F8FE936628B93 /* FavoritesWidget.swift */; };
 		32A8D6BC83EF3D1549D142B9 /* VadivamShared.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */; };
@@ -329,6 +330,7 @@
 		51B859EE31449C9D1CBB36F6 /* TeakControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakControls.swift; sourceTree = "<group>"; };
 		5350F3C18B373C1BA06735DA /* TeakServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakServices.swift; sourceTree = "<group>"; };
 		58B0E93C8633F282D6BB48B0 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		58DE22A81FCC421BCF40B187 /* StableImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StableImageCache.swift; sourceTree = "<group>"; };
 		5B2D4635BF4CC78ADEDD823F /* AddView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddView.swift; sourceTree = "<group>"; };
 		619141313D4CC11F55F65306 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		61FA75A4EF55CD00329419E7 /* PaletteEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteEdit.swift; sourceTree = "<group>"; };
@@ -715,6 +717,7 @@
 				B3A98F28706A513E0D12118D /* PreparedText.swift */,
 				D3F55AA03EA60EB0804EC04B /* SearchQualifiers.swift */,
 				6975C9DC32442ED9339C28E8 /* SearchSuggestions.swift */,
+				58DE22A81FCC421BCF40B187 /* StableImageCache.swift */,
 				E857AA6F8D92A61840D25E52 /* Tags.swift */,
 				3E8DABE4840BF6F92F683F9A /* TaskLists.swift */,
 				3A9437F99F83120E88598A5A /* TeakLink.swift */,
@@ -1352,6 +1355,7 @@
 				0F00212FF6E96E5E828D21FC /* SessionStorage.swift in Sources */,
 				95AA4A5E4655A17F7B1C7D7B /* ShareImport.swift in Sources */,
 				683E07A51F7905F5DDB01937 /* SharedConstants.swift in Sources */,
+				307E9725D19B994D1221D4D7 /* StableImageCache.swift in Sources */,
 				E75FCF0FC8EF7184D88310BC /* Tags.swift in Sources */,
 				0FF5CB189CB2E9933C65B57B /* TaskLists.swift in Sources */,
 				B532960A06BEEFD6F1A89389 /* TeakAPI.swift in Sources */,
