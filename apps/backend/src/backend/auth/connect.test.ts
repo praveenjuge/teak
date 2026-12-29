@@ -105,6 +105,45 @@ describe("a Connect token on /v1", () => {
     })
   );
 
+  it.live("reads its owner and consent in one trip to the database", () =>
+    Effect.gen(function* () {
+      const token = yield* issuer.sign();
+      expect((yield* getMe(token)).status).toBe(200);
+      const { d1 } = world;
+      let open = 0;
+      let mostOpen = 0;
+      const prepare = (sql: string) => {
+        const statement = d1.prepare(sql);
+        return {
+          bind: (...values: unknown[]) => {
+            const bound = statement.bind(...values);
+            const read = <T>(rows: () => Promise<T>) =>
+              Effect.runPromise(
+                Effect.gen(function* () {
+                  open += 1;
+                  mostOpen = Math.max(mostOpen, open);
+                  yield* Effect.sleep("20 millis");
+                  const found = yield* Effect.promise(rows);
+                  open -= 1;
+                  return found;
+                })
+              );
+            return {
+              all: () => read(() => bound.all()),
+              raw: () => read(() => bound.raw()),
+              run: () => read(() => bound.run()),
+            };
+          },
+        };
+      };
+      const answer = yield* getMe(token, {
+        GLOBAL_DB: { ...d1, prepare } as unknown as D1Database,
+      });
+      expect(answer.status).toBe(200);
+      expect(mostOpen).toBe(2);
+    })
+  );
+
   it.live("touches a consent last seen over five minutes ago", () =>
     Effect.gen(function* () {
       const seen = Date.now() - 10 * 60 * 1000;
