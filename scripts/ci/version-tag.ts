@@ -2,7 +2,7 @@
  * The Version Tag workflow's steps (.github/workflows/version-tag.yml):
  *
  *   detect   read the root version, check every manifest is lockstep, and
- *            whether this push moved it to the next release
+ *            whether it still needs its release
  *   tag      create the version tag on this commit, or accept one already there
  *   start    dispatch each product's release workflow on the tag, skipping a
  *            product whose run for the tag is green or still going
@@ -11,11 +11,7 @@ import { join } from "node:path";
 import { Console, Effect, FileSystem, Layer, Schema } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { Gh, gh, ghJson } from "../release/gh.ts";
-import {
-  assertLockstep,
-  nextRelease,
-  releaseVersion,
-} from "../release/release-version.ts";
+import { assertLockstep, nextRelease } from "../release/release-version.ts";
 import { Actions, env, exec, output, succeeds, summary } from "./actions.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -34,24 +30,44 @@ export const detect = Effect.fn("versionTag.detect")(function* (root: string) {
   yield* output({ version, tag: `v${version}` });
   yield* assertLockstep(root, version).pipe(Effect.mapError(failure));
   yield* Console.log(`All release version sources are lockstep at ${version}.`);
-  const previous = yield* Schema.decodeUnknownEffect(Manifest)(
-    yield* exec(["git", "show", "HEAD^:package.json"], { cwd: root })
-  ).pipe(Effect.mapError(failure));
-  if (previous.version === version) {
-    yield* output({ changed: "false" });
-    yield* Console.log(
-      `Root version is unchanged at ${version}; no release tag is needed.`
+  const changed = yield* needsRelease(root, version);
+  yield* output({ changed: String(changed) });
+  yield* Console.log(
+    changed
+      ? `${version} needs its release.`
+      : `${version} is already tagged on an earlier commit; no release tag is needed.`
+  );
+});
+
+/**
+ * Whether this commit releases `version`: no tag has it yet, or the tag is on
+ * this commit (a rerun). Compared with the tags, not the commit before, so a
+ * push of several commits and a run that never happened can't lose a release.
+ */
+export const needsRelease = Effect.fn("versionTag.needsRelease")(function* (
+  root: string,
+  version: string
+) {
+  const git = (...args: string[]) =>
+    exec(["git", ...args], { cwd: root }).pipe(
+      Effect.map((text) => text.trim())
     );
-    return;
+  if ((yield* git("tag", "--list", `v${version}`)) !== "") {
+    const tagged = yield* git("rev-list", "-n", "1", `v${version}`);
+    return tagged === (yield* git("rev-parse", "HEAD"));
   }
-  yield* Effect.fromResult(releaseVersion(previous.version)).pipe(
+  const [latest = ""] = (yield* git(
+    "tag",
+    "--merged",
+    "HEAD",
+    "--list",
+    "v[0-9]*",
+    "--sort=-version:refname"
+  )).split("\n");
+  yield* Effect.fromResult(nextRelease(latest.slice(1), version)).pipe(
     Effect.mapError(failure)
   );
-  yield* Effect.fromResult(nextRelease(previous.version, version)).pipe(
-    Effect.mapError(failure)
-  );
-  yield* output({ changed: "true" });
-  yield* Console.log(`${version} is a next release after ${previous.version}.`);
+  return true;
 });
 
 export const tag = Effect.fn("versionTag.tag")(function* (root: string) {

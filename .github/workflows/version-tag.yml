@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "package.json"
+  # Tags and releases main's version if a push didn't.
+  workflow_dispatch:
 
 concurrency:
   group: version-tag-main
@@ -17,6 +19,7 @@ permissions:
 
 jobs:
   tag-version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:

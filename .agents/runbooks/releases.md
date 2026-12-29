@@ -21,7 +21,7 @@ By hand:
 3. `bun install --frozen-lockfile` and `bun --no-env-file scripts/release/release-version.ts lockstep <version>` must pass without changing files. Internal workspaces carry no `version`.
 4. Commit it all together.
 
-Once merged, `Version Tag` creates the tag and its GitHub Release, then dispatches each product's workflow on the tag without waiting. Rerunning it skips a product whose run is green or still going. Never create or move tags by hand.
+Once merged, `Version Tag` creates the tag and its GitHub Release, then dispatches each product's workflow on the tag without waiting. Rerunning it skips a product whose run is green or still going. If no run tagged main's version, start one: `gh workflow run version-tag.yml --ref main`. Never create or move tags by hand.
 
 ## Apple (iPhone, iPad, Mac)
 

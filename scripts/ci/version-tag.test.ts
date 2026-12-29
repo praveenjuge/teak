@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
@@ -6,7 +6,7 @@ import { ConfigProvider, Effect, Layer } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { Gh, type GhAnswer } from "../release/gh.ts";
 import { Actions, exec } from "./actions.ts";
-import { keptRun, PRODUCTS, start, tag } from "./version-tag.ts";
+import { keptRun, needsRelease, PRODUCTS, start, tag } from "./version-tag.ts";
 
 const fakeGh = (
   answer: (args: readonly string[]) => GhAnswer,
@@ -68,6 +68,58 @@ describe("keptRun", () => {
       )
     ).toBeUndefined();
   });
+});
+
+layer(ScriptServices)("needsRelease", (it) => {
+  const repo = Effect.gen(function* () {
+    const dir = mkdtempSync(join(tmpdir(), "version-tag-"));
+    const git = (...args: string[]) =>
+      exec(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        cwd: dir,
+      });
+    const commit = (version: string) =>
+      Effect.gen(function* () {
+        writeFileSync(
+          join(dir, "package.json"),
+          JSON.stringify({ name: "teak", version })
+        );
+        yield* git("add", "-A");
+        yield* git("commit", "-q", "--allow-empty", "-m", version);
+      });
+    yield* git("init", "-q", "-b", "main");
+    yield* commit("1.0.9");
+    yield* git("tag", "v1.0.9");
+    return { commit, dir, git };
+  });
+
+  it.live("sees a version change that isn't the push's last commit", () =>
+    Effect.gen(function* () {
+      const { commit, dir } = yield* repo;
+      yield* commit("1.0.10");
+      yield* commit("1.0.10");
+      expect(yield* needsRelease(dir, "1.0.10")).toBe(true);
+    })
+  );
+
+  it.live("releases a tagged version again only from its own commit", () =>
+    Effect.gen(function* () {
+      const { commit, dir, git } = yield* repo;
+      yield* commit("1.0.10");
+      yield* git("tag", "v1.0.10");
+      expect(yield* needsRelease(dir, "1.0.10")).toBe(true);
+      yield* commit("1.0.10");
+      expect(yield* needsRelease(dir, "1.0.10")).toBe(false);
+    })
+  );
+
+  it.live("refuses a version that skips one", () =>
+    Effect.gen(function* () {
+      const { commit, dir } = yield* repo;
+      yield* commit("1.0.11");
+      const error = yield* Effect.flip(needsRelease(dir, "1.0.11"));
+      expect(error.message).toContain("1.0.11");
+    })
+  );
 });
 
 layer(ScriptServices)("tag", (it) => {
