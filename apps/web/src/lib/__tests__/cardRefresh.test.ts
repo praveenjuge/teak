@@ -186,6 +186,76 @@ it.live(
     })
 );
 
+/** One card's read, answered when the test says. */
+const slowCard = (store: AppStore) => {
+  const answers: ((value: ClientCard) => void)[] = [];
+  const queryKey = ["app", "getCard", { params: { cardId: "a" } }];
+  const options = {
+    ...queryOptions({
+      queryKey,
+      queryFn: () =>
+        Effect.promise<ClientCard>(
+          (_signal) => new Promise((resolve) => answers.push(resolve))
+        ),
+    }),
+    staleTimeMs: 0,
+  };
+  return {
+    answers,
+    content: () =>
+      (store.getQueryData(queryKey) as ClientCard | undefined)?.content,
+    observe: () => store.observe(store.entry(queryKey, options)),
+    queryKey,
+  };
+};
+
+it.live("a read asked for before a save can't put the old text back", () =>
+  Effect.gen(function* () {
+    const store = yield* makeAppStore({ retry: false });
+    const old = card({ content: "old", id: "a" });
+    const saved = card({ content: "new", id: "a", updatedAt: 2 });
+    const open = slowCard(store);
+    store.setQueryData(open.queryKey, old);
+    open.observe();
+    yield* Effect.sleep(5);
+    expect(open.answers.length).toBe(1);
+
+    yield* write(
+      store,
+      favorite,
+      { cardId: "a", value: false },
+      { result: saved }
+    );
+    expect(open.content()).toBe("new");
+    open.answers[0]?.(old);
+    yield* Effect.sleep(5);
+    expect(open.content()).toBe("new");
+    expect(open.answers.length).toBe(2);
+    open.answers[1]?.({ ...saved, content: "newest" });
+    yield* Effect.sleep(5);
+    expect(open.content()).toBe("newest");
+    expect(open.answers.length).toBe(2);
+  })
+);
+
+it.live(
+  "a card opened from the grid waits for a first read from after its save",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* makeAppStore({ retry: false });
+      const open = slowCard(store);
+      open.observe();
+      yield* Effect.sleep(5);
+      yield* write(store, favorite, { cardId: "a", value: true });
+      open.answers[0]?.(card({ content: "old", id: "a" }));
+      yield* Effect.sleep(5);
+      expect(open.content()).toBeUndefined();
+      open.answers[1]?.(card({ content: "new", id: "a" }));
+      yield* Effect.sleep(5);
+      expect(open.content()).toBe("new");
+    })
+);
+
 test("a long note's server copy stays an excerpt in a list", () => {
   const merged = mergedCard(
     card({ id: "a", content: "short", contentIsExcerpt: true }),

@@ -245,7 +245,12 @@ export const makeAppStore = (policies: { retry?: false } = {}) =>
       policies.retry === false || typeof window === "undefined"
         ? () => false
         : shouldRetry,
-    writes: { settled, started },
+    writes: {
+      epoch: (store, queryKey) =>
+        readsCardState(queryKey) ? writeState(store, queryKey).epoch : 0,
+      settled,
+      started,
+    },
   });
 
 /** Keeps what the browser shows up to date while the page is open. */

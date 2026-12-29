@@ -7,7 +7,7 @@ import {
   noteWindow,
   reloadApp,
 } from "../helpers/app";
-import { describe } from "../helpers/test";
+import { describe, pageIdle } from "../helpers/test";
 import { NOTE_EDITOR, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -116,6 +116,84 @@ describe("Markdown editor: keyboard and slash commands", () => {
             "aria-label",
             "Task item checkbox for Buy milk"
           )
+        );
+      })
+    ));
+
+  test("an old answer that comes late undoes nothing, and undo is still saved", ({
+    browser,
+    library,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const before = "- [ ] Water plants\n- [ ] Buy milk";
+        const after = "- [ ] Buy milk\n- [x] Water plants";
+        const id = yield* library.create(before);
+        // The grid's copy opens at once; the card's own read arrives after a save.
+        const saved = Promise.withResolvers<void>();
+        const reads = { answered: 0, arrived: 0, held: true };
+        yield* Effect.promise(() =>
+          browser.route(new RegExp(`/v1/cards/${id}(\\?|$)`, "u"), (route) =>
+            runSpec(
+              Effect.gen(function* () {
+                if (route.request.method !== "GET" || !reads.held) {
+                  return yield* Effect.promise(() => route.continue());
+                }
+                const response = yield* Effect.promise(() => route.fetch());
+                const body = yield* Effect.promise(() => response.text());
+                reads.answered += 1;
+                yield* Effect.promise(() => saved.promise);
+                yield* Effect.promise(() =>
+                  route.fulfill({
+                    body,
+                    headers: response.headers,
+                    status: response.status,
+                  })
+                );
+                reads.arrived += 1;
+              })
+            )
+          )
+        );
+        const dialog = yield* library.open(id);
+        const firstItem = (name: string) =>
+          Effect.promise(() =>
+            expect(dialog.getByRole("checkbox").first()).toHaveAttribute(
+              "aria-label",
+              `Task item checkbox for ${name}`
+            )
+          );
+        yield* firstItem("Water plants");
+
+        yield* Effect.promise(() =>
+          expect.poll(() => reads.answered).toBeGreaterThan(0)
+        );
+
+        yield* Effect.promise(() =>
+          dialog.getByRole("checkbox", "Water plants", { exact: false }).check()
+        );
+        yield* Effect.promise(() =>
+          expect.poll(() => runSpec(library.read(id))).toBe(after)
+        );
+        yield* Effect.promise(() =>
+          expect(
+            dialog.getByRole("status").filter({ hasText: "Saved" })
+          ).toBeVisible()
+        );
+        reads.held = false;
+        saved.resolve();
+        yield* Effect.promise(() =>
+          expect.poll(() => reads.arrived).toBe(reads.answered)
+        );
+        // The page has taken the answer in, and drawn it.
+        yield* pageIdle(browser);
+        yield* pageIdle(browser);
+        yield* firstItem("Buy milk");
+
+        yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+z"));
+        yield* firstItem("Water plants");
+        yield* Effect.promise(() =>
+          expect.poll(() => runSpec(library.read(id))).toBe(before)
         );
       })
     ));

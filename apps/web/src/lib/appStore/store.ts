@@ -157,6 +157,11 @@ export interface StorePolicies {
   readonly retry: (failures: number, error: unknown) => boolean;
   /** What follows from a write, by its `meta`. */
   readonly writes?: {
+    /**
+     * Moves on with each write that changes what a read shows: an answer
+     * asked for before one is dropped, and asked for again.
+     */
+    readonly epoch?: (store: AppStore, queryKey: QueryKey) => number;
     readonly settled: (
       store: AppStore,
       meta: unknown,
@@ -524,7 +529,7 @@ export class AppStore {
     }
     const read = isInfinite(options)
       ? this.readPages(entry, options)
-      : this.readOnce(entry, options.queryFn, undefined);
+      : this.readPastWrites(entry, options.queryFn);
     return this.run(entry, read);
   }
 
@@ -598,6 +603,32 @@ export class AppStore {
         },
       })
     );
+  }
+
+  /**
+   * One read, asked again when a write overtook it: its answer may be from
+   * before the write, and would put the old data back on screen.
+   */
+  private readPastWrites(
+    entry: Entry,
+    queryFn: QueryFunction<unknown, undefined>
+  ): Effect.Effect<unknown, unknown> {
+    const epochNow = () =>
+      this.parts.policies.writes?.epoch?.(this, entry.queryKey) ?? 0;
+    return Effect.suspend(() => {
+      const { generation } = entry;
+      const epoch = epochNow();
+      return Effect.flatMap(
+        this.readOnce(entry, queryFn, undefined),
+        (value) => {
+          const current = epochNow() === epoch;
+          // Once a newer read has taken its place, nobody waits for this one.
+          return current || generation !== entry.generation
+            ? Effect.succeed(value)
+            : this.readPastWrites(entry, queryFn);
+        }
+      );
+    });
   }
 
   private readPages(

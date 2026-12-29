@@ -27,6 +27,8 @@ export const CardEdits = Schema.Struct({
   saved: Values,
   /** Saves on their way, an earlier card's included. */
   saving: Schema.Finite,
+  /** What the open card's saves on their way will leave the server with. */
+  sending: Values,
 });
 export type CardEdits = typeof CardEdits.Type;
 
@@ -36,6 +38,7 @@ export const NO_EDITS: CardEdits = {
   pending: {},
   saved: {},
   saving: 0,
+  sending: {},
 };
 
 export type CardSaveState = "idle" | "unsaved" | "saving" | "saved" | "error";
@@ -49,18 +52,21 @@ type Texts = Partial<Record<TextField, string | null | undefined>>;
 const isBlankRequiredField = (field: TextField, value: string) =>
   field !== "notes" && !value.trim();
 
-/** The edits still to send. */
+/**
+ * The edits still to send: what differs from the last value the server has or
+ * is being sent. The card can be behind both, so an undo back to the text it
+ * still holds is an edit too.
+ */
 export const unsavedUpdates = (
   card: Texts | null | undefined,
-  { pending, saved }: Pick<CardEdits, "pending" | "saved">
+  { pending, saved, sending }: Pick<CardEdits, "pending" | "saved" | "sending">
 ): TextUpdate[] =>
   card
     ? TextField.literals.flatMap((field) => {
         const value = pending[field];
         return value === undefined ||
           isBlankRequiredField(field, value) ||
-          value === (card[field] ?? "") ||
-          value === saved[field]
+          value === (sending[field] ?? saved[field] ?? card[field] ?? "")
           ? []
           : [{ field, value }];
       })
@@ -100,10 +106,17 @@ export const caughtUp = (card: Texts, edits: CardEdits): CardEdits => {
   return { ...edits, pending, saved };
 };
 
-export const saveStarted = (edits: CardEdits): CardEdits => ({
+const valuesOf = (updates: readonly TextUpdate[]) =>
+  Object.fromEntries(updates.map(({ field, value }) => [field, value]));
+
+export const saveStarted = (
+  edits: CardEdits,
+  updates: readonly TextUpdate[]
+): CardEdits => ({
   ...edits,
   failed: false,
   saving: edits.saving + 1,
+  sending: { ...edits.sending, ...valuesOf(updates) },
 });
 
 /** Puts back what couldn't be saved, under anything written since. */
@@ -140,11 +153,23 @@ export const saveEnded = (
   if (!current) {
     return ended;
   }
-  const saved = { ...edits.saved };
-  for (const { field, value } of sent) {
-    saved[field] = value;
+  const sending = { ...edits.sending };
+  for (const { field, value } of [...sent, ...refused]) {
+    // A later save of the same text may still be on its way.
+    if (sending[field] === value) {
+      sending[field] = undefined;
+    }
   }
-  return withRefused({ ...ended, confirmed: !failed, failed, saved }, refused);
+  return withRefused(
+    {
+      ...ended,
+      confirmed: !failed,
+      failed,
+      saved: { ...edits.saved, ...valuesOf(sent) },
+      sending,
+    },
+    refused
+  );
 };
 
 export const saveStateOf = (

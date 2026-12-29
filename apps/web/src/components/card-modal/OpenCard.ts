@@ -462,7 +462,7 @@ export const OpenCard = Html.component({
       const send = (toLeave: Leaving | null) =>
         cardId && unsaved.length > 0
           ? $.evolve({
-              edits: saveStarted(edits),
+              edits: saveStarted(edits, unsaved),
               leaving: toLeave ?? leaving,
             }).run(
               SendEdits.make({
