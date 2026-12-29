@@ -106,11 +106,13 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
     const { sql } = db;
     // Read together: D1's primary can be an ocean away, and every request of a
     // connected app waits here.
-    const [owner, consentRows] = yield* Effect.all(
+    const [owner, consentRead] = yield* Effect.all(
       [
         connectOwner(db, principal.workosUserId),
-        asGlobalFailure(
-          sql`SELECT * FROM workos_consents WHERE consent_id = ${principal.consentId} LIMIT 2`
+        Effect.result(
+          asGlobalFailure(
+            sql`SELECT * FROM workos_consents WHERE consent_id = ${principal.consentId} LIMIT 2`
+          )
         ),
       ],
       { concurrency: "unbounded" }
@@ -118,7 +120,10 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
     if (owner.status !== "ok") {
       return owner;
     }
-    const matches = documentsOfRows<ConsentDoc>(workosConsents, consentRows);
+    const matches = documentsOfRows<ConsentDoc>(
+      workosConsents,
+      yield* Effect.fromResult(consentRead)
+    );
     if (matches.length > 1) {
       return { status: "denied", reason: "duplicate_consent" };
     }

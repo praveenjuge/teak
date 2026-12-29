@@ -90,6 +90,11 @@ const consents = () =>
   );
 
 describe("a Connect token on /v1", () => {
+  const refused = {
+    status: 401,
+    body: { code: "UNAUTHORIZED", error: "Invalid or expired access token" },
+  };
+
   it.live("is accepted for its owner, and its consent recorded", () =>
     Effect.gen(function* () {
       const answer = yield* getMe(yield* issuer.sign());
@@ -144,6 +149,21 @@ describe("a Connect token on /v1", () => {
     })
   );
 
+  it.live("still refuses the owner when the consent can't be read", () =>
+    Effect.gen(function* () {
+      const { d1 } = world;
+      const prepare = (sql: string) =>
+        d1.prepare(sql.replace("workos_consents", "no_such_table"));
+      const answer = yield* getMe(
+        yield* issuer.sign({ sub: "user_01NOBODY" }),
+        {
+          GLOBAL_DB: { ...d1, prepare } as unknown as D1Database,
+        }
+      );
+      expect(answer).toEqual(refused);
+    })
+  );
+
   it.live("touches a consent last seen over five minutes ago", () =>
     Effect.gen(function* () {
       const seen = Date.now() - 10 * 60 * 1000;
@@ -163,11 +183,6 @@ describe("a Connect token on /v1", () => {
       expect(consent?.lastSeenAt).toBeGreaterThan(seen);
     })
   );
-
-  const refused = {
-    status: 401,
-    body: { code: "UNAUTHORIZED", error: "Invalid or expired access token" },
-  };
 
   it.live("is refused once its consent is revoked", () =>
     Effect.gen(function* () {
