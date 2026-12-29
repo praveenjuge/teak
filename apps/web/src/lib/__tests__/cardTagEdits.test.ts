@@ -28,10 +28,12 @@ test("one of Teak's tags is removed apart from the card's own", () => {
   expect(edits.pending).toBeNull();
 });
 
-test("a refused edit is dropped, unless a later one was sent", () => {
+test("an answered edit is dropped, unless a later one was sent", () => {
   const first = typed(noTagEdits, "first");
   const answer = { saved: false, tags: first.pending ?? [] };
   expect(afterSentTags(first, answer).pending).toBeNull();
   const second = typed(first, "second");
   expect(afterSentTags(second, answer)).toEqual(second);
+  const saved = { saved: true, tags: second.pending ?? [] };
+  expect(afterSentTags(second, saved).pending).toBeNull();
 });

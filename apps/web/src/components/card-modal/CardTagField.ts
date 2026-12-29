@@ -14,7 +14,6 @@ import {
   keepAiTag,
   noTagEdits,
   removeTag,
-  sameTags,
   TagEdits,
   TaggedCard,
 } from "@/lib/cardTagEdits";
@@ -27,7 +26,6 @@ const chipRemoveClass = "card-tag-remove";
 const Message = UiSchema.TaggedEnum({
   Added: {},
   ChangedCard: {},
-  ChangedTags: {},
   ClickedKeep: { tag: Schema.String },
   ClickedRemove: { ai: Schema.Boolean, tag: Schema.String },
   ClickedTag: { tag: Schema.String },
@@ -150,14 +148,8 @@ export const CardTagField = Html.component({
 })
   .make({
     init: () => noTagEdits,
-    onPropsChange: ({ card }, { card: before }) => {
-      if (card.id !== before.id) {
-        return Message.ChangedCard();
-      }
-      return sameTags(card.tags, before.tags)
-        ? undefined
-        : Message.ChangedTags();
-    },
+    onPropsChange: ({ card }, { card: before }) =>
+      card.id === before.id ? undefined : Message.ChangedCard(),
     update: {
       Added: ($) => {
         const { command, edits } = addTypedTag($.props.card, $.model);
@@ -165,7 +157,6 @@ export const CardTagField = Html.component({
         return command ? next.run(command) : next;
       },
       ChangedCard: ($) => $.set(noTagEdits),
-      ChangedTags: ($) => $.evolve({ pending: null }),
       ClickedKeep: ($, { tag }) => {
         const { command, edits } = keepAiTag($.props.card, $.model, tag);
         const next = $.set(edits);

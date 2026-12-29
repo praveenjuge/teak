@@ -13,7 +13,6 @@ import {
   afterSentTags,
   noTagEdits,
   removeTag,
-  sameTags,
   TagEdits,
   TaggedCard,
 } from "@/lib/cardTagEdits";
@@ -26,7 +25,6 @@ const TAG_CHIP_CLASS = "tag-chip";
 const Message = UiSchema.TaggedEnum({
   Added: {},
   ChangedCard: {},
-  ChangedTags: {},
   ClickedClose: {},
   ClickedRemove: { ai: Schema.Boolean, tag: Schema.String },
   SentTags: { saved: Schema.Boolean, tags: Schema.Array(Schema.String) },
@@ -141,14 +139,8 @@ export const CardTags = Html.component({
 })
   .make({
     init: () => noTagEdits,
-    onPropsChange: ({ card }, { card: before }) => {
-      if (card?.id !== before?.id) {
-        return Message.ChangedCard();
-      }
-      return card && before && !sameTags(card.tags, before.tags)
-        ? Message.ChangedTags()
-        : undefined;
-    },
+    onPropsChange: ({ card }, { card: before }) =>
+      card?.id === before?.id ? undefined : Message.ChangedCard(),
     update: {
       Added: ($) => {
         const { card } = $.props;
@@ -160,7 +152,6 @@ export const CardTags = Html.component({
         return command ? next.run(command) : next;
       },
       ChangedCard: ($) => $.set(noTagEdits),
-      ChangedTags: ($) => $.evolve({ pending: null }),
       ClickedClose: ($) => $.emit(Close.make({})),
       ClickedRemove: ($, clicked) => {
         const { card } = $.props;

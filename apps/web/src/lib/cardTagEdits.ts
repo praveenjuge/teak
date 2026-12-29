@@ -17,17 +17,18 @@ type TaggedCard = typeof TaggedCard.Type;
 export const TagEdits = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   input: Schema.String,
-  /** The tags last sent, until the card shows them. */
+  /** The tags last sent, until they are answered. */
   pending: Schema.NullOr(Tags),
 });
 type TagEdits = typeof TagEdits.Type;
 
 export const noTagEdits: TagEdits = { error: null, input: "", pending: null };
 
-export const sameTags = (a: readonly string[], b: readonly string[]) =>
+const sameTags = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((tag, index) => tag === b[index]);
 
-// Quick edits build on each other, not on the tags the card still shows.
+// Quick edits build on each other, not on the tags the card shows: a read that
+// began before them can bring its old ones back.
 const current = (card: TaggedCard, edits: TagEdits) =>
   edits.pending ?? card.tags;
 
@@ -86,11 +87,11 @@ export const removeTag = (
   };
 };
 
-/** After a write: one that failed no longer counts, unless a later one does. */
+/** After a write is answered, the card has its tags, unless a later one waits. */
 export const afterSentTags = (
   edits: TagEdits,
-  { saved, tags }: { saved: boolean; tags: readonly string[] }
+  { tags }: { tags: readonly string[] }
 ): TagEdits =>
-  !saved && edits.pending && sameTags(edits.pending, tags)
+  edits.pending && sameTags(edits.pending, tags)
     ? { ...edits, pending: null }
     : edits;

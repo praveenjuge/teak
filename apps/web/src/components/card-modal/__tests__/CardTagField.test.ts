@@ -1,7 +1,7 @@
 import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/shared/testing/effectTest";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -149,4 +149,23 @@ it.live(
         params: { cardId: "card_a" },
       });
     })
+);
+
+it.live("a tag just added stays when a read brings the old tags back", () =>
+  Effect.gen(function* () {
+    // Edits are sent one at a time, so the second waits for this answer.
+    const answered = yield* Deferred.make<null>();
+    transport.onCall(() => Deferred.await(answered));
+    yield* show(["manual"]);
+    yield* add("draft");
+    yield* show(["manual", "draft"]);
+    // A read that began before the edit.
+    yield* show(["manual"]);
+    yield* add("later");
+    yield* step(() => Deferred.doneUnsafe(answered, Effect.succeed(null)));
+    expect(sent()).toEqual([
+      ["manual", "draft"],
+      ["manual", "draft", "later"],
+    ]);
+  })
 );
