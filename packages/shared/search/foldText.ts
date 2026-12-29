@@ -4,8 +4,13 @@ const NON_ASCII = /[^\0-\u007f]/;
 const LATIN_ACCENTS = /(\p{Script=Latin})[\u0300-\u036f]+/gu;
 const CURLY_APOSTROPHES = /[\u2018\u2019\u02bc]/g;
 // The note editor writes `foo_bar` as `foo\_bar`, as Markdown does. A run of
-// backslashes goes at once, so folding twice changes nothing.
-const MARKDOWN_ESCAPES = /\\+([!-/:-@[\]^_`{-~])/g;
+// backslashes is read once, whatever follows, so a long one stays quick, and
+// shrinks to one or none, so folding twice changes nothing.
+const BACKSLASH_RUNS = /\\+([^\\]?)/g;
+const ESCAPABLE = /^[!-/:-@[\]^_`{-~]$/;
+
+const unescaped = (_run: string, next: string) =>
+  ESCAPABLE.test(next) ? next : `\\${next}`;
 
 /**
  * Text as search compares it: lowercase, without accents or Markdown's
@@ -13,7 +18,7 @@ const MARKDOWN_ESCAPES = /\\+([!-/:-@[\]^_`{-~])/g;
  * finds "it’s". The backend's index ignores them too.
  */
 export const foldSearchText = (text: string): string => {
-  const lower = text.toLowerCase().replace(MARKDOWN_ESCAPES, "$1");
+  const lower = text.toLowerCase().replace(BACKSLASH_RUNS, unescaped);
   return NON_ASCII.test(lower)
     ? lower
         .normalize("NFD")

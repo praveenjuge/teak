@@ -8,6 +8,7 @@ import {
   resolveQuickSearchCommand,
   tokenizeSearchQuery,
 } from "../../search";
+import { foldSearchText } from "../../search/foldText";
 import { CARD_SEARCH_TEXT_FIELDS } from "../../search/searchText";
 
 type CardOverrides = Partial<LocalSearchCard> & { aiOcrText?: string };
@@ -264,6 +265,16 @@ describe("shared search helpers", () => {
     // Doubled backslashes match themselves, in an expression too.
     expect(ids('"share\\\\_x"')).toEqual(["share"]);
     expect(ids('nothing OR "share\\\\_x"')).toEqual(["share"]);
+  });
+
+  it("folds a long run of backslashes once", () => {
+    // Read again from each backslash, this takes about half a minute.
+    const run = `${"\\".repeat(256 * 1024)}n`;
+    expect(foldSearchText(run)).toBe("\\n");
+    for (const text of ["\\\\_x", "a\\\\\\b", "end\\", "Cr\\è"]) {
+      const folded = foldSearchText(text);
+      expect(foldSearchText(folded)).toBe(folded);
+    }
   });
 
   it("respects type, favorites, and trash filters", () => {
