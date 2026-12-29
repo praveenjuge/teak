@@ -13,7 +13,7 @@ options:
 packages:
   PostHog:
     url: https://github.com/PostHog/posthog-ios
-    exactVersion: 4.6.3
+    exactVersion: 4.8.0
 
 settings:
   base:

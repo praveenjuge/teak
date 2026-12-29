@@ -2015,7 +2015,7 @@
 			repositoryURL = "https://github.com/PostHog/posthog-ios";
 			requirement = {
 				kind = exactVersion;
-				version = 4.6.3;
+				version = 4.8.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
