@@ -24,34 +24,27 @@ struct CardSections: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            if let notes = card.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-                section(tr("native.card.sections.notes")) { paragraph(notes) }
-            }
-            let tags = (card.tags ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            let suggested = CardEdit.suggestedTags(card)
-            if !tags.isEmpty || !suggested.isEmpty {
-                section(tr("native.card.sections.tags")) {
-                    TagRow(tags: tags, suggested: suggested, actions: suggestedTags, onTag: searchTag)
-                }
-            }
-            summary
-            if let transcript = card.aiTranscript?.trimmingCharacters(in: .whitespacesAndNewlines), !transcript.isEmpty {
-                section(tr("native.card.sections.transcript")) { paragraph(transcript) }
-            }
-            linkMedia
-            linkedFrom
-            info
+        if let notes = card.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+            Section(tr("native.card.sections.notes")) { paragraph(notes) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        let tags = (card.tags ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let suggested = CardEdit.suggestedTags(card)
+        if !tags.isEmpty || !suggested.isEmpty {
+            Section(tr("native.card.sections.tags")) {
+                TagRow(tags: tags, suggested: suggested, actions: suggestedTags, onTag: searchTag)
+            }
+        }
+        summary
+        if let transcript = card.aiTranscript?.trimmingCharacters(in: .whitespacesAndNewlines), !transcript.isEmpty {
+            Section(tr("native.card.sections.transcript")) { paragraph(transcript) }
+        }
+        linkMedia
+        linkedFrom
+        info
     }
 
     private func paragraph(_ text: String) -> some View {
-        Text(text)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .grouped()
+        Text(text).textSelection(.enabled)
     }
 
     private func searchTag(_ tag: String) {
@@ -62,7 +55,7 @@ struct CardSections: View {
     @ViewBuilder private var linkMedia: some View {
         let media = card.type == .link ? CardSheet.linkMedia(card) : []
         if media.count > 1 {
-            section(tr("native.card.sections.media")) {
+            Section(tr("native.card.sections.media")) {
                 VStack(spacing: 8) {
                     ForEach(media, id: \.url) { item in
                         RemoteImage(item.url, contentMode: .fit)
@@ -80,11 +73,9 @@ struct CardSections: View {
         let text = card.aiSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let colors = card.type.showsSummaryColors ? (card.colors ?? []).prefix(8).map(\.hex) : []
         if !text.isEmpty || !colors.isEmpty {
-            section(tr("native.card.sections.summary")) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !text.isEmpty { paragraph(text) }
-                    if !colors.isEmpty { ChipRow(colors: colors) }
-                }
+            Section(tr("native.card.sections.summary")) {
+                if !text.isEmpty { paragraph(text) }
+                if !colors.isEmpty { ChipRow(colors: colors) }
             }
         }
     }
@@ -104,32 +95,14 @@ struct CardSections: View {
 
     @ViewBuilder private var linkedFrom: some View {
         if !backlinks.isEmpty {
-            section(tr("native.card.sections.linkedFrom")) {
-                VStack(spacing: 0) {
-                    ForEach(Array(backlinks.enumerated()), id: \.element.id) { index, linked in
-                        if index > 0 { Divider().padding(.leading, 16) }
-                        Button { openCard(linked.id) } label: {
-                            HStack {
-                                Label(linked.title, icon: linked.type.symbol)
-                                Spacer(minLength: 8)
-                                Chevron()
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
+            Section(tr("native.card.sections.linkedFrom")) {
+                ForEach(backlinks) { linked in
+                    Button { openCard(linked.id) } label: {
+                        DisclosedRow { Label(linked.title, icon: linked.type.symbol) }
                     }
-                    if hasMoreBacklinks {
-                        Divider().padding(.leading, 16)
-                        Text(tr("native.card.backlinksMore"))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                    }
+                    .buttonStyle(.plain)
                 }
-                .grouped()
+                if hasMoreBacklinks { Text(tr("native.card.backlinksMore")).foregroundStyle(.secondary) }
             }
         }
     }
@@ -142,42 +115,43 @@ struct CardSections: View {
         let details = linkRows + CardSheet.detailRows(card).filter { !shownAbove.contains($0.label) } + exif
             + [DetailRow(tr("native.details.created"), CardSheet.formatTimestamp(card.createdAt)),
                DetailRow(tr("native.details.updated"), CardSheet.formatTimestamp(card.updatedAt))]
-        return section(tr("native.card.sections.info")) {
-            VStack(spacing: 0) {
-                Button {
-                    filterLibrary.type(card.type)
-                    dismiss()
-                } label: {
-                    InfoRow(label: tr("native.details.type"), opens: true) {
-                        Label(card.type.label, icon: card.type.symbol)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(tr("native.card.showsType"))
-                if let editFolders {
-                    Divider().padding(.leading, 16)
-                    Button(action: editFolders) {
-                        InfoRow(label: tr("native.card.sections.folders"), opens: true) { Text(folderSummary) }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(folderNames.isEmpty ? tr("native.card.folderRow.addLabel") : tr("native.card.folderRow.inFolders", folderNames.formatted(.list(type: .and).locale(AppLanguage.locale))))
-                }
-                source
-                ForEach(details, id: \.self) { row in
-                    Divider().padding(.leading, 16)
-                    InfoRow(label: row.label) { Text(row.value) }
-                        .contextMenu {
-                            Button(tr("native.card.copyRow", row.label), icon: "copy") { Pasteboard.copy(row.value) }
+        return Section(tr("native.card.sections.info")) {
+            Button {
+                filterLibrary.type(card.type)
+                dismiss()
+            } label: {
+                DisclosedRow {
+                    LabeledContent(tr("native.details.type")) {
+                        HStack(spacing: 6) {
+                            Image(icon: card.type.symbol).accessibilityHidden(true)
+                            Text(card.type.label)
                         }
+                    }
                 }
             }
-            .grouped()
+            .buttonStyle(.plain)
+            .accessibilityHint(tr("native.card.showsType"))
+            if let editFolders {
+                Button(action: editFolders) {
+                    DisclosedRow { LabeledContent(tr("native.card.sections.folders"), value: folderSummary) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(folderNames.isEmpty ? tr("native.card.folderRow.addLabel") : tr("native.card.folderRow.inFolders", folderNames.formatted(.list(type: .and).locale(AppLanguage.locale))))
+            }
+            source
+            ForEach(details, id: \.self) { row in
+                LabeledContent(row.label) {
+                    Text(row.value).multilineTextAlignment(.trailing).textSelection(.enabled)
+                }
+                .contextMenu {
+                    Button(tr("native.card.copyRow", row.label), icon: "copy") { Pasteboard.copy(row.value) }
+                }
+            }
         }
     }
 
     @ViewBuilder private var source: some View {
         if let host = CardSourceRow.host(card.sourceUrl) {
-            Divider().padding(.leading, 16)
             Button {
                 if let url = SafeURL.sanitize(card.sourceUrl) { openSource(url) }
             } label: {
@@ -193,8 +167,6 @@ struct CardSections: View {
                         .font(.allo(.footnote).weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -207,64 +179,21 @@ struct CardSections: View {
         guard let first = folderNames.first else { return tr("native.card.folderRow.add") }
         return folderNames.count > 1 ? tr("native.card.folderRow.summary", first, (folderNames.count - 1).formatted(.number.locale(AppLanguage.locale))) : first
     }
-
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.allo(.subheadline).weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-                .accessibilityAddTraits(.isHeader)
-            content().font(.allo(.body))
-        }
-    }
 }
 
-private struct Chevron: View {
-    var body: some View {
-        Image(icon: "chevron-right")
-            .font(.allo(.footnote).weight(.semibold))
-            .foregroundStyle(.tertiary)
-            .accessibilityHidden(true)
-    }
-}
-
-private struct InfoRow<Value: View>: View {
-    let label: String
-    var opens = false
-    @ViewBuilder let value: Value
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// A row that opens something, with the chevron a navigation link would have.
+private struct DisclosedRow<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
         HStack(spacing: 8) {
-            layout {
-                Text(label)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
-                value
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                    .textSelection(.enabled)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if opens { Chevron() }
+            content.frame(maxWidth: .infinity, alignment: .leading)
+            Image(icon: "chevron-right")
+                .font(.allo(.footnote).weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
-    }
-}
-
-private extension View {
-    func grouped() -> some View {
-        background(.background.secondary, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -340,6 +269,7 @@ struct ChipRow: View {
             HStack(spacing: 6) {
                 ForEach(colors, id: \.self) { hex in
                     Circle().fill(Color(hex: hex) ?? .gray).frame(width: 22, height: 22)
+                        .overlay { Circle().strokeBorder(.separator) }
                         .accessibilityLabel(hex)
                 }
             }

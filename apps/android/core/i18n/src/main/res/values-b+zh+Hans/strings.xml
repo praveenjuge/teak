@@ -219,7 +219,6 @@
     <string name="native_capture_cameraOffMessage">请在“设置”中允许访问相机，以便为 Teak 拍照。</string>
     <string name="native_capture_cardLimitMessage">你已达到免费方案的卡片上限。</string>
     <string name="native_capture_cardLimitReached">已达卡片上限</string>
-    <string name="native_capture_chooseEllipsis">选择…</string>
     <string name="native_capture_chooseFiles">选择文件…</string>
     <string name="native_capture_chooseUpTo">一次最多选择 %1$s 个文件。</string>
     <string name="native_capture_clear">清除</string>
@@ -231,11 +230,9 @@
     <string name="native_capture_discardNoteMessage">尚未保存。</string>
     <string name="native_capture_discardNoteTitle">要丢弃这条笔记吗？</string>
     <string name="native_capture_discardTitle">要丢弃录音吗？</string>
-    <string name="native_capture_dropHint">你也可以将文件拖放到资料库中，或使用 ⌘V 粘贴。</string>
     <string name="native_capture_errorTitle">错误</string>
     <string name="native_capture_failed">失败</string>
     <string name="native_capture_files">文件</string>
-    <string name="native_capture_filesDetail">一次最多 %1$s 个，每个不超过 %2$s。</string>
     <string name="native_capture_freePlanLimit">免费方案最多可保存 %1$s 张卡片。</string>
     <string name="native_capture_linkSaved">链接已保存</string>
     <string name="native_capture_micNeeded">Teak 需要使用麦克风来录制语音备忘录。</string>
@@ -244,16 +241,13 @@
     <string name="native_capture_noCameraAppMessage">此设备上没有可以拍照的应用。</string>
     <string name="native_capture_notNow">以后再说</string>
     <string name="native_capture_noteOrLink">笔记或链接</string>
-    <string name="native_capture_noteOrLinkDetail">写一条笔记，或粘贴链接来保存网页。</string>
     <string name="native_capture_notePlaceholder">写笔记或粘贴链接</string>
     <string name="native_capture_noteSaved">笔记已保存</string>
     <string name="native_capture_nothingToSaveMessage">请先输入书签、URL 或笔记，再进行保存。</string>
     <string name="native_capture_openSettings">打开设置</string>
     <string name="native_capture_photosAndVideos">照片和视频</string>
-    <string name="native_capture_photosDetail">从你的照片图库中选择。</string>
     <string name="native_capture_photosFailed">无法加载你选择的照片。</string>
     <string name="native_capture_record">录音</string>
-    <string name="native_capture_recordEllipsis">录制…</string>
     <string name="native_capture_recording">正在录音</string>
     <string name="native_capture_recordingTime">录音时长 %1$s</string>
     <string name="native_capture_saveFailedMessage">无法保存卡片，请重试。</string>
@@ -282,7 +276,6 @@
     <string name="native_capture_uploadFailed">上传失败</string>
     <string name="native_capture_uploads">上传项</string>
     <string name="native_capture_voiceMemo">语音备忘录</string>
-    <string name="native_capture_voiceMemoDetail">录制语音备忘录，并连同转写文本一起保存。</string>
     <string name="native_capture_voiceMemoSaved">语音备忘录已保存，正在上传。</string>
     <string name="native_capture_waiting">等待上传</string>
     <string name="native_capture_write">撰写</string>

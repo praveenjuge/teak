@@ -5,8 +5,10 @@ import Testing
 private final class PagedCards: @unchecked Sendable {
     private let lock = NSLock()
     private var ids: [String]
+    private let favoriteEvery: Int
 
-    init(count: Int) {
+    init(count: Int, favoriteEvery: Int = .max) {
+        self.favoriteEvery = favoriteEvery
         ids = (0..<count).map { "card_\($0)" }
     }
 
@@ -22,7 +24,9 @@ private final class PagedCards: @unchecked Sendable {
         let start = cursor.flatMap { ids.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
         let stop = min(start + size, ids.count)
         let page = Array(ids[start..<max(start, stop)])
-        let items = page.map { wireCard($0) }
+        let items = page.map { id in
+            wireCard(id, ["isFavorited": (Int(id.dropFirst(5)) ?? 1) % favoriteEvery == 0])
+        }
         let hasMore = stop < ids.count
         return (200, ["items": items,
                       "pageInfo": ["hasMore": hasMore, "nextCursor": hasMore ? page.last! : NSNull()] as [String: Any]]
@@ -140,6 +144,92 @@ private final class PagedCards: @unchecked Sendable {
         #expect(pager.cards.isEmpty)
         pager.load([:])
         #expect(pager.isLoading && pager.cards.isEmpty)
+    }
+
+    @Test func theAppOpensWithTheCardsKeptFromLastTimeThenReadsThemAgain() async throws {
+        let store = FirstPageStore(directory: Fixture.tempDirectory())
+        let cards = PagedCards(count: 300)
+        try await opened(cards, store)
+        cards.addAtTop("card_new")
+
+        let (transport, backend) = try await relaunch(cards)
+        let pager = CardPager(backend: backend, store: store)
+        pager.load([:])
+        #expect(!pager.isLoading && transport.count == 0)
+        #expect(pager.cards.map(\.id) == (0..<20).map { "card_\($0)" })
+        await waitUntil { pager.cards.first?.id == "card_new" }
+        #expect(pager.cards.count == CardPager.pageSize)
+    }
+
+    @Test func theCardsKeptOpenOnlyForTheirOwnerAndNotAfterSigningOut() async throws {
+        let store = FirstPageStore(directory: Fixture.tempDirectory())
+        let cards = PagedCards(count: 300)
+        try await opened(cards, store)
+        #expect(store.page(of: "user_someone_else") == nil)
+
+        store.clear()
+        let (_, backend) = try await relaunch(cards)
+        let pager = CardPager(backend: backend, store: store)
+        pager.load([:])
+        #expect(pager.isLoading && pager.cards.isEmpty)
+    }
+
+    @Test func aReadThatSigningOutOvertakesIsNotKept() {
+        let store = FirstPageStore(directory: Fixture.tempDirectory())
+        let started = store.generation
+        store.clear()
+        store.save(Data("{}".utf8), of: "user_a", since: started)
+        #expect(store.page(of: "user_a") == nil)
+    }
+
+    @Test func offlineTheCardsKeptStayOnScreenAndAreMarkedStale() async throws {
+        let store = FirstPageStore(directory: Fixture.tempDirectory())
+        try await opened(PagedCards(count: 300), store)
+        let backend = try await signedInBackend(ScriptedTransport { _, _ in throw URLError(.notConnectedToInternet) },
+                                                resuming: true)
+        let pager = CardPager(backend: backend, store: store)
+        pager.load([:])
+        await waitUntil { pager.error != nil }
+        #expect(pager.isStale && pager.cards.count == CardPager.pageSize)
+    }
+
+    @Test func favoritesOpenWithTheNewestCardsThatMatch() async throws {
+        let cards = PagedCards(count: 300, favoriteEvery: 7)
+        let transport = ScriptedTransport { request, _ in cards.answer(request) }
+        let pager = CardPager(backend: try await signedInBackend(transport))
+        pager.load([:])
+        await waitUntil { !pager.isLoading }
+        pager.load(["favorited": "true"])
+        #expect(pager.cards.map(\.id) == ["card_0", "card_7", "card_14"])
+        #expect(!pager.isLoading && !pager.isDone)
+        pager.load(["favorited": "true", "sort": "oldest"])
+        #expect(pager.isLoading && pager.cards.isEmpty, "the newest cards don't start another order")
+    }
+
+    @Test func aViewReadAheadOpensAtOnce() async throws {
+        let (pager, transport, _, _) = try await pager(count: 300)
+        pager.load([:])
+        await waitUntil { !pager.isLoading }
+        pager.prefetch([["folder": "f1"], ["folder": "f2"]])
+        await waitUntil { transport.count == 3 }
+        try await Task.sleep(for: .milliseconds(50))
+        pager.load(["folder": "f2"])
+        #expect(!pager.isLoading && pager.cards.count == CardPager.pageSize)
+    }
+
+    /// An earlier run of the app, which read the library.
+    private func opened(_ cards: PagedCards, _ store: FirstPageStore) async throws {
+        let backend = try await relaunch(cards).1
+        let pager = CardPager(backend: backend, store: store)
+        pager.load([:])
+        await waitUntil { !pager.isLoading }
+        pager.stop()
+        #expect(store.page(of: backend.session.resumedUser?.id ?? "") != nil)
+    }
+
+    private func relaunch(_ cards: PagedCards) async throws -> (ScriptedTransport, TeakBackend) {
+        let transport = ScriptedTransport { request, _ in cards.answer(request) }
+        return (transport, try await signedInBackend(transport, resuming: true))
     }
 
     private func pager(count: Int) async throws -> (CardPager, ScriptedTransport, PagedCards, TeakBackend) {

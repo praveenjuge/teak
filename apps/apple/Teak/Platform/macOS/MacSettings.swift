@@ -19,7 +19,8 @@ struct MacSettingsView: View {
                     SafariExtensionSection()
                 }
                 .formStyle(.grouped)
-                .frame(width: 520, height: 470)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 520)
             }
             Tab(tr("native.settings.account"), systemImage: "person.crop.circle") {
                 Form {
@@ -27,7 +28,8 @@ struct MacSettingsView: View {
                     AccountActions()
                 }
                 .formStyle(.grouped)
-                .frame(width: 520, height: 360)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 520)
             }
             Tab(tr("native.settings.about"), systemImage: "info.circle") {
                 MacAboutView()

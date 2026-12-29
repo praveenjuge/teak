@@ -219,7 +219,6 @@
     <string name="native_capture_cameraOffMessage">Teak에서 사진을 찍으려면 설정에서 카메라 접근을 허용하세요.</string>
     <string name="native_capture_cardLimitMessage">무료 요금제의 카드 한도에 도달했습니다.</string>
     <string name="native_capture_cardLimitReached">카드 한도 도달</string>
-    <string name="native_capture_chooseEllipsis">선택…</string>
     <string name="native_capture_chooseFiles">파일 선택…</string>
     <string name="native_capture_chooseUpTo">한 번에 최대 %1$s개의 파일을 선택하세요.</string>
     <string name="native_capture_clear">지우기</string>
@@ -231,11 +230,9 @@
     <string name="native_capture_discardNoteMessage">아직 저장되지 않았습니다.</string>
     <string name="native_capture_discardNoteTitle">이 메모를 버리시겠습니까?</string>
     <string name="native_capture_discardTitle">녹음을 버리시겠습니까?</string>
-    <string name="native_capture_dropHint">파일을 라이브러리에 놓거나 ⌘V로 붙여넣을 수도 있습니다.</string>
     <string name="native_capture_errorTitle">오류</string>
     <string name="native_capture_failed">실패</string>
     <string name="native_capture_files">파일</string>
-    <string name="native_capture_filesDetail">한 번에 최대 %1$s개, 파일당 최대 %2$s까지 가능합니다.</string>
     <string name="native_capture_freePlanLimit">무료 요금제에서는 카드를 최대 %1$s개까지 저장할 수 있습니다.</string>
     <string name="native_capture_linkSaved">링크가 저장되었습니다</string>
     <string name="native_capture_micNeeded">Teak에서 음성 메모를 녹음하려면 마이크가 필요합니다.</string>
@@ -244,16 +241,13 @@
     <string name="native_capture_noCameraAppMessage">이 기기에는 사진을 찍을 수 있는 앱이 없습니다.</string>
     <string name="native_capture_notNow">나중에</string>
     <string name="native_capture_noteOrLink">메모 또는 링크</string>
-    <string name="native_capture_noteOrLinkDetail">메모를 작성하거나 링크를 붙여넣어 페이지를 저장하세요.</string>
     <string name="native_capture_notePlaceholder">메모를 작성하거나 링크를 붙여넣으세요</string>
     <string name="native_capture_noteSaved">메모가 저장되었습니다</string>
     <string name="native_capture_nothingToSaveMessage">저장하기 전에 북마크, URL 또는 메모를 입력하세요.</string>
     <string name="native_capture_openSettings">설정 열기</string>
     <string name="native_capture_photosAndVideos">사진 및 동영상</string>
-    <string name="native_capture_photosDetail">사진 보관함에서 선택합니다.</string>
     <string name="native_capture_photosFailed">선택한 사진을 불러오지 못했습니다.</string>
     <string name="native_capture_record">녹음</string>
-    <string name="native_capture_recordEllipsis">녹음…</string>
     <string name="native_capture_recording">녹음 중</string>
     <string name="native_capture_recordingTime">녹음 시간 %1$s</string>
     <string name="native_capture_saveFailedMessage">카드를 저장하지 못했습니다. 다시 시도해 주세요.</string>
@@ -282,7 +276,6 @@
     <string name="native_capture_uploadFailed">업로드 실패</string>
     <string name="native_capture_uploads">업로드</string>
     <string name="native_capture_voiceMemo">음성 메모</string>
-    <string name="native_capture_voiceMemoDetail">음성 메모를 녹음해 받아쓴 텍스트와 함께 저장합니다.</string>
     <string name="native_capture_voiceMemoSaved">음성 메모가 저장되었습니다. 지금 업로드하고 있습니다.</string>
     <string name="native_capture_waiting">업로드 대기 중</string>
     <string name="native_capture_write">쓰기</string>

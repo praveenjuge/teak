@@ -22,6 +22,7 @@ final class AppModel {
     let backend: TeakBackend
     let spotlight: SpotlightIndexer
     let favoritesWidget: FavoritesWidgetWriter
+    let firstPage = FirstPageStore()
 
     private(set) var authMode: AuthMode?
     private(set) var user: SessionUser?
@@ -201,6 +202,8 @@ final class AppModel {
             if state == .signedOut {
                 Task { [spotlight] in await spotlight.removeAll() }
                 favoritesWidget.clear()
+                firstPage.clear()
+                Task { await ImagePipeline.shared.clear() }
             }
             if previous != nil, state.user == nil {
                 authenticateTask?.cancel()

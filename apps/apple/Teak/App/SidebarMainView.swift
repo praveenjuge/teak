@@ -47,25 +47,33 @@ struct SidebarMainView: View {
         let actions = FolderActions(folders: services.folders, library: library)
         NavigationSplitView {
             List(selection: selection(library)) {
-                Label(tr("native.filters.home"), icon: "house").tag(SidebarItem.home)
-                Label(tr("native.app.nav.add"), icon: "circle-plus").tag(SidebarItem.add)
-                Label(tr("native.filters.favorites"), icon: "heart").tag(SidebarItem.favorites)
-                Label(tr("native.filters.archive"), icon: "archive").tag(SidebarItem.archive)
-                Label(tr("native.tags.title"), icon: "hash").tag(SidebarItem.tags)
-                Label(tr("native.filters.trash"), icon: "trash").tag(SidebarItem.trash)
-                #if os(iOS)
-                Label(tr("native.settings.title"), icon: "settings").tag(SidebarItem.settings)
-                #endif
+                Group {
+                    Label(tr("native.filters.home"), icon: "house").tag(SidebarItem.home)
+                    #if os(iOS)
+                    Label(tr("native.app.nav.add"), icon: "circle-plus").tag(SidebarItem.add)
+                    #endif
+                    Label(tr("native.filters.favorites"), icon: "heart").tag(SidebarItem.favorites)
+                    Label(tr("native.filters.archive"), icon: "archive").tag(SidebarItem.archive)
+                    Label(tr("native.tags.title"), icon: "hash").tag(SidebarItem.tags)
+                    Label(tr("native.filters.trash"), icon: "trash").tag(SidebarItem.trash)
+                    #if os(iOS)
+                    Label(tr("native.settings.title"), icon: "settings").tag(SidebarItem.settings)
+                    #endif
+                }
+                .listItemTint(.monochrome)
                 Section {
                     ForEach(services.folders.folders) { folder in
-                        FolderLabel(folder: folder)
+                        FolderLabel(folder: folder, inSidebar: true)
                             .tag(SidebarItem.folder(folder.id))
+                            .listItemTint(.fixed(folder.tint))
+                            .onHover { if $0 { library.prepare([folder]) } }
                             .contextMenu { FolderMenu(folder: folder, prompt: $prompt, actions: actions) }
                     }
                     #if os(macOS)
                     Button(tr("native.folders.newFolder"), icon: "folder-plus") { prompt = .create }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
+                        .listItemTint(.monochrome)
                         .accessibilityIdentifier("sidebar.newFolder")
                     #else
                     if services.folders.folders.isEmpty, services.folders.isLoaded {
@@ -84,13 +92,14 @@ struct SidebarMainView: View {
                         Button(tr("native.folders.newFolder"), icon: "plus") { prompt = .create }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
                             .accessibilityIdentifier("sidebar.newFolder")
                     }
                     #endif
                 }
                 Section(tr("native.app.nav.types")) {
                     ForEach(CardType.allCases) { type in
-                        Label(type.plural, icon: type.symbol).tag(SidebarItem.type(type))
+                        Label(type.plural, icon: type.symbol).tag(SidebarItem.type(type)).listItemTint(.monochrome)
                     }
                 }
             }
@@ -106,7 +115,9 @@ struct SidebarMainView: View {
         } detail: {
             switch router.tab {
             case .add:
+                #if os(iOS)
                 NavigationStack { AddView() }
+                #endif
             case .tags:
                 NavigationStack {
                     TagsView(model: services.tags) { tag in

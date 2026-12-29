@@ -2,12 +2,13 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .seconds(60)) async throws
+func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .seconds(60),
+                     resuming: Bool = false) async throws
     -> TeakBackend {
     let storage = MemoryStorage(Fixture.stored(expiry: Date().addingTimeInterval(3600)))
     let session = TeakSession(storage: storage,
                               lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"),
-                              transport: ScriptedTransport { _, _ in (400, ["error": "invalid_grant"]) })
+                              transport: ScriptedTransport { _, _ in (400, ["error": "invalid_grant"]) }, resuming: resuming)
     _ = try await session.restore()
     return TeakBackend(apiURL: URL(string: "https://api.example.test")!, session: session, transport: transport,
                        pollInterval: pollInterval)

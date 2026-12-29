@@ -55,6 +55,9 @@ struct LibraryView: View {
             }
             .onSubmit(of: .search) { library.commitText() }
             .toolbar { toolbar }
+            #if os(iOS)
+            .toolbarVisibility(library.isSelecting ? .hidden : .automatic, for: .tabBar)
+            #endif
             .overlay(alignment: .bottom) { bottomOverlay }
             .task { library.start() }
             .task(id: library.isTrash) { await library.followTrashCount() }
@@ -241,7 +244,7 @@ struct LibraryView: View {
         .padding(.trailing, folded == nil ? CardGrid.edge : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
-        .padding(.bottom, library.isSelecting ? 96 : 24)
+        .padding(.bottom, 24)
     }
 
     private var pinnedRow: some View {
@@ -437,12 +440,15 @@ struct LibraryView: View {
             ToolbarItem {
                 Button(tr("native.library.selectAll")) { library.selectAll() }
             }
+            SelectionActions(library: library, confirmDeleteForever: { confirmingBulkDelete = true },
+                             addTags: { addingTags = true }, addToFolder: { pickingFolder = true })
         } else {
             #if os(macOS)
             ToolbarItem {
                 Menu(tr("native.app.nav.add"), icon: "plus") {
                     Button(tr("native.capture.newNote"), icon: "square-pen") { router.compose() }
                     Button(tr("native.capture.voiceMemo"), icon: "mic") { router.record() }
+                    Button(tr("native.capture.photosAndVideos"), icon: "images") { router.isPickingPhotos = true }
                     Button(tr("apple.library.uploadFiles"), icon: "file-up") { router.isImportingFiles = true }
                 }
                 .accessibilityIdentifier("library.add")
@@ -472,20 +478,14 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var bottomOverlay: some View {
-        VStack(spacing: 12) {
+        VStack {
             if let status = library.status {
                 StatusToast(status: status)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            if library.isSelecting {
-                SelectionBar(library: library, confirmDeleteForever: { confirmingBulkDelete = true },
-                             addTags: { addingTags = true }, addToFolder: { pickingFolder = true })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .padding(.bottom, 16)
         .animation(.smooth, value: library.status)
-        .animation(.smooth, value: library.isSelecting)
     }
 }
 
@@ -587,48 +587,53 @@ struct LibraryMenu: View {
     }
 }
 
-struct SelectionBar: View {
+/// What can be done with the selected cards: along the bottom on iPhone and iPad, in the window's toolbar on the Mac.
+struct SelectionActions: ToolbarContent {
     let library: LibraryModel
     let confirmDeleteForever: () -> Void
     let addTags: () -> Void
     let addToFolder: () -> Void
-    @Namespace private var glass
 
-    var body: some View {
-        let disabled = (library.selection?.isEmpty ?? true) || library.isRunningBulkAction
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                if library.isTrash {
-                    Button(tr("native.actions.restore"), icon: "rotate-ccw") { Task { await library.run(.restore) } }
-                        .glassEffectID("restore", in: glass)
-                    Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive, action: confirmDeleteForever)
-                        .glassEffectID("forever", in: glass)
-                } else {
-                    if library.isArchive {
-                        Button(tr("native.actions.unarchive"), icon: "archive-arrow-up") { Task { await library.run(.unarchive) } }
-                            .glassEffectID("unarchive", in: glass)
-                    } else {
-                        Button(tr("native.actions.archive"), icon: "archive") { Task { await library.run(.archive) } }
-                            .glassEffectID("archive", in: glass)
-                    }
-                    Button(tr("native.bulk.addTagsEllipsis"), icon: "tag", action: addTags)
-                        .glassEffectID("tags", in: glass)
-                    Button(tr("native.bulk.addToFolderEllipsis"), icon: "folder-plus", action: addToFolder)
-                        .glassEffectID("folder", in: glass)
-                    let unfavorite = !library.selectedCards.isEmpty && library.selectedCards.allSatisfy(\.favorited)
-                    Button(unfavorite ? tr("native.bulk.removeFromFavorites") : tr("native.bulk.addToFavorites"),
-                           icon: unfavorite ? "heart-off" : "heart") {
-                        Task { await library.run(unfavorite ? .unfavorite : .favorite) }
-                    }
-                    .glassEffectID("favorite", in: glass)
-                    Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { Task { await library.run(.delete) } }
-                        .glassEffectID("delete", in: glass)
-                }
+    private var placement: ToolbarItemPlacement {
+        #if os(iOS)
+        .bottomBar
+        #else
+        .automatic
+        #endif
+    }
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: placement) { others.disabled(isDisabled) }
+        ToolbarSpacer(.flexible, placement: placement)
+        ToolbarItem(placement: placement) { delete.disabled(isDisabled) }
+    }
+
+    private var isDisabled: Bool { (library.selection?.isEmpty ?? true) || library.isRunningBulkAction }
+
+    @ViewBuilder private var others: some View {
+        if library.isTrash {
+            Button(tr("native.actions.restore"), icon: "rotate-ccw") { Task { await library.run(.restore) } }
+        } else {
+            if library.isArchive {
+                Button(tr("native.actions.unarchive"), icon: "archive-arrow-up") { Task { await library.run(.unarchive) } }
+            } else {
+                Button(tr("native.actions.archive"), icon: "archive") { Task { await library.run(.archive) } }
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .disabled(disabled)
+            Button(tr("native.bulk.addTagsEllipsis"), icon: "tag", action: addTags)
+            Button(tr("native.bulk.addToFolderEllipsis"), icon: "folder-plus", action: addToFolder)
+            let unfavorite = !library.selectedCards.isEmpty && library.selectedCards.allSatisfy(\.favorited)
+            Button(unfavorite ? tr("native.bulk.removeFromFavorites") : tr("native.bulk.addToFavorites"),
+                   icon: unfavorite ? "heart-off" : "heart") {
+                Task { await library.run(unfavorite ? .unfavorite : .favorite) }
+            }
+        }
+    }
+
+    @ViewBuilder private var delete: some View {
+        if library.isTrash {
+            Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive, action: confirmDeleteForever)
+        } else {
+            Button(tr("native.actions.moveToTrash"), icon: "trash", role: .destructive) { Task { await library.run(.delete) } }
         }
     }
 }

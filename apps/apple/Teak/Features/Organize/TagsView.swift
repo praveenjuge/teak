@@ -136,13 +136,14 @@ struct TagsView: View {
             }
             ForEach(visible) { item in
                 Button { openTag(item.name) } label: {
-                    HStack {
-                        Label(item.name, icon: HiddenTags.isHidden(item.name) ? "eye-off" : "hash")
-                        Spacer()
-                        Text(Int(item.count), format: .number.locale(AppLanguage.locale))
-                            .foregroundStyle(.secondary).monospacedDigit()
-                    }
+                    Label(item.name, icon: HiddenTags.isHidden(item.name) ? "eye-off" : "hash")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                 }
+                #if os(macOS)
+                .buttonStyle(.plain)
+                #endif
+                .badge(Text(Int(item.count), format: .number.locale(AppLanguage.locale)))
                 .accessibilityLabel(tr("native.tags.rowLabel", count: Int(item.count), item.name))
                 .contextMenu { menu(item) }
                 .swipeActions {
@@ -150,6 +151,7 @@ struct TagsView: View {
                     Button(tr("native.folders.renameMenu"), icon: "pencil") { rename(item) }
                 }
                 .disabled(model.operation != nil)
+                .listItemTint(.monochrome)
             }
         }
         .tint(.primary)

@@ -33,6 +33,7 @@ struct CardDetailView: View {
         .modifier(CardTitle(title: title, editable: editsTitle) { [model] text in Task { await model?.saveTitle(text) } })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         #endif
         .task {
             if model == nil { model = CardDetailModel(id: route.id, backend: app.backend, spotlight: app.spotlight, reportsOpen: true) }
@@ -67,23 +68,7 @@ struct CardDetailView: View {
 
     @ViewBuilder private func content(_ model: CardDetailModel) -> some View {
         if let card = model.card {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    hero(card, model)
-                    if let message = model.message {
-                        Label(message, icon: "circle-exclamation-point").foregroundStyle(.red)
-                    }
-                    if !isWide { sections(card, model) }
-                }
-                .padding(20)
-                .frame(maxWidth: 820)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            .inspector(isPresented: Binding(get: { isWide && showsInspector }, set: { showsInspector = $0 })) {
-                ScrollView { sections(card, model).padding(20) }
-                    .inspectorColumnWidth(min: 260, ideal: 320, max: 420)
-            }
+            page(card, model)
             .toolbar { toolbar(card, model) }
             .sheet(isPresented: $showEditSheet) { CardEditView(cardId: card.id) }
             .sheet(isPresented: $editingLink) {
@@ -126,6 +111,49 @@ struct CardDetailView: View {
         }
     }
 
+    @ViewBuilder private func page(_ card: Card, _ model: CardDetailModel) -> some View {
+        if isWide {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    hero(card, model)
+                    errorLabel(model)
+                }
+                .padding(20)
+                .frame(maxWidth: 820)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .inspector(isPresented: $showsInspector) {
+                Form { sections(card, model) }
+                    .formStyle(.grouped)
+                    .inspectorColumnWidth(min: 260, ideal: 320, max: 420)
+            }
+        } else {
+            Form {
+                Section {
+                    if card.type == .text {
+                        hero(card, model)
+                    } else {
+                        hero(card, model)
+                            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                            .listRowBackground(Color.clear)
+                    }
+                    errorLabel(model)
+                }
+                sections(card, model)
+            }
+            .formStyle(.grouped)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+        }
+    }
+
+    @ViewBuilder private func errorLabel(_ model: CardDetailModel) -> some View {
+        if let message = model.message {
+            Label(message, icon: "circle-exclamation-point").foregroundStyle(.red)
+        }
+    }
+
     /// On iPhone an image card opens with its tile's picture, where the card will show it.
     @ViewBuilder private var loading: some View {
         if sizeClass == .compact, let tile = route.summary, tile.type == .image,
@@ -133,9 +161,8 @@ struct CardDetailView: View {
             ScrollView {
                 RemoteImage(url, contentMode: .fit)
                     .aspectRatio(ratio, contentMode: .fit)
-                    .frame(maxHeight: ImagePreview.maxHeight)
                     .clipShape(.rect(cornerRadius: 16))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: ImagePreview.maxHeight)
                     .padding(20)
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
@@ -203,27 +230,39 @@ struct CardDetailView: View {
             #endif
     }
 
+    /// iPhone keeps a card's actions in reach at the bottom, as Photos and Mail do, and the title bar for the title.
+    private var actionPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+        sizeClass == .compact ? .bottomBar : .automatic
+        #else
+        .automatic
+        #endif
+    }
+
     @ToolbarContentBuilder
     private func toolbar(_ card: Card, _ model: CardDetailModel) -> some ToolbarContent {
         if card.deleted {
-            ToolbarItem {
+            ToolbarItem(placement: actionPlacement) {
                 Button(tr("native.actions.restore"), icon: "rotate-ccw") { run { await model.restore() } }
             }
-            ToolbarItem {
+            ToolbarSpacer(sizeClass == .compact ? .flexible : .fixed, placement: actionPlacement)
+            ToolbarItem(placement: actionPlacement) {
                 Button(tr("native.actions.deleteForever"), icon: "trash", role: .destructive) { confirmDeleteForever = true }
                     .tint(.red)
             }
         } else {
-            if !linkActionsInMenu(card) {
-                ToolbarItem { shareButton(card) }
-                ToolbarSpacer(.fixed)
-            }
-            ToolbarItemGroup {
+            ToolbarItem(placement: actionPlacement) { shareButton(card) }
+            ToolbarSpacer(sizeClass == .compact ? .flexible : .fixed, placement: actionPlacement)
+            ToolbarItemGroup(placement: actionPlacement) {
                 Button(model.isFavorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"),
                        icon: model.isFavorited ? "heart-solid" : "heart") {
                     Task { if await model.toggleFavorite() { feedback += 1 } }
                 }
+                #if os(macOS)
+                .foregroundStyle(model.isFavorited ? .red : .primary) // Mac toolbars ignore a tint.
+                #else
                 .tint(model.isFavorited ? .red : nil)
+                #endif
                 .symbolEffect(.bounce, value: model.isFavorited)
                 if card.type == .link {
                     Button(model.isDone ? LinkDone.doneLabel(card.linkCategoryName) : LinkDone.markLabel(card.linkCategoryName),
@@ -235,10 +274,11 @@ struct CardDetailView: View {
                     .accessibilityAddTraits(model.isDone ? .isSelected : [])
                     .accessibilityIdentifier("detail.done")
                 }
-                if !linkActionsInMenu(card) {
-                    Button(tr("common.edit"), icon: "pencil") { showEditSheet = true }
-                        .keyboardShortcut("e", modifiers: .command)
-                }
+                Button(tr("common.edit"), icon: "pencil") { showEditSheet = true }
+                    .keyboardShortcut("e", modifiers: .command)
+            }
+            ToolbarSpacer(sizeClass == .compact ? .flexible : .fixed, placement: actionPlacement)
+            ToolbarItem(placement: actionPlacement) {
                 Menu(tr("common.more"), icon: "ellipsis") { moreMenu(card, model) }
                     .accessibilityIdentifier("detail.more")
             }
@@ -251,13 +291,7 @@ struct CardDetailView: View {
         }
     }
 
-    private func linkActionsInMenu(_ card: Card) -> Bool { !isWide && card.type == .link }
-
     @ViewBuilder private func moreMenu(_ card: Card, _ model: CardDetailModel) -> some View {
-        if linkActionsInMenu(card) {
-            Button(tr("common.edit"), icon: "pencil") { showEditSheet = true }
-            shareButton(card)
-        }
         Section {
             if let copy = CardSheet.copyText(card) {
                 Button(CardSheet.copyLabel(card), icon: "copy") {

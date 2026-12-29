@@ -12,6 +12,8 @@ public final class CardPager {
     nonisolated public static let prefetchDistance = 40
     /// How many earlier views (a folder, a sort, a search) come back at once instead of loading again.
     nonisolated static let recentViews = 8
+    /// The query for every card, newest first: what the app opens with.
+    nonisolated static let wholeLibrary = LibraryQuery().searchArgs()
 
     public private(set) var cards: [CardSummary] = []
     public private(set) var isLoading = true
@@ -29,6 +31,12 @@ public final class CardPager {
     @ObservationIgnored public var onLoad: (@MainActor (_ cards: [CardSummary], _ left: [String]) -> Void)?
 
     @ObservationIgnored private let backend: TeakBackend
+    @ObservationIgnored private let store: FirstPageStore?
+    /// Whether nothing was loaded yet, so the page kept from last time can open the app.
+    @ObservationIgnored private var isOpening = true
+    /// The newest cards of the whole library read so far, and the data version they were read at.
+    @ObservationIgnored private var newest: (version: Int, cards: [CardSummary]) = (0, [])
+    @ObservationIgnored private var prefetching: Task<Void, Never>?
     @ObservationIgnored private var query: QueryParams = [:]
     @ObservationIgnored private var reader: CardListReader
     /// The first page of the last views, latest last.
@@ -40,19 +48,71 @@ public final class CardPager {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var loadedIds: Set<String>?
 
-    public init(backend: TeakBackend) {
+    /// With a `store`, the first load opens with the page kept there.
+    public init(backend: TeakBackend, store: FirstPageStore? = nil) {
         self.backend = backend
+        self.store = store
         reader = CardListReader(query: [:], backend: backend)
     }
 
     public func load(_ query: QueryParams, force: Bool = false) {
         guard force || query != self.query || task == nil else { return }
-        if let top = reader.top {
-            recent.removeAll { $0.query == self.query }
-            recent = (recent + [(self.query, top)]).suffix(Self.recentViews)
-        }
+        if let top = reader.top { remember(self.query, top) }
         self.query = query
         restart()
+    }
+
+    /// Reads the first page of views likely to be opened next, one after another, so opening one shows it at once.
+    public func prefetch(_ queries: [QueryParams]) {
+        prefetching?.cancel()
+        prefetching = Task { [weak self, backend] in
+            for query in queries {
+                guard let self, !Task.isCancelled else { return }
+                guard query != self.query, recalled(query) == nil else { continue }
+                let reader = CardListReader(query: query, backend: backend)
+                guard (try? await reader.read()) != nil, !Task.isCancelled, let top = reader.top else { return }
+                remember(query, top)
+            }
+        }
+    }
+
+    private func remember(_ query: QueryParams, _ top: CardListReader.Held) {
+        recent.removeAll { $0.query == query }
+        recent = (recent + [(query, top)]).suffix(Self.recentViews)
+    }
+
+    /// The view's first page from earlier, unless a write since then may have changed it.
+    private func recalled(_ query: QueryParams) -> CardListReader.Held? {
+        recent.last { $0.query == query }.flatMap { $0.top.version == backend.dataVersion ? $0.top : nil }
+    }
+
+    /// What a view can open with while it's read: its page from earlier, the page kept from the last launch, or
+    /// for some types or Favorites, the matching cards among the newest.
+    private func known() -> CardListReader.Held? {
+        defer { isOpening = false }
+        if let earlier = recalled(query) { return earlier }
+        let page: CardPage
+        if query == Self.wholeLibrary {
+            guard isOpening, let owner = backend.session.resumedUser?.id, let data = store?.page(of: owner),
+                  let kept = try? V1.listCards(query).decode(data) else { return nil }
+            page = kept
+        } else {
+            let types = query[all: "type"]
+            let favorites = query["favorited"] == "true"
+            var plain = query
+            plain["favorited"] = nil
+            plain[all: "type"] = []
+            guard plain == Self.wholeLibrary, newest.version == backend.dataVersion else { return nil }
+            // The cursor only says there may be more: the view is read from its top before it's added to.
+            page = CardPage(items: newest.cards.filter { card in
+                (types.isEmpty || types.contains(card.type.rawValue)) && (!favorites || card.favorited)
+            }, nextCursor: "unread")
+        }
+        guard !page.items.isEmpty else { return nil }
+        var listing = CardListing()
+        listing.append(page, working: false)
+        return CardListReader.Held(version: backend.dataVersion, liveVersion: backend.liveVersion,
+                                   loaded: page.items.count, listing: listing)
     }
 
     public func refresh() async {
@@ -89,7 +149,9 @@ public final class CardPager {
         generation += 1
         queryGeneration += 1
         recent = []
-        reader = CardListReader(query: query, backend: backend)
+        newest = (0, [])
+        prefetching?.cancel()
+        reader = CardListReader(query: query, backend: backend, store: store)
         loadedIds = nil
         clear()
     }
@@ -110,7 +172,7 @@ public final class CardPager {
     private func restart(keepingCards: Bool = false) {
         loadedIds = nil
         guard !keepingCards || cards.isEmpty else {
-            reader = CardListReader(query: query, backend: backend)
+            reader = CardListReader(query: query, backend: backend, store: store)
             isLoading = false
             isLoadingMore = false
             isStale = true
@@ -119,13 +181,11 @@ public final class CardPager {
         }
         queryGeneration += 1
         clear()
-        let known = keepingCards ? nil : recent.last { $0.query == query }?.top
-        if let known, known.version == backend.dataVersion {
-            reader = CardListReader(query: query, backend: backend, held: known)
+        let known = keepingCards ? nil : known()
+        reader = CardListReader(query: query, backend: backend, store: store, held: known)
+        if let known {
             show(known.listing)
             isChecking = true
-        } else {
-            reader = CardListReader(query: query, backend: backend)
         }
         start()
     }
@@ -159,6 +219,7 @@ public final class CardPager {
         isLoadingMore = false
         isStale = false
         error = nil
+        if query == Self.wholeLibrary { newest = (backend.dataVersion, listing.cards) }
         isDone = listing.isDone
         similarity = listing.similarity
         didYouMean = listing.didYouMean
@@ -170,6 +231,8 @@ public final class CardPager {
     private func fail(_ failure: any Error) {
         isLoading = false
         isLoadingMore = false
+        // Offline, say, with the page kept from last time on screen.
+        if isChecking { isStale = true }
         isChecking = false
         wantsMoreOnceChecked = false
         error = failure
@@ -227,11 +290,14 @@ final class CardListReader: Sendable {
 
     let query: QueryParams
     private let backend: TeakBackend
+    private let store: FirstPageStore?
     private let state: OSAllocatedUnfairLock<State>
 
-    init(query: QueryParams, backend: TeakBackend, held: Held? = nil) {
+    /// With a `store`, keeps the whole library's first page there.
+    init(query: QueryParams, backend: TeakBackend, store: FirstPageStore? = nil, held: Held? = nil) {
         self.query = query
         self.backend = backend
+        self.store = query == CardPager.wholeLibrary ? store : nil
         state = OSAllocatedUnfairLock(initialState: State(held: held, top: held))
     }
 
@@ -244,6 +310,8 @@ final class CardListReader: Sendable {
     func read() async throws -> LiveRead<CardListing.Shown, CardListing> {
         let version = backend.dataVersion
         let liveVersion = backend.liveVersion
+        let storeGeneration = store?.generation
+        let owner = store == nil ? nil : await backend.session.user?.id
         let (held, wantsMore) = state.withLock { ($0.held, $0.wantsMore) }
         let continues = held.map { 
             wantsMore && $0.version == version && $0.liveVersion == liveVersion && !$0.listing.isDone
@@ -256,14 +324,21 @@ final class CardListReader: Sendable {
         var top: Held?
         repeat {
             var page = query
-            page["limit"] = String(min(CardIndex.maxPageSize, wanted - loaded))
+            let limit = min(CardIndex.maxPageSize, wanted - loaded)
+            page["limit"] = String(limit)
             page["cursor"] = listing.nextCursor
             let request = V1.listCards(page)
             let data = try await backend.api.raw(request)
             let answer = try request.decode(data)
             listing.append(answer, working: WorkInProgress.holds(data))
             loaded += answer.items.count
-            if !continues, top == nil { top = Held(version: version, liveVersion: liveVersion, loaded: loaded, listing: listing) }
+            if !continues, top == nil {
+                top = Held(version: version, liveVersion: liveVersion, loaded: loaded, listing: listing)
+                // Only a short page: a long list read again would make the next launch read as much.
+                if let store, let storeGeneration, let owner, limit <= 2 * CardPager.pageSize {
+                    store.save(data, of: owner, since: storeGeneration)
+                }
+            }
         } while held != nil && !continues && loaded < wanted && !listing.isDone
         try Task.checkCancellation()
         state.withLock { [listing, loaded, top] state in

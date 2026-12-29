@@ -146,24 +146,40 @@ extension View {
     }
 }
 
+extension Folder {
+    /// The colour picked for the folder, in the system's own shade of it.
+    var tint: Color {
+        switch color {
+        case "gray": .gray
+        case "red": .red
+        case "orange": .orange
+        case "amber": .yellow
+        case "green": .green
+        case "teal": .teal
+        case "blue": .blue
+        case "violet": .purple
+        case "pink": .pink
+        default: .secondary
+        }
+    }
+}
+
 struct FolderLabel: View {
     let folder: Folder
+    /// A sidebar tints the icon itself, so the selected row's can turn white.
+    var inSidebar = false
 
     var body: some View {
         Label {
-            HStack {
-                Text(folder.name).lineLimit(1)
-                Spacer(minLength: 8)
-                if !folder.isSmart {
-                    Text(Int(folder.activeCardCount), format: .number.locale(AppLanguage.locale))
-                        .font(.allo(.footnote))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-            }
+            Text(folder.name).lineLimit(1)
         } icon: {
-            Image(icon: folder.symbol)
+            if inSidebar {
+                Image(icon: folder.symbol)
+            } else {
+                Image(icon: folder.symbol).foregroundStyle(folder.tint)
+            }
         }
+        .badge(folder.isSmart ? nil : Text(Int(folder.activeCardCount), format: .number.locale(AppLanguage.locale)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(folder.isSmart ? tr("native.folders.smartLabel", folder.name) : folder.name)
     }
@@ -257,6 +273,9 @@ struct FoldersPage: View {
             }
         }
         .tint(.primary)
+        .onChange(of: folders.folders.prefix(4).map(\.id), initial: true) {
+            library.prepare(Array(folders.folders.prefix(4)))
+        }
         .overlay {
             if !folders.isLoaded {
                 ProgressView()

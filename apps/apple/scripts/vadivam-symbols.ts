@@ -101,25 +101,70 @@ const SOLID = [
   "square-check",
 ];
 
-export const CATALOG_PATH = resolve(
-  import.meta.dir,
-  "../Shared/Vadivam.xcassets"
-);
+/** The icons the Share extension and the widgets draw too, in a catalog of their own so they carry no others. */
+const SHARED = new Set([
+  "camera",
+  "check",
+  "chevron-right",
+  "circle-exclamation-point",
+  "file",
+  "file-text",
+  "folder",
+  "folder-solid",
+  "hash",
+  "heart",
+  "heart-solid",
+  "image",
+  "images",
+  "inbox",
+  "link",
+  "mic",
+  "palette",
+  "quote",
+  "square-pen",
+  "text-align-start",
+  "text-quote",
+  "video",
+  "volume-2",
+  "x",
+]);
 
-export const renderCatalog = () => renderSymbolCatalog(OUTLINE, SOLID);
+const directory = resolve(import.meta.dir, "../Shared");
+export const APP_CATALOG = join(directory, "Vadivam.xcassets");
+export const SHARED_CATALOG = join(directory, "VadivamShared.xcassets");
+
+/** Every catalog's files, by the catalog's path. */
+export const renderCatalogs = () => {
+  const files = [...renderSymbolCatalog(OUTLINE, SOLID)];
+  const isShared = (path: string) =>
+    SHARED.has(dirname(path).replace(".symbolset", ""));
+  const isIndex = (path: string) => dirname(path) === ".";
+  return new Map([
+    [
+      APP_CATALOG,
+      new Map(files.filter(([path]) => isIndex(path) || !isShared(path))),
+    ],
+    [
+      SHARED_CATALOG,
+      new Map(files.filter(([path]) => isIndex(path) || isShared(path))),
+    ],
+  ]);
+};
 
 if (import.meta.main) {
-  const files = renderCatalog();
-  if (process.argv.includes("--write")) {
-    rmSync(CATALOG_PATH, { recursive: true, force: true });
-    for (const [path, contents] of files) {
-      mkdirSync(dirname(join(CATALOG_PATH, path)), { recursive: true });
-      writeFileSync(join(CATALOG_PATH, path), contents);
+  const write = process.argv.includes("--write");
+  for (const [catalog, files] of renderCatalogs()) {
+    if (write) {
+      rmSync(catalog, { recursive: true, force: true });
+      for (const [path, contents] of files) {
+        mkdirSync(dirname(join(catalog, path)), { recursive: true });
+        writeFileSync(join(catalog, path), contents);
+      }
+      console.log(`Wrote ${files.size} files to ${catalog}`);
+    } else {
+      console.log(
+        [...files.keys()].filter((path) => path.endsWith(".svg")).join("\n")
+      );
     }
-    console.log(`Wrote ${files.size} files to ${CATALOG_PATH}`);
-  } else {
-    console.log(
-      [...files.keys()].filter((path) => path.endsWith(".svg")).join("\n")
-    );
   }
 }

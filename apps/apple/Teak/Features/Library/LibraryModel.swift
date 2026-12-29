@@ -50,9 +50,9 @@ final class LibraryModel {
     @ObservationIgnored private var hiddenTask: Task<Void, Never>?
     @ObservationIgnored private var reportedSearch: LibraryQuery?
 
-    init(backend: TeakBackend, spotlight: SpotlightIndexer) {
+    init(backend: TeakBackend, spotlight: SpotlightIndexer, firstPage: FirstPageStore? = nil) {
         self.backend = backend
-        pager = CardPager(backend: backend)
+        pager = CardPager(backend: backend, store: firstPage)
         pager.onLoad = { [weak self, spotlight] cards, left in
             guard let self else { return }
             for card in cards where favoriteOverrides[card.id] == card.favorited {
@@ -210,6 +210,11 @@ final class LibraryModel {
         clearText()
         tokens = []
         filters = LibraryFilters(folder: folder.map(FolderScope.init))
+    }
+
+    /// Reads folders likely to be opened next, so they open with their cards.
+    func prepare(_ folders: [Folder]) {
+        pager.prefetch(folders.map { LibraryQuery(filters: LibraryFilters(folder: FolderScope($0)), sort: sort).searchArgs() })
     }
 
     func showArchive() {

@@ -1,3 +1,4 @@
+#if os(iOS)
 import PhotosUI
 import SwiftUI
 import TeakCore
@@ -22,56 +23,6 @@ struct AddView: View {
             }
     }
 
-    #if os(macOS)
-    private var content: some View {
-        Form {
-            Section(tr("native.capture.write")) {
-                AddAction(tr("native.capture.noteOrLink"), detail: tr("native.capture.noteOrLinkDetail"),
-                          symbol: "square-pen") {
-                    Button(tr("native.capture.newNote")) { router.compose() }
-                }
-                AddAction(tr("native.capture.voiceMemo"), detail: tr("native.capture.voiceMemoDetail"),
-                          symbol: "mic") {
-                    Button(tr("native.capture.recordEllipsis")) { router.record() }
-                }
-            }
-            Section {
-                AddAction(tr("native.capture.photosAndVideos"), detail: tr("native.capture.photosDetail"),
-                          symbol: "images") {
-                    PhotosPicker(tr("native.capture.chooseEllipsis"), selection: $photos,
-                                 maxSelectionCount: TeakLimits.maxFilesPerUpload,
-                                 selectionBehavior: .ordered, matching: .any(of: [.images, .videos]))
-                }
-                AddAction(tr("native.capture.files"), detail: tr("native.capture.filesDetail", maxFiles, maxFileSize),
-                          symbol: "folder") {
-                    Button(tr("native.capture.chooseFiles")) { router.isImportingFiles = true }
-                }
-            } header: {
-                Text(tr("native.capture.upload"))
-            } footer: {
-                Text(tr("native.capture.dropHint"))
-                    .font(.allo(.footnote))
-                    .foregroundStyle(.secondary)
-            }
-            if let upload = capture.upload {
-                Section {
-                    ProgressView(value: Double(upload.done), total: Double(upload.total)) {
-                        Text(savingProgress(upload))
-                    }
-                }
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private var maxFiles: String {
-        TeakLimits.maxFilesPerUpload.formatted(.number.locale(AppLanguage.locale))
-    }
-
-    private var maxFileSize: String {
-        Int64(TeakLimits.maxFileSize).formatted(.byteCount(style: .memory).locale(AppLanguage.locale))
-    }
-    #else
     private var content: some View {
         @Bindable var router = router
         return List {
@@ -84,11 +35,9 @@ struct AddView: View {
                              selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) {
                     AddRowLabel(title: tr("native.capture.photosAndVideos"), symbol: "images", color: .green)
                 }
-                #if os(iOS)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     row(tr("native.capture.camera"), symbol: "camera", color: .gray) { router.isUsingCamera = true }
                 }
-                #endif
                 row(tr("native.capture.files"), symbol: "folder-solid", color: .cyan) { router.isImportingFiles = true }
             }
             if let upload = capture.upload {
@@ -105,7 +54,6 @@ struct AddView: View {
     private func row(_ title: String, symbol: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) { AddRowLabel(title: title, symbol: symbol, color: color) }
     }
-    #endif
 }
 
 private func savingProgress(_ upload: (done: Int, total: Int)) -> String {
@@ -113,35 +61,6 @@ private func savingProgress(_ upload: (done: Int, total: Int)) -> String {
     return tr("native.capture.savingProgress", min(upload.done + 1, upload.total).formatted(.number.locale(locale)),
               upload.total.formatted(.number.locale(locale)))
 }
-
-#if os(macOS)
-private struct AddAction<Control: View>: View {
-    let title: String
-    let detail: String
-    let symbol: String
-    @ViewBuilder let control: Control
-
-    init(_ title: String, detail: String, symbol: String, @ViewBuilder control: () -> Control) {
-        self.title = title
-        self.detail = detail
-        self.symbol = symbol
-        self.control = control()
-    }
-
-    var body: some View {
-        LabeledContent {
-            control
-        } label: {
-            Label {
-                Text(title)
-                Text(detail)
-            } icon: {
-                Image(icon: symbol)
-            }
-        }
-    }
-}
-#endif
 
 private struct AddRowLabel: View {
     let title: String
@@ -161,7 +80,6 @@ private struct AddRowLabel: View {
     }
 }
 
-#if os(iOS)
 struct CameraPicker: UIViewControllerRepresentable {
     let onCapture: (URL) -> Void
     @Environment(\.dismiss) private var dismiss

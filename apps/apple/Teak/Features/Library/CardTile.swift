@@ -38,16 +38,13 @@ struct CardTile: View {
             Image(icon: "heart-solid")
                 .font(.allo(.footnote))
                 .foregroundStyle(.red)
-                .padding(badgeOnMedia ? 6 : 0)
-                .background { if badgeOnMedia { Circle().fill(.regularMaterial) } }
-                .padding(badgeOnMedia ? 4 : 10)
-                .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                .padding(5)
+                .background(.background, in: .circle)
+                .padding(8)
         }
     }
 
-    private var badgeOnMedia: Bool { [.image, .video].contains(card.type) || imageURL != nil }
-
-    private var badgeInset: Double { isSelected == nil && card.favorited ? 18 : 0 }
+    private var badgeInset: Double { isSelected == nil && card.favorited ? 24 : 0 }
 
     private var mediaHeight: Double { (width / CardGrid.tileImageRatio(card)).rounded() }
     private var imageURL: URL? { SafeURL.sanitize(CardGrid.tileImageURL(card)) }
@@ -114,16 +111,15 @@ struct CardTile: View {
                 TileText(text: card.title, trailingInset: badgeInset)
             }
         case .quote:
-            VStack(spacing: 0) {
-                Image("quote").rotationEffect(.degrees(180)).font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: 6) {
+                Image(icon: "quote").rotationEffect(.degrees(180)).foregroundStyle(.secondary)
                 Text(card.previewText ?? tr("cards.types.quote"))
                     .font(.allo(.subheadline).weight(.medium))
-                    .multilineTextAlignment(.center)
                     .lineLimit(4)
-                    .padding(.horizontal, 14)
-                Image("quote").font(.allo(.footnote)).foregroundStyle(.tertiary).padding(.vertical, 8)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .padding(.trailing, badgeInset)
         case .text:
             TileText(text: card.previewText.map(MarkdownBlocks.plainText) ?? card.title, trailingInset: badgeInset)
         }

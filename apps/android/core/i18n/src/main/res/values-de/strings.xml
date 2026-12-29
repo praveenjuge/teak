@@ -235,7 +235,6 @@
     <string name="native_capture_cameraOffMessage">Erlauben Sie den Kamerazugriff in den Einstellungen, um Fotos für Teak aufzunehmen.</string>
     <string name="native_capture_cardLimitMessage">Sie haben das Kartenlimit des kostenlosen Tarifs erreicht.</string>
     <string name="native_capture_cardLimitReached">Kartenlimit erreicht</string>
-    <string name="native_capture_chooseEllipsis">Auswählen…</string>
     <string name="native_capture_chooseFiles">Dateien auswählen…</string>
     <string name="native_capture_chooseUpTo">Wählen Sie bis zu %1$s Dateien gleichzeitig.</string>
     <string name="native_capture_clear">Leeren</string>
@@ -247,11 +246,9 @@
     <string name="native_capture_discardNoteMessage">Sie wurde noch nicht gespeichert.</string>
     <string name="native_capture_discardNoteTitle">Diese Notiz verwerfen?</string>
     <string name="native_capture_discardTitle">Aufnahme verwerfen?</string>
-    <string name="native_capture_dropHint">Sie können Dateien auch auf die Bibliothek ziehen oder mit ⌘V einfügen.</string>
     <string name="native_capture_errorTitle">Fehler</string>
     <string name="native_capture_failed">Fehlgeschlagen</string>
     <string name="native_capture_files">Dateien</string>
-    <string name="native_capture_filesDetail">Bis zu %1$s gleichzeitig, je %2$s.</string>
     <string name="native_capture_freePlanLimit">Der kostenlose Tarif umfasst %1$s Karten.</string>
     <string name="native_capture_linkSaved">Link gespeichert</string>
     <string name="native_capture_micNeeded">Teak benötigt das Mikrofon, um Sprachmemos aufzunehmen.</string>
@@ -260,16 +257,13 @@
     <string name="native_capture_noCameraAppMessage">Auf diesem Gerät gibt es keine App, die Fotos aufnehmen kann.</string>
     <string name="native_capture_notNow">Nicht jetzt</string>
     <string name="native_capture_noteOrLink">Notiz oder Link</string>
-    <string name="native_capture_noteOrLinkDetail">Schreiben Sie eine Notiz oder fügen Sie einen Link ein, um die Seite zu speichern.</string>
     <string name="native_capture_notePlaceholder">Notiz schreiben oder Link einfügen</string>
     <string name="native_capture_noteSaved">Notiz gespeichert</string>
     <string name="native_capture_nothingToSaveMessage">Geben Sie vor dem Speichern ein Lesezeichen, eine URL oder eine Notiz ein.</string>
     <string name="native_capture_openSettings">Einstellungen öffnen</string>
     <string name="native_capture_photosAndVideos">Fotos und Videos</string>
-    <string name="native_capture_photosDetail">Wählen Sie aus Ihrer Fotomediathek.</string>
     <string name="native_capture_photosFailed">Die ausgewählten Fotos konnten nicht geladen werden.</string>
     <string name="native_capture_record">Aufnehmen</string>
-    <string name="native_capture_recordEllipsis">Aufnehmen…</string>
     <string name="native_capture_recording">Aufnahme läuft</string>
     <string name="native_capture_recordingTime">Aufnahmedauer %1$s</string>
     <string name="native_capture_saveFailedMessage">Die Karte konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.</string>
@@ -299,7 +293,6 @@
     <string name="native_capture_uploadFailed">Upload fehlgeschlagen</string>
     <string name="native_capture_uploads">Uploads</string>
     <string name="native_capture_voiceMemo">Sprachmemo</string>
-    <string name="native_capture_voiceMemoDetail">Nehmen Sie ein Sprachmemo auf und speichern Sie es mit Transkript.</string>
     <string name="native_capture_voiceMemoSaved">Sprachmemo gespeichert. Es wird jetzt hochgeladen.</string>
     <string name="native_capture_waiting">Wartet auf Upload</string>
     <string name="native_capture_write">Schreiben</string>

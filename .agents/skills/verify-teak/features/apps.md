@@ -9,7 +9,7 @@ User docs: [Apple apps](../../../../apps/docs/content/docs/%28apps%29/apple.mdx)
 **Reach it:**
 
 - iPhone: Home → **More** (Select, Revisit, Show, Sort, Save as smart folder…); **Folders** tab; Settings › Tags.
-- iPad and Mac: sidebar (Home, Add, Favorites, Archive, Tags, Trash, Folders, Types) and the toolbar's **More**.
+- iPad and Mac: sidebar (Home, Add and Settings on iPad only, Favorites, Archive, Tags, Trash, Folders, Types) and the toolbar's **More**.
 - Mac: ⌘N opens Quick Capture; ⇧⌘R a floating Voice Memo recorder (close is off while audio would be lost); drops on the menu bar icon (**Settings › General › Show Teak in the menu bar**); Settings (⌘,) Account's **Upgrade…**/**Manage…** opens `<web>/settings/plan`.
 - iPhone/iPad Settings: account card ("Free · 8 of 200 cards"), Appearance, Language, Tags, Version, Sign out, "Made with care by @praveenjuge", Delete account.
 - A card: hold or right-click a tile; open for the done toggle and **More**. Copy: "Copied" / "Link copied".
@@ -30,6 +30,7 @@ Steps:
 - **Archive.** Hold a tile → **Archive**: "Archived 1 card" with **Undo**; More › Archive → **Unarchive**: "Returned 1 card to the library".
 - **Bulk.** More › **Select** two, folder → "Design refs": "Added 2 cards to Design refs"; the heart and trash buttons work on both.
 - **Sort.** More › **Shuffle**, then **Reshuffle**; every other order matches the web's for the same cards.
+- **Opens with cards.** Sign in, wait for Home, quit, stop the network and open Teak: the newest cards show with a Retry line above them. Sign out: `FirstPage.plist` is gone from the app's Caches.
 - **Window size (Mac).** Resize the library window, quit and reopen: it keeps that size.
 - **Pin.** Hold a tile → **Pin to top**: a "Pinned" row above Home's grid. A search, filter, other sort or folder hides it. A 13th pin: "You can pin up to 12 cards. Unpin one first." Archived and trashed cards offer no pin.
 - **Highlight match.** Search a word only a link's highlight holds: the tile shows "Matched highlight" and the passage.

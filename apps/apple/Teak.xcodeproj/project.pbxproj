@@ -10,73 +10,124 @@
 		00396219B50278C661B770E7 /* CardSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EE1B224975A9737F41FCAEF /* CardSections.swift */; };
 		00895B5374DF8CD81E3AFCDF /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33080F59C53DEC2AAC7D61E /* LibraryModel.swift */; };
 		01F3D064695392FF7384BDC8 /* OpenAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CF93333B480B7DF4EA32485 /* OpenAppIntents.swift */; };
+		02F419BE69BFA367606BF090 /* IndexedCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E23366094A39FF0EF48013 /* IndexedCards.swift */; };
+		04400AED0813D6CFA829C898 /* ServedListsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA2677BA84BD27ADB7A15F2 /* ServedListsStore.swift */; };
+		0717342E5297C6F81D0F8FF4 /* TeakUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */; };
+		08E5CABFF1E2FA8AF5D97287 /* BackgroundActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6094EE13CC67A3A678581D /* BackgroundActivity.swift */; };
 		0B6E9220276B34FD9DAB5DC6 /* TeakShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A764AEAD9FFF717F9C2A68C8 /* TeakShortcuts.swift */; };
+		0C4637F6AC6662BB03F477F3 /* VadivamShared.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */; };
+		0F00212FF6E96E5E828D21FC /* SessionStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4994AD85C5F687BC0793FBB2 /* SessionStorage.swift */; };
+		0FF5CB189CB2E9933C65B57B /* TaskLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8DABE4840BF6F92F683F9A /* TaskLists.swift */; };
 		107E7EC61783BD65AFB463D5 /* CaptureModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9794E71FD9919068F5A074 /* CaptureModel.swift */; };
 		11977A51CFA72681AD445E73 /* RevisitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7540E18BA147E28A80B9210 /* RevisitView.swift */; };
 		122B495FE6E2CF79820F24C5 /* QuickCaptureWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE372B97F1ECFAD55EF21AF2 /* QuickCaptureWidget.swift */; };
 		12DE4A1F397593B86AC346BA /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = 38FE96DF2D1AF40CC9B918A0 /* popup.js */; };
-		162D2123D2F2E947F0990BA5 /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 20C55AAE2EE3A0C9533AFB2F /* TeakUI */; };
+		137226D282360F1409F1A28D /* PaletteEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61FA75A4EF55CD00329419E7 /* PaletteEdit.swift */; };
+		19D90221FEAF6E5993431241 /* FileFormats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40BA83C1CE9EB919624BB182 /* FileFormats.swift */; };
+		1A98D7463BE64EE28B3C7160 /* Bundle+Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230254E205D9D2F52470A547 /* Bundle+Module.swift */; };
+		1B52C542BE9C04A7F7DADC1E /* TeakCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; };
 		1CE56A8AD57F772FD73CBDBE /* SearchTeakIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF1C6AEB2ABA4A07CAE45E7 /* SearchTeakIntent.swift */; };
+		1F00A280A2CE17BD0EA62E5D /* VadivamShared.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */; };
 		208E0427A98AAEAF3EE3D554 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C91E3F9825B47431347263 /* ShareViewController.swift */; };
 		247696638EB43FCE52B18248 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 33E8EAB38FCCC721B42D58D4 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		26ACDCCE13BC4CC10CFEF958 /* CardLinkPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB076F319391164EE3794A4 /* CardLinkPicker.swift */; };
+		2914CE25F4C44B9A3AEEB09B /* Allo-SemiBoldOblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = 909EF590DC40632DC0D78399 /* Allo-SemiBoldOblique.otf */; };
 		2A7543B5D7CF619ACC795271 /* CardFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7FAA81DD73D5F9027B68CD8 /* CardFiles.swift */; };
+		2B543AAEF9BC38F2750433B7 /* TeakCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; };
 		2B8393E139FF71E06A25FA8A /* FoldersModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF5AE6B629B181A48CCF749D /* FoldersModel.swift */; };
+		2B8889529485568A4DF38A76 /* TeakCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; };
+		2B8A00D767BC87ACB6C4526E /* TeakUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */; };
 		2E166D46FB2B7B0DCBA9E11E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B83C864DD2BAFB4E482041 /* SettingsView.swift */; };
+		2F23AD9D465E912BC02A00EE /* TeakUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */; };
 		2F7FE638815987C34F8F1690 /* TeakWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 765D5C7C127FCACD4165A25C /* TeakWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		30A45942EBCE0415DEB04D11 /* AddView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2D4635BF4CC78ADEDD823F /* AddView.swift */; };
 		30ADC10754A1888C9797A570 /* FavoritesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A45CCD2A6E5F8FE936628B93 /* FavoritesWidget.swift */; };
-		32D18DBF4311E084D1853F5C /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1358010ADD171359F5432971 /* TeakCore */; };
+		32A8D6BC83EF3D1549D142B9 /* VadivamShared.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */; };
+		34C0182685EE481E1CF522FB /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = F040A32504B29A769D6F3386 /* Library.swift */; };
+		35D4E859FB3A6B8AC8C40B14 /* Allo-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = EBBCF5B40DFAB4B9643202B9 /* Allo-OFL.txt */; };
 		36BAA88FD7392559A8424D31 /* AlloVariableFriendly.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 759A827A12B43101930C74A2 /* AlloVariableFriendly.woff2 */; };
 		3B09E374EB56BA539F61359D /* RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1241428612C78B46F9261153 /* RemoteImage.swift */; };
-		3BA71F9BEC7161BD5DADDE25 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 05A6A4C24A841ACBD88F153D /* PostHog */; };
 		3CFE72D197FCA573B94B309A /* SaveToTeakIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD2EBF243733EF9F23C428D /* SaveToTeakIntent.swift */; };
+		3F0FB232C57D2B171D5ABBFD /* TeakCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		3FA8EDDBBDDB793542A13644 /* TeakServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5350F3C18B373C1BA06735DA /* TeakServices.swift */; };
 		3FB93CA1D16CBC6A5741165C /* SidebarMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73BD742C40C369AC491243AC /* SidebarMainView.swift */; };
 		406A5760D80DADA5E1F337CA /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 81BE157FBAE13A3511575988 /* manifest.json */; };
+		415F244384382E1D9B2A62E3 /* TimeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B77948D8D6F781E50D55214 /* TimeSearch.swift */; };
 		435531015D521B1295BD6684 /* images in Resources */ = {isa = PBXBuildFile; fileRef = 6C85399EBC56ADF34B6DE69D /* images */; };
+		46D1CD76C662C9615C1483B7 /* TeakCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; };
+		473355115A0228142BE116CC /* SearchQualifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F55AA03EA60EB0804EC04B /* SearchQualifiers.swift */; };
 		496C5BD928414A49FB09FC8A /* PreparedTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CC5B8F7310DF2E0A38EED0 /* PreparedTextView.swift */; };
+		4BB16371B01F22D6C46B2044 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 84589AF5AFFBE40F388D59E6 /* Localizable.xcstrings */; };
 		4BEF04DA93BAA35F146DDFA8 /* AppIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D606D982DC768AADB4134838 /* AppIntents.xcstrings */; };
 		4D2C4E4BAA75709A532DCE88 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B195766D8684A763BB1AB093 /* LibraryView.swift */; };
 		4E8E362616DC05AF0E2136EB /* FolderEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9809E63BCC7E5636D5A222 /* FolderEntity.swift */; };
+		508D98C36FB83B68B64B82D4 /* AppVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF38EFF59CB2C9C074B44AED /* AppVersion.swift */; };
 		50A9E6A40C46EC6BD15ED9E4 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 068CE95962841A9057B5472B /* SafariWebExtensionHandler.swift */; };
-		531C9DE90DBE1F6A758D1F5E /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = FFDC83C6E603B2D30AD15EB1 /* TeakCore */; };
-		5BF2BE72834C1F430546D85D /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 6F6A3A42782815CB35DFE813 /* TeakUI */; };
-		5CCFECC3BF41320F6D3612CE /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
-		61233B0AA7AC17A05D728D80 /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
+		53DECB5253149EFDC6A19949 /* V1.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5800F5AB9716A118894C01D /* V1.swift */; };
+		57C49DDCDD70A65DE27B4D3A /* CardPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF2EE5C0ADE77A699B39B686 /* CardPager.swift */; };
+		5E742233DED09246016FE5D7 /* Bundle+Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468BE9F62D9FBD95B448C8B7 /* Bundle+Module.swift */; };
+		5F124930E09FBD480DAA7D21 /* WorkInProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991548DDC9178EEABC53BFE5 /* WorkInProgress.swift */; };
 		6129572D0B477BD1CDA57006 /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = 005BE33C57BE4A949C714E10 /* popup.css */; };
+		63BD933C34B439CA0B1A72D1 /* TeakUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1309215C32F631DB88E0ED6E /* TeakUI.swift */; };
 		67B048B512A2AE943F41C947 /* OpenCardIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E4A7C7369968E741E441F8 /* OpenCardIntent.swift */; };
+		683E07A51F7905F5DDB01937 /* SharedConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = B25845F283FD94C0AA06B816 /* SharedConstants.swift */; };
 		68B5196CE99A1E0CFAA9FCA0 /* CardDetailModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 023C0132FA1156ABEEBF08E6 /* CardDetailModel.swift */; };
+		68C028A17080E4D616ECC641 /* TextInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218E8C43E7DBB6FFD305C37A /* TextInput.swift */; };
 		69554D700DCBF5E4F7A831CD /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4D093ED645A59C3CF7691A5D /* Localizable.xcstrings */; };
+		69D17FEF266FE498C23DB87F /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619141313D4CC11F55F65306 /* Card.swift */; };
+		6A4293D912E534EBB7F88DFC /* FolderChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD8C90C24BB581C210B34DF /* FolderChoice.swift */; };
 		6A88FE9041AEDA00A396B868 /* FavoritesWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C72CB179A78D273A2D783E8 /* FavoritesWidgetWriter.swift */; };
 		6B39462082BB18E0944ABD96 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C78020F918336D66648413 /* WelcomeView.swift */; };
 		6CCEA612EF43A59A9652D6D1 /* SharePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C088310F6243772284DC609 /* SharePreview.swift */; };
 		6D8DEC6F8D593FB105DB8578 /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = BBB7C456017B244B6D91EBA7 /* popup.html */; };
+		71B3545E78F2647B16498984 /* ItemProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3732FEEBC7A16F1C039C5A1F /* ItemProviders.swift */; };
 		72F339878D2F22A07DB4483B /* TeakApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A3CA9E5B01345E12A9686 /* TeakApp.swift */; };
 		7371FA16E076E1E3112BEFA1 /* NoteComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4FA5E9E3447570860C77A35 /* NoteComposerView.swift */; };
+		7A6A1B6461813181B5D348B8 /* MarkdownBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A1E23EC820FC9C373B8BC1 /* MarkdownBlocks.swift */; };
+		7A9567F7BB016AFFE149F575 /* CardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456B8206C24DCE28C2893360 /* CardSheet.swift */; };
+		7C09D423C80B0846ACC9E18B /* TeakCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */; };
+		7F78E33E2F5D186B719CD8F6 /* LiveLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98B8CE9058FA89454A73C37 /* LiveLibrary.swift */; };
 		80F6ACDD5F9616FB3FBFE83F /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 310894E9752F13554268C5D7 /* background.js */; };
 		813A2A6ED5E3B10ED1BB91B8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E170EA1FC1F06AD8197557FF /* Assets.xcassets */; };
 		81826080281B3E00D6EEA32C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2C5AE9A93AFE2E6816B8CB /* RootView.swift */; };
+		818D9A1BCE56B29D8007B903 /* AuthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07A8F5953A119F211A30DD3 /* AuthKit.swift */; };
 		84F46662E636B17CEC469DCE /* MacSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEB8CCFA07439724E1FD132D /* MacSettings.swift */; };
 		8889D78B04C7F809F8908321 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 58B0E93C8633F282D6BB48B0 /* InfoPlist.xcstrings */; };
 		8925AC5AACC899AB35C87D63 /* CardEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40A653CFC66F96920615712 /* CardEditView.swift */; };
 		89FE2ADF2373A0B4FF02176B /* E2EStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3FF2D7400936FF1F520A0D /* E2EStack.swift */; };
+		8A1500D69E34B09D4B064B3F /* SharedConstants.json in Resources */ = {isa = PBXBuildFile; fileRef = B33364F7C419CF8E951282F5 /* SharedConstants.json */; };
+		8FA2FC7ABCE83AF014CA3F0A /* TeakLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A9437F99F83120E88598A5A /* TeakLink.swift */; };
 		930D7C22FA57EE97F0B642F6 /* ShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EA7CC268C54F60FBCE785A /* ShareView.swift */; };
 		932FA0496D22FCC4FAE13EC0 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9EAC217372F9E2FABC172E6 /* AppModel.swift */; };
+		938408ED560696FB39E6732F /* Allo-MediumOblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = 019569D21AD551226A4E0859 /* Allo-MediumOblique.otf */; };
+		954E8F627590795D186CE1C8 /* Allo-BoldOblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = F2042AB48E9DF265AA66CEB5 /* Allo-BoldOblique.otf */; };
+		95AA4A5E4655A17F7B1C7D7B /* ShareImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC2E4743BDD9BD4562F7C45 /* ShareImport.swift */; };
+		972ECF17C28E5FFEF3B5FC8A /* CardFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5DBD943F895AA3E8A75F27 /* CardFacts.swift */; };
 		9AA3B1AA0408773CA8F1BE2F /* IntentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81E005238D5BA1EF90E3FA7 /* IntentSession.swift */; };
+		9AB0187648C066E6134B8960 /* FirstPageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E945FA8EF89A906ED68B50FF /* FirstPageStore.swift */; };
+		9E03410455CF5C5DB1346325 /* VadivamIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C24C350B7345940DCA20A6 /* VadivamIcons.swift */; };
 		9E100A7A429BEB546078D675 /* PostHogReporting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70994655951C2A6A64F37A2 /* PostHogReporting.swift */; };
+		9F7F0CBAF434A79CD3B48096 /* CardLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAC9B3B2E3D40881FEF9B104 /* CardLinks.swift */; };
+		9FCC87AC502FAC80598BD500 /* FavoritesSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D7126027ADC2817AB0B59C4 /* FavoritesSnapshot.swift */; };
 		A0B65ACF040BA219D9391EA3 /* CardContextMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4FE4699DD01CF9DF68B709D /* CardContextMenu.swift */; };
 		A0FCE52D7211226DD596F7B0 /* ServicesMenu.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 95C16BEC41D963B284F502CD /* ServicesMenu.xcstrings */; };
+		A4510AE7F0D22B94B0E59544 /* CardGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3428A5DB0C0FC2703B0D93C /* CardGrid.swift */; };
 		A468F94175235B9899B77BA3 /* CardTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEA95678E058CFC665ADECF /* CardTile.swift */; };
+		A87D43BCE6682DFF28E92558 /* V1Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4E5C753DCF59C90E984DEC /* V1Wire.swift */; };
+		A91709D0C5227D49E53AAEA5 /* UploadPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBF20719C34AAB7D4AFEF54D /* UploadPipeline.swift */; };
+		A953B1079DE363E74B66A8E8 /* V1Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C5DD50CB5CC6F8113440E83 /* V1Models.swift */; };
 		A9E00FF787473D152CD47860 /* IntentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81E005238D5BA1EF90E3FA7 /* IntentSession.swift */; };
 		AA14AE3E3DD9CBD06D777480 /* LibraryFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB415C3CD2A76F708857831 /* LibraryFlowTests.swift */; };
-		AB4CB582214A6AED33EF2DCD /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3046B73655D6061E5C61DCCE /* TeakUI */; };
 		AC18D4A737BE12F096486102 /* FolderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E967113DEC38E0E2D38A690 /* FolderViews.swift */; };
 		AC3D4437E1462BC4D4FB3E68 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4CC063380FDEB159F2101F64 /* AppShortcuts.xcstrings */; };
-		ADD04D6DA903EF65CC7A87F4 /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4A0CC010CD48DA681F8998DC /* TeakCore */; };
+		AD43227BAB174D33B76B5D1F /* TeakConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D429F88C7CF195FF34504F4 /* TeakConfig.swift */; };
 		AE8769CA0B4D22B2F28E644E /* SignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAAA31B47AA2D7E2A831C533 /* SignInTests.swift */; };
 		AF55BC39EBC04C40378BB4FD /* CardPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D536980FFE491122D6407C /* CardPreviews.swift */; };
 		B33C43CAFF9E6D3A752F0878 /* SpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73398FFB255AE0403EB2DDE3 /* SpotlightIndexer.swift */; };
+		B532960A06BEEFD6F1A89389 /* TeakAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AFE6DC44671AE85C2B637FA /* TeakAPI.swift */; };
 		BABE0E920FA931BDF96D06B5 /* AppIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D606D982DC768AADB4134838 /* AppIntents.xcstrings */; };
+		BC0BD060EC0DC9D6B70EF182 /* TeakSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6351BCF7A9D3EB7AB74AE3C3 /* TeakSession.swift */; };
+		BD9A9927AADC78AAA2544B4F /* TeakError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2587164AE5DE3DA4B1FA82FD /* TeakError.swift */; };
 		BEADC330D0134A15E5933C42 /* Vadivam.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */; };
 		C122C1D02C0878AF7F8FC1CE /* Allo-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 83CF07DB5AA88936684946E9 /* Allo-OFL.txt */; };
 		C83C290350B432DEC81C2DA8 /* CardDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C31EB7F1B7572867D99BCC /* CardDetailView.swift */; };
@@ -84,29 +135,73 @@
 		CCFAE0D0E4C07CE16BB0A82E /* TeakControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B859EE31449C9D1CBB36F6 /* TeakControls.swift */; };
 		D68B53AF981DD2057F39D71D /* OpenAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CF93333B480B7DF4EA32485 /* OpenAppIntents.swift */; };
 		DA5B5FBF30F1B93E2DEA8EA3 /* VoiceMemoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76D800F04BFC3FD19DA1FF4B /* VoiceMemoView.swift */; };
+		DB3C754079B7344884668664 /* UrlHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C705153FF23A23FF176495 /* UrlHost.swift */; };
 		DC36BB48B0EBCCE205D7A0C9 /* SafariExtensionSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A3A8E4246126162ECD4292 /* SafariExtensionSection.swift */; };
+		DCB7565C024A947B808DCC75 /* SearchSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6975C9DC32442ED9339C28E8 /* SearchSuggestions.swift */; };
 		DEA2A0E06301B298126F060D /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3EC60C8F0E88E5C6CFEFF5 /* ImageViewer.swift */; };
-		E0AE5D5D8F80E276096A2F7A /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = C514F569EE7DFB45299EF550 /* TeakCore */; };
+		DEBEC01359F3BDE63438D897 /* ServedLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A07DFA92477C4469F5495A /* ServedLists.swift */; };
+		DEEF5639EB582041B898BF6F /* Allo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD65B4B1D0BEC47B9BCFC0B /* Allo.swift */; };
+		E0AE5D5D8F80E276096A2F7A /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 05A6A4C24A841ACBD88F153D /* PostHog */; };
+		E1B1214D6145048AD4F53DD6 /* FolderChecklist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 425C0180C0712DF8FA9BDF4C /* FolderChecklist.swift */; };
+		E454D58CBA9A057CF1BC13F5 /* Allo-Oblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = CB70D4953E32193AE2BD38D4 /* Allo-Oblique.otf */; };
 		E57DC0A90C4B639603941134 /* TeakCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BD656D74E8D555D4EC2E21 /* TeakCommands.swift */; };
 		E703EDE9EC3246A9A56F778F /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491038488A86B5D19F99D1D1 /* Platform.swift */; };
 		E738416E3CA2119066466800 /* CardEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA3D8FEA2B3FA68FFC3BE32D /* CardEntity.swift */; };
 		E7566BF40E979E496227C887 /* SafariExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9762C51F63127F94AE58823F /* SafariExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E75A6AC6A23B768F5E6E2F9A /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0951177728F8A19668464A0F /* JSONValue.swift */; };
+		E75FCF0FC8EF7184D88310BC /* Tags.swift in Sources */ = {isa = PBXBuildFile; fileRef = E857AA6F8D92A61840D25E52 /* Tags.swift */; };
+		E7C2664B774FB297A578CCAA /* TeakBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B89B1D45468CFD98E83813F /* TeakBackend.swift */; };
+		E8BEA5EF9ADF5339441D2B9A /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09D1F773C05F5B0963A05496 /* AppLanguage.swift */; };
 		EA3F3743942FB24892D83A3D /* TagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF2A4EB00C2FD68C6181825 /* TagsView.swift */; };
+		EDB96E5D4BFA3EB1064FEDE0 /* TeakUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		EE89BD2478A9398B5D4B905E /* CredentialLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F11840F772EA7E8BAAF44E /* CredentialLock.swift */; };
 		EF9B49989FA5EB27E60A8CE0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D7DCCAEFE2568D11C6C196CD /* Assets.xcassets */; };
 		F36056B9A07A44FACCC5142B /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32533E118EE2528C2BEB7A4 /* MarkdownView.swift */; };
 		F39838CD8A6CF0FEEA99208C /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 186BE1B031F07346B9A04E99 /* AppRouter.swift */; };
+		F39E26D9F9C339C791802C9F /* LibraryQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECBEC37C2F6B14DEA2667AE7 /* LibraryQuery.swift */; };
+		F530343C09F8CD9B56FBCD69 /* UserBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF9DA0E5B88A0E01EE46136 /* UserBootstrap.swift */; };
 		F57E7B79CB437525A78F20B5 /* MacCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E6D07D7E008E4C2F978F868 /* MacCapture.swift */; };
 		F675C71A37C1A0C1943901E6 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = BDFC7C1A7EFDB3B2D6F915E2 /* _locales */; };
+		F8F21E47FE60FEDBD4A0842B /* PreparedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A98F28706A513E0D12118D /* PreparedText.swift */; };
+		FC4F2EA2346DDB4B18E0A2EF /* Allo.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FD4FFECA262ABD986C119EE3 /* Allo.ttf */; };
 		FE488C6C72766C15CB08F7E6 /* StatusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8825C3A95E26F19DF39B0F96 /* StatusViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		23549D0AE5355FA5E3022507 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C85D85D84B677630C035D402;
+			remoteInfo = TeakCore;
+		};
+		6012C1EF1972154646339B0B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C85D85D84B677630C035D402;
+			remoteInfo = TeakCore;
+		};
 		65E5C760DE4C0E66A141C43E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 6F1085B5A2BE90F4750AD376;
 			remoteInfo = Teak;
+		};
+		6878A9407CE2458A77E2B52E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C85D85D84B677630C035D402;
+			remoteInfo = TeakCore;
+		};
+		849561E3D1F5D22CFEA90D44 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61D4AE3C0C4D3C2113268B8A;
+			remoteInfo = TeakUI;
 		};
 		91229B2E280FEF0E395FB10D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -115,12 +210,40 @@
 			remoteGlobalIDString = 0BBFFF2402E7062E09607C5A;
 			remoteInfo = SafariExtension;
 		};
+		ACF123B2BCDDCEC838F94E21 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C85D85D84B677630C035D402;
+			remoteInfo = TeakCore;
+		};
+		B3E679A347230DB3557C9029 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C85D85D84B677630C035D402;
+			remoteInfo = TeakCore;
+		};
 		BFE1F3D9F734075AE623C1C1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = AD86AB1904B5211428C4E046;
 			remoteInfo = TeakWidgets;
+		};
+		EED1E098B17129EF5D058B91 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61D4AE3C0C4D3C2113268B8A;
+			remoteInfo = TeakUI;
+		};
+		F10B5712B6EBFAA1FDA3C919 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9789A3A893E11C789A4478FE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61D4AE3C0C4D3C2113268B8A;
+			remoteInfo = TeakUI;
 		};
 		F9D90160729D2B6B5967745D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -132,6 +255,18 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		4AEABECFC3A7BD6FE9CC483D /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				3F0FB232C57D2B171D5ABBFD /* TeakCore.framework in Embed Frameworks */,
+				EDB96E5D4BFA3EB1064FEDE0 /* TeakUI.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FB52E441E06E7D9CD78CDF23 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -149,29 +284,57 @@
 
 /* Begin PBXFileReference section */
 		005BE33C57BE4A949C714E10 /* popup.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = popup.css; sourceTree = "<group>"; };
+		019569D21AD551226A4E0859 /* Allo-MediumOblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Allo-MediumOblique.otf"; sourceTree = "<group>"; };
 		023C0132FA1156ABEEBF08E6 /* CardDetailModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailModel.swift; sourceTree = "<group>"; };
 		068CE95962841A9057B5472B /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		0951177728F8A19668464A0F /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
 		09CC5B8F7310DF2E0A38EED0 /* PreparedTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreparedTextView.swift; sourceTree = "<group>"; };
+		09D1F773C05F5B0963A05496 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		0B77948D8D6F781E50D55214 /* TimeSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeSearch.swift; sourceTree = "<group>"; };
 		0C088310F6243772284DC609 /* SharePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePreview.swift; sourceTree = "<group>"; };
 		0E967113DEC38E0E2D38A690 /* FolderViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderViews.swift; sourceTree = "<group>"; };
 		0EE1B224975A9737F41FCAEF /* CardSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSections.swift; sourceTree = "<group>"; };
 		1241428612C78B46F9261153 /* RemoteImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteImage.swift; sourceTree = "<group>"; };
+		1309215C32F631DB88E0ED6E /* TeakUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakUI.swift; sourceTree = "<group>"; };
 		13C31EB7F1B7572867D99BCC /* CardDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailView.swift; sourceTree = "<group>"; };
 		186BE1B031F07346B9A04E99 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		1C72CB179A78D273A2D783E8 /* FavoritesWidgetWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesWidgetWriter.swift; sourceTree = "<group>"; };
+		218E8C43E7DBB6FFD305C37A /* TextInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextInput.swift; sourceTree = "<group>"; };
+		230254E205D9D2F52470A547 /* Bundle+Module.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bundle+Module.swift"; sourceTree = "<group>"; };
+		2587164AE5DE3DA4B1FA82FD /* TeakError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakError.swift; sourceTree = "<group>"; };
+		26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = VadivamShared.xcassets; sourceTree = "<group>"; };
+		2AFE6DC44671AE85C2B637FA /* TeakAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakAPI.swift; sourceTree = "<group>"; };
+		2BA2677BA84BD27ADB7A15F2 /* ServedListsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServedListsStore.swift; sourceTree = "<group>"; };
 		2CF93333B480B7DF4EA32485 /* OpenAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAppIntents.swift; sourceTree = "<group>"; };
 		30BD656D74E8D555D4EC2E21 /* TeakCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakCommands.swift; sourceTree = "<group>"; };
 		310894E9752F13554268C5D7 /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = background.js; sourceTree = "<group>"; };
 		33E8EAB38FCCC721B42D58D4 /* ShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3732FEEBC7A16F1C039C5A1F /* ItemProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemProviders.swift; sourceTree = "<group>"; };
 		38FE96DF2D1AF40CC9B918A0 /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = popup.js; sourceTree = "<group>"; };
+		39E23366094A39FF0EF48013 /* IndexedCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndexedCards.swift; sourceTree = "<group>"; };
+		3A9437F99F83120E88598A5A /* TeakLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakLink.swift; sourceTree = "<group>"; };
 		3CB415C3CD2A76F708857831 /* LibraryFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFlowTests.swift; sourceTree = "<group>"; };
+		3D7126027ADC2817AB0B59C4 /* FavoritesSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesSnapshot.swift; sourceTree = "<group>"; };
+		3E8DABE4840BF6F92F683F9A /* TaskLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLists.swift; sourceTree = "<group>"; };
+		40BA83C1CE9EB919624BB182 /* FileFormats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileFormats.swift; sourceTree = "<group>"; };
+		425C0180C0712DF8FA9BDF4C /* FolderChecklist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderChecklist.swift; sourceTree = "<group>"; };
+		456B8206C24DCE28C2893360 /* CardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSheet.swift; sourceTree = "<group>"; };
+		468BE9F62D9FBD95B448C8B7 /* Bundle+Module.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bundle+Module.swift"; sourceTree = "<group>"; };
 		491038488A86B5D19F99D1D1 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
+		4994AD85C5F687BC0793FBB2 /* SessionStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStorage.swift; sourceTree = "<group>"; };
+		4B89B1D45468CFD98E83813F /* TeakBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakBackend.swift; sourceTree = "<group>"; };
 		4CC063380FDEB159F2101F64 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		4D093ED645A59C3CF7691A5D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		4D429F88C7CF195FF34504F4 /* TeakConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakConfig.swift; sourceTree = "<group>"; };
 		51B859EE31449C9D1CBB36F6 /* TeakControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakControls.swift; sourceTree = "<group>"; };
+		5350F3C18B373C1BA06735DA /* TeakServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakServices.swift; sourceTree = "<group>"; };
 		58B0E93C8633F282D6BB48B0 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		5B2D4635BF4CC78ADEDD823F /* AddView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddView.swift; sourceTree = "<group>"; };
+		619141313D4CC11F55F65306 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
+		61FA75A4EF55CD00329419E7 /* PaletteEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteEdit.swift; sourceTree = "<group>"; };
+		6351BCF7A9D3EB7AB74AE3C3 /* TeakSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakSession.swift; sourceTree = "<group>"; };
 		66B83C864DD2BAFB4E482041 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		6975C9DC32442ED9339C28E8 /* SearchSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchSuggestions.swift; sourceTree = "<group>"; };
 		6C85399EBC56ADF34B6DE69D /* images */ = {isa = PBXFileReference; lastKnownFileType = folder; name = images; path = SafariExtension/Resources/images; sourceTree = SOURCE_ROOT; };
 		6E2C5AE9A93AFE2E6816B8CB /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		6E3FF2D7400936FF1F520A0D /* E2EStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = E2EStack.swift; sourceTree = "<group>"; };
@@ -180,52 +343,89 @@
 		759A827A12B43101930C74A2 /* AlloVariableFriendly.woff2 */ = {isa = PBXFileReference; path = AlloVariableFriendly.woff2; sourceTree = "<group>"; };
 		765D5C7C127FCACD4165A25C /* TeakWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TeakWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		76D800F04BFC3FD19DA1FF4B /* VoiceMemoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMemoView.swift; sourceTree = "<group>"; };
+		7A5DBD943F895AA3E8A75F27 /* CardFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFacts.swift; sourceTree = "<group>"; };
 		7E6D07D7E008E4C2F978F868 /* MacCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCapture.swift; sourceTree = "<group>"; };
 		81BE157FBAE13A3511575988 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
 		83CF07DB5AA88936684946E9 /* Allo-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Allo-OFL.txt"; sourceTree = "<group>"; };
+		84589AF5AFFBE40F388D59E6 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		86D536980FFE491122D6407C /* CardPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPreviews.swift; sourceTree = "<group>"; };
 		8825C3A95E26F19DF39B0F96 /* StatusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusViews.swift; sourceTree = "<group>"; };
+		8C58CDDD55E941409987DDB8 /* TeakUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TeakUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		909EF590DC40632DC0D78399 /* Allo-SemiBoldOblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Allo-SemiBoldOblique.otf"; sourceTree = "<group>"; };
 		91A3A8E4246126162ECD4292 /* SafariExtensionSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariExtensionSection.swift; sourceTree = "<group>"; };
+		94A07DFA92477C4469F5495A /* ServedLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServedLists.swift; sourceTree = "<group>"; };
 		95C16BEC41D963B284F502CD /* ServicesMenu.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = ServicesMenu.xcstrings; sourceTree = "<group>"; };
 		9762C51F63127F94AE58823F /* SafariExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SafariExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		98EA7CC268C54F60FBCE785A /* ShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareView.swift; sourceTree = "<group>"; };
+		991548DDC9178EEABC53BFE5 /* WorkInProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkInProgress.swift; sourceTree = "<group>"; };
 		9BF1C6AEB2ABA4A07CAE45E7 /* SearchTeakIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTeakIntent.swift; sourceTree = "<group>"; };
+		9C5DD50CB5CC6F8113440E83 /* V1Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V1Models.swift; sourceTree = "<group>"; };
+		9CD65B4B1D0BEC47B9BCFC0B /* Allo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Allo.swift; sourceTree = "<group>"; };
 		9FB394A36A18ACECFC01E2CA /* LanguageModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageModel.swift; sourceTree = "<group>"; };
 		A40A653CFC66F96920615712 /* CardEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEditView.swift; sourceTree = "<group>"; };
 		A45CCD2A6E5F8FE936628B93 /* FavoritesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesWidget.swift; sourceTree = "<group>"; };
 		A4FA5E9E3447570860C77A35 /* NoteComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteComposerView.swift; sourceTree = "<group>"; };
 		A4FE4699DD01CF9DF68B709D /* CardContextMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardContextMenu.swift; sourceTree = "<group>"; };
+		A5800F5AB9716A118894C01D /* V1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V1.swift; sourceTree = "<group>"; };
 		A70994655951C2A6A64F37A2 /* PostHogReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostHogReporting.swift; sourceTree = "<group>"; };
 		A764AEAD9FFF717F9C2A68C8 /* TeakShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakShortcuts.swift; sourceTree = "<group>"; };
+		A9F11840F772EA7E8BAAF44E /* CredentialLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialLock.swift; sourceTree = "<group>"; };
 		AA3D8FEA2B3FA68FFC3BE32D /* CardEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEntity.swift; sourceTree = "<group>"; };
 		AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Vadivam.xcassets; sourceTree = "<group>"; };
+		AB6094EE13CC67A3A678581D /* BackgroundActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundActivity.swift; sourceTree = "<group>"; };
+		AD4E5C753DCF59C90E984DEC /* V1Wire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V1Wire.swift; sourceTree = "<group>"; };
+		B07A8F5953A119F211A30DD3 /* AuthKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthKit.swift; sourceTree = "<group>"; };
 		B195766D8684A763BB1AB093 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		B25845F283FD94C0AA06B816 /* SharedConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedConstants.swift; sourceTree = "<group>"; };
+		B33364F7C419CF8E951282F5 /* SharedConstants.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SharedConstants.json; sourceTree = "<group>"; };
+		B3A98F28706A513E0D12118D /* PreparedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreparedText.swift; sourceTree = "<group>"; };
 		B7FAA81DD73D5F9027B68CD8 /* CardFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFiles.swift; sourceTree = "<group>"; };
 		B8FC22D12BEDFA49700BBF69 /* Teak.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Teak.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBB7C456017B244B6D91EBA7 /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = popup.html; sourceTree = "<group>"; };
 		BBEA95678E058CFC665ADECF /* CardTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardTile.swift; sourceTree = "<group>"; };
+		BBF20719C34AAB7D4AFEF54D /* UploadPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadPipeline.swift; sourceTree = "<group>"; };
 		BC3EC60C8F0E88E5C6CFEFF5 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
 		BDFC7C1A7EFDB3B2D6F915E2 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = _locales; path = SafariExtension/Resources/_locales; sourceTree = SOURCE_ROOT; };
 		BEB8CCFA07439724E1FD132D /* MacSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettings.swift; sourceTree = "<group>"; };
+		BF38EFF59CB2C9C074B44AED /* AppVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppVersion.swift; sourceTree = "<group>"; };
+		C1C705153FF23A23FF176495 /* UrlHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UrlHost.swift; sourceTree = "<group>"; };
 		C1C78020F918336D66648413 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		C33080F59C53DEC2AAC7D61E /* LibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModel.swift; sourceTree = "<group>"; };
+		C9A6FD87817151F3AEC1A017 /* TeakCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TeakCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA9809E63BCC7E5636D5A222 /* FolderEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderEntity.swift; sourceTree = "<group>"; };
-		CB834A92D5E9C12ED538973C /* TeakKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TeakKit; path = Packages/TeakKit; sourceTree = SOURCE_ROOT; };
+		CB70D4953E32193AE2BD38D4 /* Allo-Oblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Allo-Oblique.otf"; sourceTree = "<group>"; };
+		CEF9DA0E5B88A0E01EE46136 /* UserBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserBootstrap.swift; sourceTree = "<group>"; };
 		D02A3CA9E5B01345E12A9686 /* TeakApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakApp.swift; sourceTree = "<group>"; };
+		D3428A5DB0C0FC2703B0D93C /* CardGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGrid.swift; sourceTree = "<group>"; };
+		D3F55AA03EA60EB0804EC04B /* SearchQualifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchQualifiers.swift; sourceTree = "<group>"; };
 		D4C91E3F9825B47431347263 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		D606D982DC768AADB4134838 /* AppIntents.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppIntents.xcstrings; sourceTree = "<group>"; };
 		D7540E18BA147E28A80B9210 /* RevisitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisitView.swift; sourceTree = "<group>"; };
 		D7DCCAEFE2568D11C6C196CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D9E4A7C7369968E741E441F8 /* OpenCardIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCardIntent.swift; sourceTree = "<group>"; };
+		DAC9B3B2E3D40881FEF9B104 /* CardLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLinks.swift; sourceTree = "<group>"; };
+		DF2EE5C0ADE77A699B39B686 /* CardPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPager.swift; sourceTree = "<group>"; };
 		DF5AE6B629B181A48CCF749D /* FoldersModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldersModel.swift; sourceTree = "<group>"; };
 		DF90B422F7E69311723801B0 /* TeakUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TeakUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E170EA1FC1F06AD8197557FF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E81E005238D5BA1EF90E3FA7 /* IntentSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentSession.swift; sourceTree = "<group>"; };
+		E857AA6F8D92A61840D25E52 /* Tags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tags.swift; sourceTree = "<group>"; };
+		E945FA8EF89A906ED68B50FF /* FirstPageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstPageStore.swift; sourceTree = "<group>"; };
+		E98B8CE9058FA89454A73C37 /* LiveLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLibrary.swift; sourceTree = "<group>"; };
+		E9C24C350B7345940DCA20A6 /* VadivamIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VadivamIcons.swift; sourceTree = "<group>"; };
+		EAC2E4743BDD9BD4562F7C45 /* ShareImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareImport.swift; sourceTree = "<group>"; };
+		EBBCF5B40DFAB4B9643202B9 /* Allo-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Allo-OFL.txt"; sourceTree = "<group>"; };
+		ECBEC37C2F6B14DEA2667AE7 /* LibraryQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryQuery.swift; sourceTree = "<group>"; };
 		EFD2EBF243733EF9F23C428D /* SaveToTeakIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveToTeakIntent.swift; sourceTree = "<group>"; };
+		F040A32504B29A769D6F3386 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		F2042AB48E9DF265AA66CEB5 /* Allo-BoldOblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Allo-BoldOblique.otf"; sourceTree = "<group>"; };
+		F2A1E23EC820FC9C373B8BC1 /* MarkdownBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownBlocks.swift; sourceTree = "<group>"; };
 		F32533E118EE2528C2BEB7A4 /* MarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownView.swift; sourceTree = "<group>"; };
 		F9EAC217372F9E2FABC172E6 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		FAAA31B47AA2D7E2A831C533 /* SignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInTests.swift; sourceTree = "<group>"; };
+		FBD8C90C24BB581C210B34DF /* FolderChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderChoice.swift; sourceTree = "<group>"; };
 		FC9794E71FD9919068F5A074 /* CaptureModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureModel.swift; sourceTree = "<group>"; };
+		FD4FFECA262ABD986C119EE3 /* Allo.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Allo.ttf; sourceTree = "<group>"; };
 		FE372B97F1ECFAD55EF21AF2 /* QuickCaptureWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickCaptureWidget.swift; sourceTree = "<group>"; };
 		FFB076F319391164EE3794A4 /* CardLinkPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLinkPicker.swift; sourceTree = "<group>"; };
 		FFF2A4EB00C2FD68C6181825 /* TagsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsView.swift; sourceTree = "<group>"; };
@@ -236,7 +436,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				531C9DE90DBE1F6A758D1F5E /* TeakCore in Frameworks */,
+				2B8889529485568A4DF38A76 /* TeakCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,8 +444,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				32D18DBF4311E084D1853F5C /* TeakCore in Frameworks */,
-				162D2123D2F2E947F0990BA5 /* TeakUI in Frameworks */,
+				2B543AAEF9BC38F2750433B7 /* TeakCore.framework in Frameworks */,
+				2F23AD9D465E912BC02A00EE /* TeakUI.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,9 +453,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E0AE5D5D8F80E276096A2F7A /* TeakCore in Frameworks */,
-				AB4CB582214A6AED33EF2DCD /* TeakUI in Frameworks */,
-				3BA71F9BEC7161BD5DADDE25 /* PostHog in Frameworks */,
+				1B52C542BE9C04A7F7DADC1E /* TeakCore.framework in Frameworks */,
+				0717342E5297C6F81D0F8FF4 /* TeakUI.framework in Frameworks */,
+				E0AE5D5D8F80E276096A2F7A /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -263,14 +463,35 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ADD04D6DA903EF65CC7A87F4 /* TeakCore in Frameworks */,
-				5BF2BE72834C1F430546D85D /* TeakUI in Frameworks */,
+				7C09D423C80B0846ACC9E18B /* TeakCore.framework in Frameworks */,
+				2B8A00D767BC87ACB6C4526E /* TeakUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB300BA1ACC0C4296D6906B1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				46D1CD76C662C9615C1483B7 /* TeakCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		025CD2BBFFA0AC26D3712770 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				B07A8F5953A119F211A30DD3 /* AuthKit.swift */,
+				AB6094EE13CC67A3A678581D /* BackgroundActivity.swift */,
+				A9F11840F772EA7E8BAAF44E /* CredentialLock.swift */,
+				4994AD85C5F687BC0793FBB2 /* SessionStorage.swift */,
+				6351BCF7A9D3EB7AB74AE3C3 /* TeakSession.swift */,
+				CEF9DA0E5B88A0E01EE46136 /* UserBootstrap.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
 		0BC2DE393F06A5936E984F15 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
@@ -279,6 +500,18 @@
 				66B83C864DD2BAFB4E482041 /* SettingsView.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		19BC34F7295F6EBFCA00CB14 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				619141313D4CC11F55F65306 /* Card.swift */,
+				F040A32504B29A769D6F3386 /* Library.swift */,
+				94A07DFA92477C4469F5495A /* ServedLists.swift */,
+				B25845F283FD94C0AA06B816 /* SharedConstants.swift */,
+				2587164AE5DE3DA4B1FA82FD /* TeakError.swift */,
+			);
+			path = Models;
 			sourceTree = "<group>";
 		};
 		2D4605729363A00B8FB13894 /* macOS */ = {
@@ -290,6 +523,22 @@
 			path = macOS;
 			sourceTree = "<group>";
 		};
+		31618899DDA57CCC0E4D8723 /* TeakCore */ = {
+			isa = PBXGroup;
+			children = (
+				025CD2BBFFA0AC26D3712770 /* Auth */,
+				821C4982B99A459471FAC102 /* Backend */,
+				C52329D7E9795F8273737AAC /* Localization */,
+				AC934710F8F28F95001A8ED5 /* Logic */,
+				19BC34F7295F6EBFCA00CB14 /* Models */,
+				586EB621617BC83D100E71B4 /* Resources */,
+				C4368CB56A19612E23134BE1 /* Share */,
+				DB270D4DDE77A269B5E951AC /* Uploads */,
+				230254E205D9D2F52470A547 /* Bundle+Module.swift */,
+			);
+			path = TeakCore;
+			sourceTree = "<group>";
+		};
 		4159C0BACEE25DF4168EC53C /* TeakWidgets */ = {
 			isa = PBXGroup;
 			children = (
@@ -299,6 +548,23 @@
 				51B859EE31449C9D1CBB36F6 /* TeakControls.swift */,
 			);
 			path = TeakWidgets;
+			sourceTree = "<group>";
+		};
+		521D0D042A51ED74A49E36B6 /* TeakKit */ = {
+			isa = PBXGroup;
+			children = (
+				617154E67C81F6BB46B218D9 /* Sources */,
+			);
+			path = TeakKit;
+			sourceTree = "<group>";
+		};
+		586EB621617BC83D100E71B4 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				84589AF5AFFBE40F388D59E6 /* Localizable.xcstrings */,
+				B33364F7C419CF8E951282F5 /* SharedConstants.json */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		58E031F2F5E19AE13097FDC6 /* Organize */ = {
@@ -320,6 +586,19 @@
 			path = SafariExtension;
 			sourceTree = "<group>";
 		};
+		5CE2C82FCFADAD469FF110B7 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F2042AB48E9DF265AA66CEB5 /* Allo-BoldOblique.otf */,
+				019569D21AD551226A4E0859 /* Allo-MediumOblique.otf */,
+				CB70D4953E32193AE2BD38D4 /* Allo-Oblique.otf */,
+				EBBCF5B40DFAB4B9643202B9 /* Allo-OFL.txt */,
+				909EF590DC40632DC0D78399 /* Allo-SemiBoldOblique.otf */,
+				FD4FFECA262ABD986C119EE3 /* Allo.ttf */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		5E718E1BB5E59F985E314DD5 /* Intents */ = {
 			isa = PBXGroup;
 			children = (
@@ -333,6 +612,15 @@
 				A764AEAD9FFF717F9C2A68C8 /* TeakShortcuts.swift */,
 			);
 			path = Intents;
+			sourceTree = "<group>";
+		};
+		617154E67C81F6BB46B218D9 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				31618899DDA57CCC0E4D8723 /* TeakCore */,
+				D76E7001312FDE8527986C97 /* TeakUI */,
+			);
+			path = Sources;
 			sourceTree = "<group>";
 		};
 		6BAC0A212F73A0FA8B035F18 /* Capture */ = {
@@ -361,6 +649,24 @@
 			path = Card;
 			sourceTree = "<group>";
 		};
+		821C4982B99A459471FAC102 /* Backend */ = {
+			isa = PBXGroup;
+			children = (
+				0951177728F8A19668464A0F /* JSONValue.swift */,
+				E98B8CE9058FA89454A73C37 /* LiveLibrary.swift */,
+				2BA2677BA84BD27ADB7A15F2 /* ServedListsStore.swift */,
+				2AFE6DC44671AE85C2B637FA /* TeakAPI.swift */,
+				4B89B1D45468CFD98E83813F /* TeakBackend.swift */,
+				4D429F88C7CF195FF34504F4 /* TeakConfig.swift */,
+				5350F3C18B373C1BA06735DA /* TeakServices.swift */,
+				A5800F5AB9716A118894C01D /* V1.swift */,
+				9C5DD50CB5CC6F8113440E83 /* V1Models.swift */,
+				AD4E5C753DCF59C90E984DEC /* V1Wire.swift */,
+				991548DDC9178EEABC53BFE5 /* WorkInProgress.swift */,
+			);
+			path = Backend;
+			sourceTree = "<group>";
+		};
 		8BB3A9199FAA07F0B3B9DFE5 /* Library */ = {
 			isa = PBXGroup;
 			children = (
@@ -387,6 +693,36 @@
 				38FE96DF2D1AF40CC9B918A0 /* popup.js */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		AC934710F8F28F95001A8ED5 /* Logic */ = {
+			isa = PBXGroup;
+			children = (
+				BF38EFF59CB2C9C074B44AED /* AppVersion.swift */,
+				7A5DBD943F895AA3E8A75F27 /* CardFacts.swift */,
+				D3428A5DB0C0FC2703B0D93C /* CardGrid.swift */,
+				DAC9B3B2E3D40881FEF9B104 /* CardLinks.swift */,
+				DF2EE5C0ADE77A699B39B686 /* CardPager.swift */,
+				456B8206C24DCE28C2893360 /* CardSheet.swift */,
+				3D7126027ADC2817AB0B59C4 /* FavoritesSnapshot.swift */,
+				40BA83C1CE9EB919624BB182 /* FileFormats.swift */,
+				E945FA8EF89A906ED68B50FF /* FirstPageStore.swift */,
+				FBD8C90C24BB581C210B34DF /* FolderChoice.swift */,
+				39E23366094A39FF0EF48013 /* IndexedCards.swift */,
+				ECBEC37C2F6B14DEA2667AE7 /* LibraryQuery.swift */,
+				F2A1E23EC820FC9C373B8BC1 /* MarkdownBlocks.swift */,
+				61FA75A4EF55CD00329419E7 /* PaletteEdit.swift */,
+				B3A98F28706A513E0D12118D /* PreparedText.swift */,
+				D3F55AA03EA60EB0804EC04B /* SearchQualifiers.swift */,
+				6975C9DC32442ED9339C28E8 /* SearchSuggestions.swift */,
+				E857AA6F8D92A61840D25E52 /* Tags.swift */,
+				3E8DABE4840BF6F92F683F9A /* TaskLists.swift */,
+				3A9437F99F83120E88598A5A /* TeakLink.swift */,
+				218E8C43E7DBB6FFD305C37A /* TextInput.swift */,
+				0B77948D8D6F781E50D55214 /* TimeSearch.swift */,
+				C1C705153FF23A23FF176495 /* UrlHost.swift */,
+			);
+			path = Logic;
 			sourceTree = "<group>";
 		};
 		B8FA874A61E0305BA400A7B2 /* Teak */ = {
@@ -429,6 +765,23 @@
 			);
 			sourceTree = "<group>";
 		};
+		C4368CB56A19612E23134BE1 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				3732FEEBC7A16F1C039C5A1F /* ItemProviders.swift */,
+				EAC2E4743BDD9BD4562F7C45 /* ShareImport.swift */,
+			);
+			path = Share;
+			sourceTree = "<group>";
+		};
+		C52329D7E9795F8273737AAC /* Localization */ = {
+			isa = PBXGroup;
+			children = (
+				09D1F773C05F5B0963A05496 /* AppLanguage.swift */,
+			);
+			path = Localization;
+			sourceTree = "<group>";
+		};
 		C8F17355375D522385ADF462 /* ShareExtension */ = {
 			isa = PBXGroup;
 			children = (
@@ -453,6 +806,8 @@
 				9762C51F63127F94AE58823F /* SafariExtension.appex */,
 				33E8EAB38FCCC721B42D58D4 /* ShareExtension.appex */,
 				B8FC22D12BEDFA49700BBF69 /* Teak.app */,
+				C9A6FD87817151F3AEC1A017 /* TeakCore.framework */,
+				8C58CDDD55E941409987DDB8 /* TeakUI.framework */,
 				DF90B422F7E69311723801B0 /* TeakUITests.xctest */,
 				765D5C7C127FCACD4165A25C /* TeakWidgets.appex */,
 			);
@@ -480,10 +835,31 @@
 			path = Components;
 			sourceTree = "<group>";
 		};
+		D76E7001312FDE8527986C97 /* TeakUI */ = {
+			isa = PBXGroup;
+			children = (
+				5CE2C82FCFADAD469FF110B7 /* Resources */,
+				9CD65B4B1D0BEC47B9BCFC0B /* Allo.swift */,
+				468BE9F62D9FBD95B448C8B7 /* Bundle+Module.swift */,
+				425C0180C0712DF8FA9BDF4C /* FolderChecklist.swift */,
+				1309215C32F631DB88E0ED6E /* TeakUI.swift */,
+				E9C24C350B7345940DCA20A6 /* VadivamIcons.swift */,
+			);
+			path = TeakUI;
+			sourceTree = "<group>";
+		};
+		DB270D4DDE77A269B5E951AC /* Uploads */ = {
+			isa = PBXGroup;
+			children = (
+				BBF20719C34AAB7D4AFEF54D /* UploadPipeline.swift */,
+			);
+			path = Uploads;
+			sourceTree = "<group>";
+		};
 		DC5AAB7621451403981BC16A /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				CB834A92D5E9C12ED538973C /* TeakKit */,
+				521D0D042A51ED74A49E36B6 /* TeakKit */,
 			);
 			path = Packages;
 			sourceTree = "<group>";
@@ -530,6 +906,7 @@
 			isa = PBXGroup;
 			children = (
 				AB0DEF2E64786B3156F5F968 /* Vadivam.xcassets */,
+				26BDFF5E552FAB8926827704 /* VadivamShared.xcassets */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -548,14 +925,34 @@
 			buildRules = (
 			);
 			dependencies = (
+				1A5317A34538AE672E50FFF3 /* PBXTargetDependency */,
 			);
 			name = SafariExtension;
 			packageProductDependencies = (
-				FFDC83C6E603B2D30AD15EB1 /* TeakCore */,
 			);
 			productName = SafariExtension;
 			productReference = 9762C51F63127F94AE58823F /* SafariExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		61D4AE3C0C4D3C2113268B8A /* TeakUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B980AEA6D76275763DE8ECA8 /* Build configuration list for PBXNativeTarget "TeakUI" */;
+			buildPhases = (
+				041657C4A1EC8429C5A75F11 /* Sources */,
+				159E4B7C6288413D09451AB4 /* Resources */,
+				EB300BA1ACC0C4296D6906B1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AD3466ECDA2C0FEEDEBAEFA3 /* PBXTargetDependency */,
+			);
+			name = TeakUI;
+			packageProductDependencies = (
+			);
+			productName = TeakUI;
+			productReference = 8C58CDDD55E941409987DDB8 /* TeakUI.framework */;
+			productType = "com.apple.product-type.framework";
 		};
 		6F1085B5A2BE90F4750AD376 /* Teak */ = {
 			isa = PBXNativeTarget;
@@ -565,18 +962,19 @@
 				0156009B3716F3B2806D50F3 /* Resources */,
 				346F2630ECF71A36692D00A8 /* Frameworks */,
 				FB52E441E06E7D9CD78CDF23 /* Embed Foundation Extensions */,
+				4AEABECFC3A7BD6FE9CC483D /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				30754A36CC02DA7D037456AE /* PBXTargetDependency */,
+				70D890BDB196EFCF4F1CA2E1 /* PBXTargetDependency */,
 				841483DB2F1FD468841A281F /* PBXTargetDependency */,
 				CF0655B71FD0765431E485DF /* PBXTargetDependency */,
 				B63E9F4DC3C8867EB791649E /* PBXTargetDependency */,
 			);
 			name = Teak;
 			packageProductDependencies = (
-				C514F569EE7DFB45299EF550 /* TeakCore */,
-				3046B73655D6061E5C61DCCE /* TeakUI */,
 				05A6A4C24A841ACBD88F153D /* PostHog */,
 			);
 			productName = Teak;
@@ -612,15 +1010,33 @@
 			buildRules = (
 			);
 			dependencies = (
+				EA8FE8EB7C59018A42760043 /* PBXTargetDependency */,
+				FA09B659FA5862CA0A1C6E8D /* PBXTargetDependency */,
 			);
 			name = TeakWidgets;
 			packageProductDependencies = (
-				1358010ADD171359F5432971 /* TeakCore */,
-				20C55AAE2EE3A0C9533AFB2F /* TeakUI */,
 			);
 			productName = TeakWidgets;
 			productReference = 765D5C7C127FCACD4165A25C /* TeakWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		C85D85D84B677630C035D402 /* TeakCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E796B07B2E4F974F7247579 /* Build configuration list for PBXNativeTarget "TeakCore" */;
+			buildPhases = (
+				FEF82DC8DD27C61836714ABD /* Sources */,
+				AC7BB65E30B417387C7F4D72 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TeakCore;
+			packageProductDependencies = (
+			);
+			productName = TeakCore;
+			productReference = C9A6FD87817151F3AEC1A017 /* TeakCore.framework */;
+			productType = "com.apple.product-type.framework";
 		};
 		EF98CE4BE140ECF8FB9E5562 /* ShareExtension */ = {
 			isa = PBXNativeTarget;
@@ -633,11 +1049,11 @@
 			buildRules = (
 			);
 			dependencies = (
+				4D68D77A8D7A5AB8583E51C3 /* PBXTargetDependency */,
+				4596B151AA73445DA7BA6D33 /* PBXTargetDependency */,
 			);
 			name = ShareExtension;
 			packageProductDependencies = (
-				4A0CC010CD48DA681F8998DC /* TeakCore */,
-				6F6A3A42782815CB35DFE813 /* TeakUI */,
 			);
 			productName = ShareExtension;
 			productReference = 33E8EAB38FCCC721B42D58D4 /* ShareExtension.appex */;
@@ -656,6 +1072,10 @@
 						DevelopmentTeam = LW385M78LW;
 						ProvisioningStyle = Automatic;
 					};
+					61D4AE3C0C4D3C2113268B8A = {
+						DevelopmentTeam = LW385M78LW;
+						ProvisioningStyle = Automatic;
+					};
 					6F1085B5A2BE90F4750AD376 = {
 						DevelopmentTeam = LW385M78LW;
 						ProvisioningStyle = Automatic;
@@ -666,6 +1086,10 @@
 						TestTargetID = 6F1085B5A2BE90F4750AD376;
 					};
 					AD86AB1904B5211428C4E046 = {
+						DevelopmentTeam = LW385M78LW;
+						ProvisioningStyle = Automatic;
+					};
+					C85D85D84B677630C035D402 = {
 						DevelopmentTeam = LW385M78LW;
 						ProvisioningStyle = Automatic;
 					};
@@ -693,13 +1117,14 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F89FE3DB22FEA507765B9322 /* XCRemoteSwiftPackageReference "posthog-ios" */,
-				24D3416A2EA585723EC7EC34 /* XCLocalSwiftPackageReference "Packages/TeakKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CB6FE2933939216B6AEAA4E1 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				C85D85D84B677630C035D402 /* TeakCore */,
+				61D4AE3C0C4D3C2113268B8A /* TeakUI */,
 				6F1085B5A2BE90F4750AD376 /* Teak */,
 				EF98CE4BE140ECF8FB9E5562 /* ShareExtension */,
 				0BBFFF2402E7062E09607C5A /* SafariExtension */,
@@ -721,6 +1146,20 @@
 				69554D700DCBF5E4F7A831CD /* Localizable.xcstrings in Resources */,
 				A0FCE52D7211226DD596F7B0 /* ServicesMenu.xcstrings in Resources */,
 				BEADC330D0134A15E5933C42 /* Vadivam.xcassets in Resources */,
+				0C4637F6AC6662BB03F477F3 /* VadivamShared.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		159E4B7C6288413D09451AB4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				954E8F627590795D186CE1C8 /* Allo-BoldOblique.otf in Resources */,
+				938408ED560696FB39E6732F /* Allo-MediumOblique.otf in Resources */,
+				35D4E859FB3A6B8AC8C40B14 /* Allo-OFL.txt in Resources */,
+				E454D58CBA9A057CF1BC13F5 /* Allo-Oblique.otf in Resources */,
+				2914CE25F4C44B9A3AEEB09B /* Allo-SemiBoldOblique.otf in Resources */,
+				FC4F2EA2346DDB4B18E0A2EF /* Allo.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -740,11 +1179,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC7BB65E30B417387C7F4D72 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BB16371B01F22D6C46B2044 /* Localizable.xcstrings in Resources */,
+				8A1500D69E34B09D4B064B3F /* SharedConstants.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BD1DB6F246DFBAFF8BA112CA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				61233B0AA7AC17A05D728D80 /* Vadivam.xcassets in Resources */,
+				1F00A280A2CE17BD0EA62E5D /* VadivamShared.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -754,13 +1202,25 @@
 			files = (
 				4BEF04DA93BAA35F146DDFA8 /* AppIntents.xcstrings in Resources */,
 				EF9B49989FA5EB27E60A8CE0 /* Assets.xcassets in Resources */,
-				5CCFECC3BF41320F6D3612CE /* Vadivam.xcassets in Resources */,
+				32A8D6BC83EF3D1549D142B9 /* VadivamShared.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		041657C4A1EC8429C5A75F11 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DEEF5639EB582041B898BF6F /* Allo.swift in Sources */,
+				5E742233DED09246016FE5D7 /* Bundle+Module.swift in Sources */,
+				E1B1214D6145048AD4F53DD6 /* FolderChecklist.swift in Sources */,
+				63BD933C34B439CA0B1A72D1 /* TeakUI.swift in Sources */,
+				9E03410455CF5C5DB1346325 /* VadivamIcons.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0F423AEA175FE01DB38E174C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -856,18 +1316,105 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FEF82DC8DD27C61836714ABD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E8BEA5EF9ADF5339441D2B9A /* AppLanguage.swift in Sources */,
+				508D98C36FB83B68B64B82D4 /* AppVersion.swift in Sources */,
+				818D9A1BCE56B29D8007B903 /* AuthKit.swift in Sources */,
+				08E5CABFF1E2FA8AF5D97287 /* BackgroundActivity.swift in Sources */,
+				1A98D7463BE64EE28B3C7160 /* Bundle+Module.swift in Sources */,
+				69D17FEF266FE498C23DB87F /* Card.swift in Sources */,
+				972ECF17C28E5FFEF3B5FC8A /* CardFacts.swift in Sources */,
+				A4510AE7F0D22B94B0E59544 /* CardGrid.swift in Sources */,
+				9F7F0CBAF434A79CD3B48096 /* CardLinks.swift in Sources */,
+				57C49DDCDD70A65DE27B4D3A /* CardPager.swift in Sources */,
+				7A9567F7BB016AFFE149F575 /* CardSheet.swift in Sources */,
+				EE89BD2478A9398B5D4B905E /* CredentialLock.swift in Sources */,
+				9FCC87AC502FAC80598BD500 /* FavoritesSnapshot.swift in Sources */,
+				19D90221FEAF6E5993431241 /* FileFormats.swift in Sources */,
+				9AB0187648C066E6134B8960 /* FirstPageStore.swift in Sources */,
+				6A4293D912E534EBB7F88DFC /* FolderChoice.swift in Sources */,
+				02F419BE69BFA367606BF090 /* IndexedCards.swift in Sources */,
+				71B3545E78F2647B16498984 /* ItemProviders.swift in Sources */,
+				E75A6AC6A23B768F5E6E2F9A /* JSONValue.swift in Sources */,
+				34C0182685EE481E1CF522FB /* Library.swift in Sources */,
+				F39E26D9F9C339C791802C9F /* LibraryQuery.swift in Sources */,
+				7F78E33E2F5D186B719CD8F6 /* LiveLibrary.swift in Sources */,
+				7A6A1B6461813181B5D348B8 /* MarkdownBlocks.swift in Sources */,
+				137226D282360F1409F1A28D /* PaletteEdit.swift in Sources */,
+				F8F21E47FE60FEDBD4A0842B /* PreparedText.swift in Sources */,
+				473355115A0228142BE116CC /* SearchQualifiers.swift in Sources */,
+				DCB7565C024A947B808DCC75 /* SearchSuggestions.swift in Sources */,
+				DEBEC01359F3BDE63438D897 /* ServedLists.swift in Sources */,
+				04400AED0813D6CFA829C898 /* ServedListsStore.swift in Sources */,
+				0F00212FF6E96E5E828D21FC /* SessionStorage.swift in Sources */,
+				95AA4A5E4655A17F7B1C7D7B /* ShareImport.swift in Sources */,
+				683E07A51F7905F5DDB01937 /* SharedConstants.swift in Sources */,
+				E75FCF0FC8EF7184D88310BC /* Tags.swift in Sources */,
+				0FF5CB189CB2E9933C65B57B /* TaskLists.swift in Sources */,
+				B532960A06BEEFD6F1A89389 /* TeakAPI.swift in Sources */,
+				E7C2664B774FB297A578CCAA /* TeakBackend.swift in Sources */,
+				AD43227BAB174D33B76B5D1F /* TeakConfig.swift in Sources */,
+				BD9A9927AADC78AAA2544B4F /* TeakError.swift in Sources */,
+				8FA2FC7ABCE83AF014CA3F0A /* TeakLink.swift in Sources */,
+				3FA8EDDBBDDB793542A13644 /* TeakServices.swift in Sources */,
+				BC0BD060EC0DC9D6B70EF182 /* TeakSession.swift in Sources */,
+				68C028A17080E4D616ECC641 /* TextInput.swift in Sources */,
+				415F244384382E1D9B2A62E3 /* TimeSearch.swift in Sources */,
+				A91709D0C5227D49E53AAEA5 /* UploadPipeline.swift in Sources */,
+				DB3C754079B7344884668664 /* UrlHost.swift in Sources */,
+				F530343C09F8CD9B56FBCD69 /* UserBootstrap.swift in Sources */,
+				53DECB5253149EFDC6A19949 /* V1.swift in Sources */,
+				A953B1079DE363E74B66A8E8 /* V1Models.swift in Sources */,
+				A87D43BCE6682DFF28E92558 /* V1Wire.swift in Sources */,
+				5F124930E09FBD480DAA7D21 /* WorkInProgress.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		1A5317A34538AE672E50FFF3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C85D85D84B677630C035D402 /* TeakCore */;
+			targetProxy = 6878A9407CE2458A77E2B52E /* PBXContainerItemProxy */;
+		};
+		30754A36CC02DA7D037456AE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C85D85D84B677630C035D402 /* TeakCore */;
+			targetProxy = 6012C1EF1972154646339B0B /* PBXContainerItemProxy */;
+		};
+		4596B151AA73445DA7BA6D33 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61D4AE3C0C4D3C2113268B8A /* TeakUI */;
+			targetProxy = EED1E098B17129EF5D058B91 /* PBXContainerItemProxy */;
+		};
+		4D68D77A8D7A5AB8583E51C3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C85D85D84B677630C035D402 /* TeakCore */;
+			targetProxy = B3E679A347230DB3557C9029 /* PBXContainerItemProxy */;
+		};
 		57E9B41948E2529FFD4D8D53 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 6F1085B5A2BE90F4750AD376 /* Teak */;
 			targetProxy = 65E5C760DE4C0E66A141C43E /* PBXContainerItemProxy */;
 		};
+		70D890BDB196EFCF4F1CA2E1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61D4AE3C0C4D3C2113268B8A /* TeakUI */;
+			targetProxy = F10B5712B6EBFAA1FDA3C919 /* PBXContainerItemProxy */;
+		};
 		841483DB2F1FD468841A281F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = EF98CE4BE140ECF8FB9E5562 /* ShareExtension */;
 			targetProxy = F9D90160729D2B6B5967745D /* PBXContainerItemProxy */;
+		};
+		AD3466ECDA2C0FEEDEBAEFA3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C85D85D84B677630C035D402 /* TeakCore */;
+			targetProxy = 23549D0AE5355FA5E3022507 /* PBXContainerItemProxy */;
 		};
 		B63E9F4DC3C8867EB791649E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -878,6 +1425,16 @@
 			isa = PBXTargetDependency;
 			target = 0BBFFF2402E7062E09607C5A /* SafariExtension */;
 			targetProxy = 91229B2E280FEF0E395FB10D /* PBXContainerItemProxy */;
+		};
+		EA8FE8EB7C59018A42760043 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C85D85D84B677630C035D402 /* TeakCore */;
+			targetProxy = ACF123B2BCDDCEC838F94E21 /* PBXContainerItemProxy */;
+		};
+		FA09B659FA5862CA0A1C6E8D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61D4AE3C0C4D3C2113268B8A /* TeakUI */;
+			targetProxy = 849561E3D1F5D22CFEA90D44 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1024,6 +1581,64 @@
 			};
 			name = Release;
 		};
+		1CE45D633DE4C10A7970F06E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.praveenjuge.teak.TeakUI;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		1E2AF91C002A67CC2EE1FF2F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.praveenjuge.teak.TeakCore;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
 		5E6DD268514D3C4F223EBC55 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1131,6 +1746,35 @@
 			};
 			name = Debug;
 		};
+		AE4EE1FE28E67915B8345375 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.praveenjuge.teak.TeakCore;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 		BA4EA5334FAB7998C57DA50B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1236,6 +1880,35 @@
 			};
 			name = Debug;
 		};
+		D56955EDD57B54B25D62AA70 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.praveenjuge.teak.TeakUI;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 		EEE9FFAAF1A8702253CA053D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1276,6 +1949,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		5E796B07B2E4F974F7247579 /* Build configuration list for PBXNativeTarget "TeakCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E2AF91C002A67CC2EE1FF2F /* Debug */,
+				AE4EE1FE28E67915B8345375 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		83F180CBF8370F031DF82D4A /* Build configuration list for PBXProject "Teak" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1290,6 +1972,15 @@
 			buildConfigurations = (
 				EEE9FFAAF1A8702253CA053D /* Debug */,
 				61CECE2192C6157678BC11F1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B980AEA6D76275763DE8ECA8 /* Build configuration list for PBXNativeTarget "TeakUI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1CE45D633DE4C10A7970F06E /* Debug */,
+				D56955EDD57B54B25D62AA70 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -1314,13 +2005,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		24D3416A2EA585723EC7EC34 /* XCLocalSwiftPackageReference "Packages/TeakKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/TeakKit;
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
 		F89FE3DB22FEA507765B9322 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1337,34 +2021,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F89FE3DB22FEA507765B9322 /* XCRemoteSwiftPackageReference "posthog-ios" */;
 			productName = PostHog;
-		};
-		1358010ADD171359F5432971 /* TeakCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakCore;
-		};
-		20C55AAE2EE3A0C9533AFB2F /* TeakUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakUI;
-		};
-		3046B73655D6061E5C61DCCE /* TeakUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakUI;
-		};
-		4A0CC010CD48DA681F8998DC /* TeakCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakCore;
-		};
-		6F6A3A42782815CB35DFE813 /* TeakUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakUI;
-		};
-		C514F569EE7DFB45299EF550 /* TeakCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakCore;
-		};
-		FFDC83C6E603B2D30AD15EB1 /* TeakCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

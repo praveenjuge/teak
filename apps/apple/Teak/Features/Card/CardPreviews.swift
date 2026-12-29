@@ -56,15 +56,15 @@ struct ImagePreview: View {
         } else if CardSheet.isAnimatedGIF(card), let url = SafeURL.sanitize(card.fileUrl) {
             AnimatedImage(url: url, fallback: urls)
                 .aspectRatio(ratio, contentMode: .fit)
-                .frame(maxHeight: Self.maxHeight)
                 .clipShape(.rect(cornerRadius: 16))
+                .frame(maxWidth: .infinity, maxHeight: Self.maxHeight)
         } else {
             let item = ImageViewerItem(card: card)
             Button { open(item) } label: {
                 RemoteImage(urls: urls, contentMode: .fit, maxPixelSize: 2400)
                     .aspectRatio(ratio, contentMode: .fit)
-                    .frame(maxHeight: Self.maxHeight)
                     .clipShape(.rect(cornerRadius: 16))
+                    .frame(maxWidth: .infinity, maxHeight: Self.maxHeight)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(item.title)
@@ -151,8 +151,8 @@ struct VideoPreview: View {
             if let url = SafeURL.sanitize(card.fileUrl) {
                 VideoPlayer(player: player)
                     .aspectRatio(ratio, contentMode: .fit)
-                    .frame(maxHeight: 520)
                     .clipShape(.rect(cornerRadius: 16))
+                    .frame(maxWidth: .infinity, maxHeight: 520)
                     .onAppear {
                         guard player == nil else { return }
                         #if os(iOS)
@@ -370,8 +370,8 @@ struct DocumentPreview: View {
             } else if let thumbnail = SafeURL.sanitize(card.thumbnailUrl ?? card.compactUrl) {
                 RemoteImage(thumbnail, contentMode: .fit)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
-                    .frame(maxHeight: 440)
                     .clipShape(.rect(cornerRadius: 16))
+                    .frame(maxWidth: .infinity, maxHeight: 440)
             }
             HStack(spacing: 10) {
                 Image("file-text").font(.allo(.title2)).foregroundStyle(.secondary)
@@ -647,18 +647,21 @@ struct LinkPreviewView: View {
                     hero.accessibilityHidden(true)
                 }
             }
-            HStack(spacing: 8) {
-                if let favicon = SafeURL.sanitize(card.metadata?.linkPreview?.faviconUrl) {
-                    RemoteImage(favicon, contentMode: .fit).frame(width: 16, height: 16).clipShape(.rect(cornerRadius: 3))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    if let favicon = SafeURL.sanitize(card.metadata?.linkPreview?.faviconUrl) {
+                        RemoteImage(favicon, contentMode: .fit).frame(width: 16, height: 16).clipShape(.rect(cornerRadius: 3))
+                    }
+                    if let host = SafeURL.hostname(card.url) {
+                        Text(host).font(.allo(.subheadline)).foregroundStyle(.secondary)
+                    }
                 }
-                if let host = SafeURL.hostname(card.url) {
-                    Text(host).font(.allo(.subheadline)).foregroundStyle(.secondary)
+                Text(CardSheet.linkTitle(card)).font(.allo(.title3).weight(.semibold)).textSelection(.enabled)
+                if let description = CardSheet.linkDescription(card) {
+                    Text(description).font(.allo(.body)).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
-            Text(CardSheet.linkTitle(card)).font(.allo(.title3).weight(.semibold)).textSelection(.enabled)
-            if let description = CardSheet.linkDescription(card) {
-                Text(description).font(.allo(.body)).foregroundStyle(.secondary).textSelection(.enabled)
-            }
+            .padding(.horizontal, 4)
         }
     }
 }

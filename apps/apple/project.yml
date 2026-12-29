@@ -11,8 +11,6 @@ options:
   xcodeVersion: "27.0"
 
 packages:
-  TeakKit:
-    path: Packages/TeakKit
   PostHog:
     url: https://github.com/PostHog/posthog-ios
     exactVersion: 4.6.3
@@ -52,7 +50,31 @@ settings:
       TEAK_ENVIRONMENT: production
       TEAK_DISPLAY_NAME: Teak
 
+targetTemplates:
+  Framework:
+    type: framework
+    supportedDestinations: [iOS, macOS]
+    sources: ["Packages/TeakKit/Sources/${target_name}"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.praveenjuge.teak.${target_name}
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+        SKIP_INSTALL: YES
+
 targets:
+  # `Packages/TeakKit`, whose tests run as a package, built here as frameworks: the app holds one copy of the code,
+  # text and fonts, and its extensions load that one.
+  TeakCore:
+    templates: [Framework]
+
+  TeakUI:
+    templates: [Framework]
+    dependencies:
+      - target: TeakCore
+        embed: false
+
   Teak:
     type: application
     supportedDestinations: [iOS, macOS]
@@ -62,6 +84,7 @@ targets:
           - "Resources/Info-*.plist"
           - "Resources/*.entitlements"
       - path: Shared/Vadivam.xcassets
+      - path: Shared/VadivamShared.xcassets
     settings:
       base:
         PRODUCT_NAME: Teak
@@ -77,10 +100,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../Frameworks"
     dependencies:
-      - package: TeakKit
-        product: TeakCore
-      - package: TeakKit
-        product: TeakUI
+      - target: TeakCore
+      - target: TeakUI
       - package: PostHog
         product: PostHog
       - target: ShareExtension
@@ -95,7 +116,7 @@ targets:
         excludes:
           - "Info.plist"
           - "*.entitlements"
-      - path: Shared/Vadivam.xcassets
+      - path: Shared/VadivamShared.xcassets
     settings:
       base:
         PRODUCT_NAME: ShareExtension
@@ -106,10 +127,10 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks @executable_path/../../../../Frameworks"
     dependencies:
-      - package: TeakKit
-        product: TeakCore
-      - package: TeakKit
-        product: TeakUI
+      - target: TeakCore
+        embed: false
+      - target: TeakUI
+        embed: false
 
   SafariExtension:
     type: app-extension
@@ -142,8 +163,8 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks @executable_path/../../../../Frameworks"
     dependencies:
-      - package: TeakKit
-        product: TeakCore
+      - target: TeakCore
+        embed: false
 
   TeakWidgets:
     type: app-extension
@@ -157,7 +178,7 @@ targets:
       - path: Teak/Intents/OpenAppIntents.swift
       - path: Teak/Intents/IntentSession.swift
       - path: Teak/Resources/AppIntents.xcstrings
-      - path: Shared/Vadivam.xcassets
+      - path: Shared/VadivamShared.xcassets
     settings:
       base:
         PRODUCT_NAME: TeakWidgets
@@ -170,10 +191,10 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks @executable_path/../../../../Frameworks"
     dependencies:
-      - package: TeakKit
-        product: TeakCore
-      - package: TeakKit
-        product: TeakUI
+      - target: TeakCore
+        embed: false
+      - target: TeakUI
+        embed: false
 
   TeakUITests:
     type: bundle.ui-testing

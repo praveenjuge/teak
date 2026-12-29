@@ -411,9 +411,6 @@ final class LibraryFlowTests: XCTestCase {
         tile(containing: "example.org").waitToAppear()
         tile(containing: note).waitToDisappear()
 
-        tap(sidebar.staticTexts["Add"])
-        app.buttons["Choose files…"].firstMatch.waitToAppear()
-
         tap(sidebar.staticTexts["Home"])
         tile(containing: note).waitToAppear()
 

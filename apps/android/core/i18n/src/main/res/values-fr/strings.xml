@@ -235,7 +235,6 @@
     <string name="native_capture_cameraOffMessage">Autorisez l’accès à l’appareil photo dans les réglages pour prendre des photos pour Teak.</string>
     <string name="native_capture_cardLimitMessage">Vous avez atteint la limite de fiches de la formule gratuite.</string>
     <string name="native_capture_cardLimitReached">Limite de fiches atteinte</string>
-    <string name="native_capture_chooseEllipsis">Choisir…</string>
     <string name="native_capture_chooseFiles">Choisir des fichiers…</string>
     <string name="native_capture_chooseUpTo">Choisissez jusqu’à %1$s fichiers à la fois.</string>
     <string name="native_capture_clear">Effacer</string>
@@ -247,11 +246,9 @@
     <string name="native_capture_discardNoteMessage">Elle n’a pas encore été enregistrée.</string>
     <string name="native_capture_discardNoteTitle">Abandonner cette note ?</string>
     <string name="native_capture_discardTitle">Abandonner l’enregistrement ?</string>
-    <string name="native_capture_dropHint">Vous pouvez aussi déposer des fichiers sur la bibliothèque, ou les coller avec ⌘V.</string>
     <string name="native_capture_errorTitle">Erreur</string>
     <string name="native_capture_failed">Échec</string>
     <string name="native_capture_files">Fichiers</string>
-    <string name="native_capture_filesDetail">Jusqu’à %1$s à la fois, %2$s chacun.</string>
     <string name="native_capture_freePlanLimit">La formule gratuite permet %1$s fiches.</string>
     <string name="native_capture_linkSaved">Lien enregistré</string>
     <string name="native_capture_micNeeded">Teak a besoin du micro pour enregistrer des mémos vocaux.</string>
@@ -260,16 +257,13 @@
     <string name="native_capture_noCameraAppMessage">Cet appareil n’a aucune app capable de prendre des photos.</string>
     <string name="native_capture_notNow">Plus tard</string>
     <string name="native_capture_noteOrLink">Note ou lien</string>
-    <string name="native_capture_noteOrLinkDetail">Écrivez une note, ou collez un lien pour enregistrer la page.</string>
     <string name="native_capture_notePlaceholder">Écrivez une note ou collez un lien</string>
     <string name="native_capture_noteSaved">Note enregistrée</string>
     <string name="native_capture_nothingToSaveMessage">Saisissez un signet, une URL ou une note avant d’enregistrer.</string>
     <string name="native_capture_openSettings">Ouvrir les réglages</string>
     <string name="native_capture_photosAndVideos">Photos et vidéos</string>
-    <string name="native_capture_photosDetail">Choisissez dans votre photothèque.</string>
     <string name="native_capture_photosFailed">Impossible de charger les photos choisies.</string>
     <string name="native_capture_record">Enregistrer</string>
-    <string name="native_capture_recordEllipsis">Enregistrer…</string>
     <string name="native_capture_recording">Enregistrement</string>
     <string name="native_capture_recordingTime">Durée d’enregistrement %1$s</string>
     <string name="native_capture_saveFailedMessage">Impossible d’enregistrer la fiche. Veuillez réessayer.</string>
@@ -299,7 +293,6 @@
     <string name="native_capture_uploadFailed">Échec de l’importation</string>
     <string name="native_capture_uploads">Importations</string>
     <string name="native_capture_voiceMemo">Mémo vocal</string>
-    <string name="native_capture_voiceMemoDetail">Enregistrez un mémo vocal et conservez-le avec sa transcription.</string>
     <string name="native_capture_voiceMemoSaved">Mémo vocal enregistré. Son importation est en cours.</string>
     <string name="native_capture_waiting">En attente d’importation</string>
     <string name="native_capture_write">Écrire</string>

@@ -235,7 +235,6 @@
     <string name="native_capture_cameraOffMessage">Permita o acesso à câmera nas configurações para tirar fotos para o Teak.</string>
     <string name="native_capture_cardLimitMessage">Você atingiu o limite de cards do plano Grátis.</string>
     <string name="native_capture_cardLimitReached">Limite de cards atingido</string>
-    <string name="native_capture_chooseEllipsis">Escolher…</string>
     <string name="native_capture_chooseFiles">Escolher arquivos…</string>
     <string name="native_capture_chooseUpTo">Escolha até %1$s arquivos por vez.</string>
     <string name="native_capture_clear">Limpar</string>
@@ -247,11 +246,9 @@
     <string name="native_capture_discardNoteMessage">Ela ainda não foi salva.</string>
     <string name="native_capture_discardNoteTitle">Descartar esta nota?</string>
     <string name="native_capture_discardTitle">Descartar a gravação?</string>
-    <string name="native_capture_dropHint">Você também pode soltar arquivos na biblioteca ou colá-los com ⌘V.</string>
     <string name="native_capture_errorTitle">Erro</string>
     <string name="native_capture_failed">Falhou</string>
     <string name="native_capture_files">Arquivos</string>
-    <string name="native_capture_filesDetail">Até %1$s por vez, com até %2$s cada.</string>
     <string name="native_capture_freePlanLimit">O plano Grátis comporta %1$s cards.</string>
     <string name="native_capture_linkSaved">Link salvo</string>
     <string name="native_capture_micNeeded">O Teak precisa do microfone para gravar notas de voz.</string>
@@ -260,16 +257,13 @@
     <string name="native_capture_noCameraAppMessage">Este dispositivo não tem um app que possa tirar fotos.</string>
     <string name="native_capture_notNow">Agora não</string>
     <string name="native_capture_noteOrLink">Nota ou link</string>
-    <string name="native_capture_noteOrLinkDetail">Escreva uma nota ou cole um link para salvar a página.</string>
     <string name="native_capture_notePlaceholder">Escreva uma nota ou cole um link</string>
     <string name="native_capture_noteSaved">Nota salva</string>
     <string name="native_capture_nothingToSaveMessage">Digite um favorito, uma URL ou uma nota antes de salvar.</string>
     <string name="native_capture_openSettings">Abrir configurações</string>
     <string name="native_capture_photosAndVideos">Fotos e vídeos</string>
-    <string name="native_capture_photosDetail">Escolha na sua fototeca.</string>
     <string name="native_capture_photosFailed">Não foi possível carregar as fotos escolhidas.</string>
     <string name="native_capture_record">Gravar</string>
-    <string name="native_capture_recordEllipsis">Gravar…</string>
     <string name="native_capture_recording">Gravando</string>
     <string name="native_capture_recordingTime">Tempo de gravação: %1$s</string>
     <string name="native_capture_saveFailedMessage">Não foi possível salvar o card. Tente novamente.</string>
@@ -299,7 +293,6 @@
     <string name="native_capture_uploadFailed">Falha no envio</string>
     <string name="native_capture_uploads">Envios</string>
     <string name="native_capture_voiceMemo">Nota de voz</string>
-    <string name="native_capture_voiceMemoDetail">Grave uma nota de voz e salve com a transcrição.</string>
     <string name="native_capture_voiceMemoSaved">Nota de voz salva. Ela está sendo enviada agora.</string>
     <string name="native_capture_waiting">Aguardando envio</string>
     <string name="native_capture_write">Escrever</string>

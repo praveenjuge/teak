@@ -219,7 +219,6 @@
     <string name="native_capture_cameraOffMessage">Teak で写真を撮るには、“設定”でカメラへのアクセスを許可してください。</string>
     <string name="native_capture_cardLimitMessage">無料プランのカードの上限に達しました。</string>
     <string name="native_capture_cardLimitReached">カードの上限に達しました</string>
-    <string name="native_capture_chooseEllipsis">選択…</string>
     <string name="native_capture_chooseFiles">ファイルを選択…</string>
     <string name="native_capture_chooseUpTo">一度に選択できるファイルは %1$s 件までです。</string>
     <string name="native_capture_clear">クリア</string>
@@ -231,11 +230,9 @@
     <string name="native_capture_discardNoteMessage">まだ保存されていません。</string>
     <string name="native_capture_discardNoteTitle">このメモを破棄しますか？</string>
     <string name="native_capture_discardTitle">録音を破棄しますか？</string>
-    <string name="native_capture_dropHint">ファイルはライブラリにドロップするか、⌘V でペーストすることもできます。</string>
     <string name="native_capture_errorTitle">エラー</string>
     <string name="native_capture_failed">失敗</string>
     <string name="native_capture_files">ファイル</string>
-    <string name="native_capture_filesDetail">一度に %1$s 件まで、1 件あたり %2$s までです。</string>
     <string name="native_capture_freePlanLimit">無料プランでは最大 %1$s 件のカードを保存できます。</string>
     <string name="native_capture_linkSaved">リンクを保存しました</string>
     <string name="native_capture_micNeeded">Teak でボイスメモを録音するにはマイクが必要です。</string>
@@ -244,16 +241,13 @@
     <string name="native_capture_noCameraAppMessage">このデバイスには写真を撮影できるアプリがありません。</string>
     <string name="native_capture_notNow">今はしない</string>
     <string name="native_capture_noteOrLink">メモまたはリンク</string>
-    <string name="native_capture_noteOrLinkDetail">メモを書くか、リンクを貼り付けてページを保存します。</string>
     <string name="native_capture_notePlaceholder">メモを書くか、リンクを貼り付け</string>
     <string name="native_capture_noteSaved">メモを保存しました</string>
     <string name="native_capture_nothingToSaveMessage">保存する前に、ブックマーク、URL、メモのいずれかを入力してください。</string>
     <string name="native_capture_openSettings">設定を開く</string>
     <string name="native_capture_photosAndVideos">写真と動画</string>
-    <string name="native_capture_photosDetail">写真ライブラリから選択します。</string>
     <string name="native_capture_photosFailed">選択した写真を読み込めませんでした。</string>
     <string name="native_capture_record">録音</string>
-    <string name="native_capture_recordEllipsis">録音…</string>
     <string name="native_capture_recording">録音中</string>
     <string name="native_capture_recordingTime">録音時間 %1$s</string>
     <string name="native_capture_saveFailedMessage">カードを保存できませんでした。もう一度お試しください。</string>
@@ -282,7 +276,6 @@
     <string name="native_capture_uploadFailed">アップロードに失敗しました</string>
     <string name="native_capture_uploads">アップロード</string>
     <string name="native_capture_voiceMemo">ボイスメモ</string>
-    <string name="native_capture_voiceMemoDetail">ボイスメモを録音して、文字起こしと一緒に保存します。</string>
     <string name="native_capture_voiceMemoSaved">ボイスメモを保存しました。現在アップロードしています。</string>
     <string name="native_capture_waiting">アップロード待ち</string>
     <string name="native_capture_write">書く</string>

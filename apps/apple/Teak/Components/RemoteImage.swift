@@ -34,7 +34,8 @@ actor ImagePipeline {
         configuration.requestCachePolicy = .returnCacheDataElseLoad
         configuration.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: configuration)
-        memory.totalCostLimit = 128 * 1024 * 1024
+        // Twice this in practice: the system keeps its own copy of a picture it draws for as long as this one lives.
+        memory.totalCostLimit = 48 * 1024 * 1024
     }
 
     /// The image, if it's already decoded at this size.
@@ -65,6 +66,13 @@ actor ImagePipeline {
             sizes.setObject(maxPixelSize as NSNumber, forKey: Self.address(url) as NSString)
         }
         return image
+    }
+
+    /// Forgets every picture, on the device too, when someone signs out.
+    func clear() {
+        session.configuration.urlCache?.removeAllCachedResponses()
+        memory.removeAllObjects()
+        sizes.removeAllObjects()
     }
 
     func data(for url: URL) async throws -> Data {
