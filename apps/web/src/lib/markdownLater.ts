@@ -33,32 +33,35 @@ export const loadedMarkdownTools = (): MarkdownTools | null => tools;
 const tileTexts = new WeakMap<ClientCard, ClientCard>();
 
 /**
- * Cards from the browser's own copy with the words their tiles show, as the
+ * Gives cards from the browser's own copy the words their tiles show, as the
  * server sends them. Without, their tiles would show a rough reading for a
  * moment, in another height.
  */
-export const withTileTexts = (
-  cards: readonly ClientCard[]
-): Effect.Effect<readonly ClientCard[]> =>
-  markdownTools.pipe(
-    Effect.timeout("2 seconds"),
-    Effect.map(({ cardTileText }) =>
-      cards.map((card) => {
-        if (card.tileText) {
-          return card;
-        }
-        let read = tileTexts.get(card);
-        if (!read) {
-          const tileText = cardTileText(card);
-          read = tileText ? { ...card, tileText } : card;
-          tileTexts.set(card, read);
-        }
-        return read;
-      })
-    ),
-    // Offline, say: the tiles read them once the tools arrive.
-    Effect.catchCause(() => Effect.succeed(cards))
-  );
+export const tileTextWriter: Effect.Effect<
+  (cards: readonly ClientCard[]) => ClientCard[]
+> = markdownTools.pipe(
+  Effect.timeout("2 seconds"),
+  Effect.map(
+    ({ cardTileText }) =>
+      (cards: readonly ClientCard[]) =>
+        cards.map((card) => {
+          if (card.tileText) {
+            return card;
+          }
+          let read = tileTexts.get(card);
+          if (!read) {
+            const tileText = cardTileText(card);
+            read = tileText ? { ...card, tileText } : card;
+            tileTexts.set(card, read);
+          }
+          return read;
+        })
+  ),
+  // Offline, say: the tiles read them once the tools arrive.
+  Effect.catchCause(() =>
+    Effect.succeed((cards: readonly ClientCard[]) => [...cards])
+  )
+);
 
 const MAX_ROUGH_LENGTH = 500;
 const ENTITY = /&(lt|gt|amp|quot|#39|nbsp);/g;

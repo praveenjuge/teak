@@ -23,7 +23,7 @@ import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
 import { keepNewestLinks } from "./localLibrary/links";
 import { localPage, readsLocally } from "./localLibrary/reader";
-import { withTileTexts } from "./markdownLater";
+import { tileTextWriter } from "./markdownLater";
 import { refusalOf, type V1Refusal } from "./v1Errors";
 import { withWaitingNotes } from "./waitingNotes";
 
@@ -81,13 +81,14 @@ export const fetchKey = (
       : localPage(queryKey, pageParam as PageParam);
   if (local) {
     const { cursor } = pageParam as PageParam;
-    const page = Effect.flatMap(local, (answer) => {
-      const { items, ...rest } = answer as { items: ClientCard[] };
-      return Effect.map(withTileTexts(items), (cards) => ({
-        ...rest,
-        items: [...cards],
-      }));
-    });
+    // The copy is read last: a change that came during a wait after it would
+    // miss the list, since a read asked for meanwhile joins this one.
+    const page = Effect.flatMap(tileTextWriter, (withTileTexts) =>
+      Effect.map(local, (answer) => {
+        const { items, ...rest } = answer as { items: ClientCard[] };
+        return { ...rest, items: withTileTexts(items) };
+      })
+    );
     return cursor === null
       ? Effect.map(page, (first) =>
           withWaitingNotes(
