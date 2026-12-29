@@ -385,7 +385,7 @@ Tools: asc 5.14+, Koubou 0.20.0 (`pipx install koubou==0.20.0`, `kou setup-frame
 1. **Stack.** `bun run dev --detach`. Captures show a made-up person.
 2. **Library.** Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`), set `TEAK_API_KEY` and `TEAK_API_URL`, and seed with `--apply --docs`.
 3. **Connected app.** For the Security shots, run `teak login --no-browser` once against the same backend.
-4. **Capture and render.** `bun run screenshots docs capture [name …]`, then `bun run screenshots docs render [name …]`. Mocks need no stack; the WebMCP mock reuses the `library` capture.
+4. **Capture and render.** `bun run screenshots docs capture [name …]`, then `bun run screenshots docs render [name …]`. Mocks need no stack; the WebMCP mock reuses the `library` capture. `bun run screenshots docs apps-page` then cuts the pictures on teakvault.com/apps out of the store captures and docs images.
 5. **Check.** `bun test scripts/screenshots`, then look at every image.
 
 To add an image, add its shot, its steps in `PREPARE` (`capture.ts`) or its HTML (`mocks.ts`), render it, and put `![<alt>](./images/<name>.webp)` on the page with the shot's alt text (`../images/` from a group folder). A blog shot sets `out: BLOG_IMAGES` and a pastel gradient `backdrop`; each post opens with a cover named after its file.

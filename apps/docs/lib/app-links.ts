@@ -14,3 +14,5 @@ export const RAYCAST_STORE_URL =
 /** Teak in the plugin directory that ChatGPT and Codex share. */
 export const CHATGPT_PLUGIN_URL =
   "https://chatgpt.com/plugins/plugin_asdk_app_6b1fe9bdbc248191a5f72b53e1801136";
+export const CLAUDE_PLUGIN_URL = "https://claude.ai/directory/teak";
+export const SKILLS_URL = "https://skills.sh/praveenjuge/teak";

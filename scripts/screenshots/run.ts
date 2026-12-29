@@ -8,7 +8,7 @@ import { runScript, ScriptFailure } from "../lib/runtime.ts";
  *
  *   bun run screenshots seed [--apply | --refresh] [--docs]   (bun run seed showcase …)
  *   bun run screenshots store capture|render|publish …
- *   bun run screenshots docs capture|render …
+ *   bun run screenshots docs capture|render|apps-page …
  *   bun run screenshots tour record
  */
 const STEPS: Record<string, Record<string, string[]>> = {
@@ -21,6 +21,7 @@ const STEPS: Record<string, Record<string, string[]>> = {
   docs: {
     capture: ["bun", "docs/capture.ts"],
     render: ["bun", "docs/render.ts"],
+    "apps-page": ["bun", "docs/apps-page.ts"],
   },
   tour: { record: ["bun", "tour/record.ts"] },
 };
@@ -28,7 +29,7 @@ const STEPS: Record<string, Record<string, string[]>> = {
 const USAGE =
   "Usage: bun run screenshots seed [--apply|--refresh] [--docs]\n" +
   "       bun run screenshots store capture|render|publish …\n" +
-  "       bun run screenshots docs capture|render …\n" +
+  "       bun run screenshots docs capture|render|apps-page …\n" +
   "       bun run screenshots tour record";
 
 const main = Effect.fn("screenshots")(function* (argv: string[]) {

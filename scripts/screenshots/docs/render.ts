@@ -172,22 +172,47 @@ const settle = (page: Page) =>
     /* eslint-enable teak/no-promise-code */
   );
 
-/** Encodes a PNG as WebP in the page's canvas. */
-const toWebp = (page: Page, png: Uint8Array) =>
+/** Encodes a picture as WebP in the page's canvas, cropped and resized. */
+export const toWebp = (
+  page: Page,
+  picture: Uint8Array,
+  options: { crop?: [number, number, number, number]; width?: number } = {}
+) =>
   promised("encoding WebP", () =>
     page.evaluate(
       // eslint-disable-next-line teak/no-promise-code -- runs in the page, which has no Effect.
-      async ({ base64, quality }) => {
+      async ({ base64, crop, quality, width }) => {
         const image = new Image();
+        // The browser reads the real type from the bytes.
         image.src = `data:image/png;base64,${base64}`;
         await image.decode();
         const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        canvas.getContext("2d")?.drawImage(image, 0, 0);
+        const [x, y, w, h] = crop ?? [
+          0,
+          0,
+          image.naturalWidth,
+          image.naturalHeight,
+        ];
+        canvas.width = width ?? w;
+        canvas.height = Math.round((h * canvas.width) / w);
+        const context = canvas.getContext("2d");
+        if (context) {
+          context.imageSmoothingQuality = "high";
+          context.drawImage(
+            image,
+            x,
+            y,
+            w,
+            h,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+        }
         return canvas.toDataURL("image/webp", quality);
       },
-      { base64: Base64.encode(png), quality: QUALITY }
+      { base64: Base64.encode(picture), quality: QUALITY, ...options }
     )
   ).pipe(
     Effect.flatMap((dataUrl) =>
