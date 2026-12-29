@@ -3,21 +3,30 @@ package com.praveenjuge.teak.core.data.upload
 import com.praveenjuge.teak.core.data.V1Answers
 import com.praveenjuge.teak.core.data.FakeTeakApi
 import com.praveenjuge.teak.core.data.json
+import com.praveenjuge.teak.core.model.V1Wire
 import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class FileUploaderTest {
     @get:Rule val folder = TemporaryFolder()
@@ -119,4 +128,53 @@ class FileUploaderTest {
         assertEquals(emptyList(), api.calls)
     }
 
+    @Test
+    fun `a large file goes up in parts, and only the missing ones`() = runTest {
+        val mebibyte = 1024 * 1024
+        api.responses["prepareMultipartUpload"] = {
+            V1Answers.json(
+                V1Wire.PrepareMultipartUploadAnswer.serializer(),
+                V1Wire.PrepareMultipartUploadAnswer(
+                    sessionId = "s1",
+                    uploadKey = "users/u1/clip.mp4",
+                    partSize = 8L * mebibyte,
+                    partUrls = listOf(2L, 3L).map { V1Wire.PrepareMultipartUploadAnswer.PartUrl(it, server.url("/part/$it").toString()) },
+                    uploadedParts = listOf(1),
+                ),
+            )
+        }
+        api.responses["recordMultipartPart"] = { JsonNull }
+        api.responses["completeMultipartUpload"] = {
+            V1Answers.json(
+                V1Wire.CompleteMultipartUploadAnswer.serializer(),
+                V1Wire.CompleteMultipartUploadAnswer("users/u1/clip.mp4", "whole", 17.0 * mebibyte, cardId = "card_9"),
+            )
+        }
+        server.dispatcher = object : Dispatcher() {
+            val first = AtomicBoolean(true)
+            override fun dispatch(request: RecordedRequest) =
+                if (first.getAndSet(false)) MockResponse().setResponseCode(503) else MockResponse().setHeader("ETag", "\"part\"")
+        }
+        val bytes = ByteArray(17 * mebibyte) { (it / (8 * mebibyte) + 1).toByte() }
+        val progress = Collections.synchronizedList(mutableListOf<Float>())
+
+        assertEquals("card_9", uploader.upload(staged(bytes).copy(saveId = "work-1"), progress::add))
+
+        val prepare = api.calls.first()
+        assertEquals("work-1", prepare.json["card"]?.jsonObject?.get("saveId")?.jsonPrimitive?.content)
+        val puts = List(server.requestCount) { server.takeRequest() }
+        assertEquals(3, puts.size, "two parts, and one tried again")
+        puts.forEach { put ->
+            val part = put.path!!.substringAfterLast('/').toInt()
+            val body = put.body.readByteArray()
+            assertEquals(if (part == 2) 8 * mebibyte else mebibyte, body.size)
+            assertTrue(body.all { it == part.toByte() })
+        }
+        val sizes = api.calls.filter { it.operation == "recordMultipartPart" }
+            .map { it.json["partNumber"]?.jsonPrimitive?.long to it.json["size"]?.jsonPrimitive?.double }
+        assertEquals(setOf<Pair<Long?, Double?>>(2L to 8.0 * mebibyte, 3L to 1.0 * mebibyte), sizes.toSet())
+        assertEquals("completeMultipartUpload", api.calls.last().operation)
+        assertTrue(progress[1] > 0.4f, "the part already in counts")
+        assertEquals(1f, progress.last())
+    }
 }

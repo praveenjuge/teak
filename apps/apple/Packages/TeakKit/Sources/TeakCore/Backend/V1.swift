@@ -152,6 +152,24 @@ public enum V1 {
             .map { UploadPipeline.Target(fileKey: $0.fileKey, uploadUrl: $0.uploadUrl, cardId: $0.cardId) }
     }
 
+    /// Changes no card, so no view reads again.
+    static func prepareMultipartUpload(_ body: V1Wire.PrepareMultipartUploadBody)
+        -> APIRequest<V1Wire.PrepareMultipartUploadAnswer> {
+        var request = call(Req.prepareMultipartUpload(body: body))
+        request.refreshesViews = false
+        return request
+    }
+
+    static func recordMultipartPart(sessionId: String, _ body: V1Wire.RecordMultipartPartBody) -> APIRequest<NoContent> {
+        var request = write(Req.recordMultipartPart(sessionId: sessionId, body: body))
+        request.refreshesViews = false
+        return request
+    }
+
+    static func completeMultipartUpload(sessionId: String) -> APIRequest<V1Wire.CompleteMultipartUploadAnswer> {
+        call(Req.completeMultipartUpload(sessionId: sessionId))
+    }
+
 
     public static let folders = call(Req.listFolders()).map { $0.items.map { Folder($0) } }
 

@@ -1,5 +1,6 @@
 import ImageIO
 import SwiftUI
+import TeakCore
 import TeakUI
 
 #if os(macOS)
@@ -20,6 +21,7 @@ actor ImagePipeline {
     static let shared = ImagePipeline()
 
     private let session: URLSession
+    private nonisolated let disk: URLCache
     // `NSCache` locks itself, so a view can read it while it draws.
     private nonisolated(unsafe) let memory = NSCache<NSString, CGImageBox>()
     /// The size each address was last decoded at.
@@ -28,10 +30,11 @@ actor ImagePipeline {
 
     init() {
         let configuration = URLSessionConfiguration.default
-        configuration.urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 512 * 1024 * 1024,
-                                          directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
-                                              .first?.appending(path: "Images"))
-        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        disk = URLCache(memoryCapacity: 16 * 1024 * 1024, diskCapacity: 512 * 1024 * 1024,
+                        directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+                            .first?.appending(path: "Images"))
+        // `load` keeps images itself, under addresses that outlive a signature.
+        configuration.urlCache = nil
         configuration.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: configuration)
         // Twice this in practice: the system keeps its own copy of a picture it draws for as long as this one lives.
@@ -52,10 +55,8 @@ actor ImagePipeline {
         let key = Self.key(url, maxPixelSize)
         if let cached = memory.object(forKey: key as NSString) { return cached.image }
         if let task = inFlight[key] { return await task.value }
-        let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [session] in
-            guard let (data, response) = try? await session.data(from: url),
-                  (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
-            else { return nil }
+        let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [session, disk] in
+            guard let data = try? await StableImageCache(disk: disk, session: session).data(for: url) else { return nil }
             return Self.decode(data, maxPixelSize: maxPixelSize)
         }
         inFlight[key] = task
@@ -76,8 +77,7 @@ actor ImagePipeline {
     }
 
     func data(for url: URL) async throws -> Data {
-        let (data, _) = try await session.data(from: url)
-        return data
+        try await StableImageCache(disk: disk, session: session).data(for: url)
     }
 
     /// The address without its query, which signed addresses change.

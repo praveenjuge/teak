@@ -100,6 +100,47 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         #expect(transport.count == 0)
     }
 
+    private func partsBackend(missing: [Int], done: [String: Any] = [:]) -> ScriptedTransport {
+        let first = Counter()
+        nonisolated(unsafe) let done = done
+        return ScriptedTransport { request, _ in
+            if request.httpMethod == "PUT" { return (first.next() == 0 ? 503 : 200, [:]) }
+            switch route(request) {
+            case "POST v1/uploads/multipart":
+                return (200, ["sessionId": "s1", "uploadKey": "users/u/file/a.mp4", "partSize": 8 * 1024 * 1024,
+                              "uploadedParts": [Int](),
+                              "partUrls": missing.map { ["partNumber": $0, "uploadUrl": "https://files.example/part/\($0)"] }])
+            case "POST v1/uploads/multipart/s1/parts": return (200, [:])
+            case "POST v1/uploads/multipart/s1/complete":
+                return (200, ["uploadKey": "users/u/file/a.mp4", "etag": "\"whole\"", "size": 1]
+                    .merging(done) { _, made in made })
+            case "POST v1/cards": return (201, ["cardId": "card_1", "status": "created", "appUrl": "https://teakvault.com"])
+            default: return (404, [:])
+            }
+        }
+    }
+
+    @Test func aLargeFileGoesUpInPartsAndOnlyTheMissingOnes() async throws {
+        let mebibyte = 1024 * 1024
+        let transport = partsBackend(missing: [2, 3], done: ["cardId": "card_9"])
+        let item = UploadItem(fileURL: file("clip.mp4", bytes: 17 * mebibyte))
+        #expect(try await pipeline(transport).upload(item) == "card_9")
+        let steps = transport.requests
+        #expect(steps.first.map { route($0.0) } == "POST v1/uploads/multipart")
+        #expect(steps.last.map { route($0.0) } == "POST v1/uploads/multipart/s1/complete")
+        #expect(steps.filter { $0.0.httpMethod == "PUT" }.count == 3, "two parts, and one tried again")
+        let sizes = steps.filter { route($0.0).hasSuffix("/parts") }
+            .map { [$0.1["partNumber"] as? Int, $0.1["size"] as? Int] }
+        #expect(Set(sizes) == [[2, 8 * mebibyte], [3, mebibyte]])
+        #expect((steps[0].1["card"] as? [String: Any])?["saveId"] as? String == item.saveId)
+    }
+
+    @Test func makesTheCardWhenTheFinishedUploadNamesNone() async throws {
+        let transport = partsBackend(missing: [1])
+        #expect(try await pipeline(transport).upload(UploadItem(fileURL: file("clip.mp4", bytes: 8 * 1024 * 1024))) == "card_1")
+        #expect(transport.requests.last?.1["fileEtag"] as? String == "\"whole\"")
+    }
+
     @Test func surfacesTheCardLimit() async throws {
         let transport = backend(create: (403, ["code": "CARD_LIMIT_REACHED", "error": "Card limit reached"]))
         do {

@@ -4,6 +4,7 @@ public struct SharedConstants: Decodable, Sendable {
     public struct Limits: Decodable, Sendable {
         public let freeTierCards: Int
         public let maxFileSize: Int
+        public let multipartUploadThreshold: Int
         public let maxFilesPerUpload: Int
         public let maxFileNameLength: Int
         public let markdownContentMaxBytes: Int
@@ -117,6 +118,7 @@ public struct SharedConstants: Decodable, Sendable {
 public enum TeakLimits {
     public static var freeTierCards: Int { SharedConstants.shared.limits.freeTierCards }
     public static var maxFileSize: Int { SharedConstants.shared.limits.maxFileSize }
+    public static var multipartUploadThreshold: Int { SharedConstants.shared.limits.multipartUploadThreshold }
     public static var maxFilesPerUpload: Int { SharedConstants.shared.limits.maxFilesPerUpload }
 }
 

@@ -35,6 +35,10 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
         let (data, response) = try await data(for: request)
         return StoredFile(status: response.statusCode, etag: "\"etag-1\"", answer: data)
     }
+
+    func put(_ part: Data, to url: URL, contentType: String) async throws -> StoredFile {
+        try await put(url, to: url, contentType: contentType)
+    }
 }
 
 func wireCard(_ id: String, type: String = "text", _ fields: [String: Any] = [:]) -> [String: Any] {

@@ -40,6 +40,7 @@
   "limits": {
     "freeTierCards": 200,
     "maxFileSize": 104857600,
+    "multipartUploadThreshold": 8388608,
     "maxFilesPerUpload": 20,
     "maxFileNameLength": 240,
     "markdownContentMaxBytes": 524288,

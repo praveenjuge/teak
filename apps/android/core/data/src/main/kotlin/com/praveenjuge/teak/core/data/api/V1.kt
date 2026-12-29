@@ -100,6 +100,16 @@ object V1 {
         client = client,
     ) { it }
 
+    /** Changes no card, so no view reads again. */
+    fun prepareMultipartUpload(body: V1Wire.PrepareMultipartUploadBody, client: String) =
+        call(Req.prepareMultipartUpload(body), client = client, refreshesViews = false) { it }
+
+    fun recordMultipartPart(sessionId: String, body: V1Wire.RecordMultipartPartBody) =
+        write(Req.recordMultipartPart(sessionId, body), refreshesViews = false)
+
+    fun completeMultipartUpload(sessionId: String, client: String) =
+        call(Req.completeMultipartUpload(sessionId), client = client) { it }
+
 
     fun listFolders() = read(Req.listFolders()) { answer -> answer.items.map { it.toFolder() } }
 

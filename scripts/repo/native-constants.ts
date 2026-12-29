@@ -23,6 +23,7 @@ import {
   cardTypes,
   FREE_TIER_LIMIT,
   MAX_FILES_PER_UPLOAD,
+  MULTIPART_UPLOAD_THRESHOLD,
   SIGNUPS_PAUSED_MESSAGE,
   VISUAL_STYLE_LABELS,
   VISUAL_STYLE_TAXONOMY,
@@ -80,6 +81,7 @@ export const buildNativeConstants = () => ({
   limits: {
     freeTierCards: FREE_TIER_LIMIT,
     maxFileSize: MAX_FILE_SIZE,
+    multipartUploadThreshold: MULTIPART_UPLOAD_THRESHOLD,
     maxFilesPerUpload: MAX_FILES_PER_UPLOAD,
     maxFileNameLength: MAX_FILE_NAME_LENGTH,
     markdownContentMaxBytes: MARKDOWN_CONTENT_MAX_BYTES,

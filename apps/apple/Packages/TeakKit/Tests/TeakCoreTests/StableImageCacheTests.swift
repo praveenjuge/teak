@@ -1,0 +1,58 @@
+import Foundation
+import Testing
+@testable import TeakCore
+
+private final class ImageServer: URLProtocol, @unchecked Sendable {
+    static let asked = Counter()
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        _ = Self.asked.next()
+        let status = request.url!.path().hasSuffix("missing") ? 404 : 200
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                       headerFields: ["Cache-Control": "private, max-age=518400"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("image".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@Suite(.english, .serialized) struct StableImageCacheTests {
+    private func cache() -> StableImageCache {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ImageServer.self]
+        configuration.urlCache = nil
+        let disk = URLCache(memoryCapacity: 1_000_000, diskCapacity: 10_000_000, directory: Fixture.tempDirectory())
+        return StableImageCache(disk: disk, session: URLSession(configuration: configuration))
+    }
+
+    private func link(_ path: String, _ day: Int) -> URL {
+        URL(string: "https://files.example.test/\(path)?w=384&exp=\(day)&sig=\(day)abc")!
+    }
+
+    @Test func tomorrowsLinkUsesTheImageKeptToday() async throws {
+        let cache = cache()
+        let before = ImageServer.asked.next()
+        #expect(try await cache.data(for: link("photo", 1)) == Data("image".utf8))
+        #expect(try await cache.data(for: link("photo", 2)) == Data("image".utf8))
+        #expect(ImageServer.asked.next() - before == 2, "one download between the two counts")
+    }
+
+    @Test func aFailureIsNotKept() async throws {
+        let cache = cache()
+        let before = ImageServer.asked.next()
+        for day in 1...2 {
+            await #expect(throws: URLError.self) { try await cache.data(for: link("missing", day)) }
+        }
+        #expect(ImageServer.asked.next() - before == 3)
+    }
+
+    @Test func onlyASignatureIsLeftOut() {
+        #expect(StableImageCache.stableAddress(link("photo", 1)).absoluteString == "https://files.example.test/photo?w=384")
+        let plain = URL(string: "https://example.test/a.png?exp=1&size=2")!
+        #expect(StableImageCache.stableAddress(plain) == plain)
+    }
+}
