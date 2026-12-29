@@ -61,6 +61,15 @@ describe("apps page tiles", () => {
     expect(plain).toEqual([]);
   });
 
+  test("a tile with one link is clickable all over", () => {
+    const grid = read("components/AppsGrid.astro");
+    expect(grid).toContain('"tile-single": tile.links.length === 1');
+    expect(grid).toMatch(/\.tile-single \{[^}]*position: relative/);
+    expect(grid).toMatch(
+      /\.tile-single :is\(\.tile-link, \.badge-link\)::after \{[^}]*position: absolute;\s*inset: 0;/
+    );
+  });
+
   test("tiles fill their rows on a wide screen", () => {
     const columns = { wide: 8, third: 4, half: 6 };
     let used = 0;

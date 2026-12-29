@@ -11,7 +11,7 @@ const target = (href: string) =>
 <div class="mx-auto mt-14 w-full max-w-[68rem]" data-apps-grid>
   <ul class="tiles">
     {TILES.map((tile, index) => (
-      <li class:list={["tile", `tile-${tile.size}`, `tile-on-${tile.backdrop}`]}>
+      <li class:list={["tile", `tile-${tile.size}`, `tile-on-${tile.backdrop}`, { "tile-single": tile.links.length === 1 }]}>
         <div class:list={["tile-picture", { meadow: tile.backdrop === "meadow" }]}>
           {tile.pictures.map((picture) => {
             const image = (
@@ -230,6 +230,16 @@ const target = (href: string) =>
   .tile-link:hover { background: var(--muted); }
 
   .badge-link { border-radius: 0.5rem; }
+
+  /* A tile's only link covers the whole tile. */
+  .tile-single { position: relative; transition: border-color 150ms ease; }
+  .tile-single:hover { border-color: color-mix(in oklab, var(--muted-foreground) 50%, var(--border)); }
+  .tile-single :is(.tile-link, .badge-link)::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    content: "";
+  }
 
   .tile-link:focus-visible,
   .badge-link:focus-visible,
