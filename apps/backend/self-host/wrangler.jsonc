@@ -108,6 +108,10 @@
       }
     ]
   },
+  "cache": {
+    "enabled": false,
+    "cross_version_cache": true
+  },
   "exports": {
     "ObjectDeletionGate": {
       "type": "durable-object",
@@ -144,8 +148,7 @@
     "FileReads": {
       "type": "worker",
       "cache": {
-        "enabled": true,
-        "cross_version_cache": true
+        "enabled": true
       }
     }
   },

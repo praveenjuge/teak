@@ -44,6 +44,20 @@ it.live(
     })
 );
 
+it("only file reads are cached, and a deploy keeps their copies", () => {
+  for (const [, path] of CONFIGS) {
+    const { cache, exports } = unstable_readConfig({
+      config: resolve(import.meta.dir, path),
+    });
+    expect(cache).toEqual({ enabled: false, cross_version_cache: true });
+    expect(
+      Object.entries(exports ?? {}).filter(([, entry]) => "cache" in entry)
+    ).toEqual([
+      ["FileReads", { type: "worker", cache: { enabled: true } }] as never,
+    ]);
+  }
+});
+
 it("the production worker keeps its existing container apps", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),

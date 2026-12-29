@@ -86,6 +86,9 @@
       { "name": "USER_VAULT", "class_name": "UserVault" }
     ]
   },
+  // Off for every entrypoint but FileReads, below. `cross_version_cache` is
+  // for the whole Worker: in FileReads' own settings a deploy still emptied it.
+  "cache": { "enabled": false, "cross_version_cache": true },
   // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
   // cross-Worker transfer).
   "exports": {
@@ -104,7 +107,7 @@
     // outlive a deploy; src/files/cachedReads.ts holds their version.
     "FileReads": {
       "type": "worker",
-      "cache": { "enabled": true, "cross_version_cache": true }
+      "cache": { "enabled": true }
     }
   },
   "containers": [
