@@ -1,4 +1,5 @@
-const PLURAL = /^\p{Script=Latin}{3,}s$/u;
+// The last part of a word like "t-shirts" counts too.
+const PLURAL = /(?:^|-)\p{Script=Latin}{3,}s$/u;
 // "glass", "bus" and "analysis" end in an s of their own.
 const NOT_PLURAL = /(?:ss|us|is)$/;
 // Words that mean something else without their s.

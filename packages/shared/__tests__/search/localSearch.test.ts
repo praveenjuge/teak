@@ -252,6 +252,7 @@ describe("shared search helpers", () => {
       makeCard({ id: "cat", content: "Our cat" }),
       makeCard({ id: "category", content: "Education category" }),
       makeCard({ id: "new", content: "A new glas" }),
+      makeCard({ id: "shirt", content: "Blue t-shirt" }),
     ];
     const ids = (searchTerms: string) =>
       filterLocalCards([...cards], { searchTerms })
@@ -262,6 +263,7 @@ describe("shared search helpers", () => {
     expect(ids("Bananas bread")).toEqual(["bread"]);
     expect(ids("boxes stories")).toEqual(["box"]);
     expect(ids("cats")).toEqual(["cat"]);
+    expect(ids("t-shirts")).toEqual(["shirt"]);
     expect(ids("news")).toEqual([]);
     expect(ids("glass")).toEqual([]);
     // Leaving a word out, and a phrase, stay exact.
