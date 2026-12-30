@@ -391,7 +391,7 @@ export const processCard = Effect.fn("cardProcessing.run")(function* (
       )
     );
 
-  const runMetadata = runMetadataStep(job, steps, cardType, held);
+  const runMetadata = runMetadataStep(job, steps, cardType, { held });
 
   const paletteStep = steps
     .run("extract palette", NO_RETRY(), () =>
@@ -419,7 +419,10 @@ export const processCard = Effect.fn("cardProcessing.run")(function* (
   let renderables: RenderablesResult | null;
   if (metadataNeedsRenderables) {
     renderables = stages.renderables ? yield* renderablesSteps : null;
-    metadata = yield* runMetadata;
+    metadata = yield* runMetadataStep(job, steps, cardType, {
+      held,
+      silentVideo: renderables?.silentVideo,
+    });
   } else {
     // Both settle before either's failure ends the run: a run that reported
     // while the other step was still writing would leave that stage to the
@@ -617,7 +620,10 @@ const runMetadataStep = (
   job: CardJob,
   steps: EffectSteps,
   cardType: string,
-  held: readonly HeldWrite[] = []
+  {
+    held = [],
+    silentVideo,
+  }: { held?: readonly HeldWrite[]; silentVideo?: boolean } = {}
 ) =>
   steps.run(
     "generate metadata",
@@ -634,6 +640,7 @@ const runMetadataStep = (
             lastAttempt: ctx.attempt >= METADATA_ATTEMPTS,
             markInProgress: true,
             restorePendingOnDefer: true,
+            silentVideo,
           })
         ).pipe(
           Effect.mapError((error) =>

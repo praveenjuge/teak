@@ -6,11 +6,11 @@ import {
   expect,
   it,
 } from "@teak/shared/testing/effectTest";
-import { Effect, Result } from "effect";
-import type { FilesOp } from "../../ops/ops";
+import { Effect, Latch, Option, Result } from "effect";
 import {
   AI_METADATA_PROMPT_VERSION,
   buildLinkMetadataPrompt,
+  FilesOpError,
   MAX_AI_METADATA_INPUT_CHARS,
 } from "../../protocol";
 import {
@@ -20,7 +20,6 @@ import {
   createMemoryBucket,
   type FakeCard,
   makeCard,
-  type OpAnswer,
   runStep,
   testDeps,
   testEnv,
@@ -87,10 +86,11 @@ const DEFER: MetadataOptions = {
 
 const setup = (
   fields: Partial<FakeCard> | null,
-  answers: Partial<Record<FilesOp, OpAnswer>> = {},
+  answers: Parameters<typeof createFakeOps>[0] = {},
   envFields: Partial<Parameters<typeof testEnv>[0]> = {},
   handlers: Parameters<typeof createCardVault>[1] = {},
-  network?: (url: string) => Response | undefined
+  network?: (url: string) => Response | undefined,
+  aroundOps: (ops: FilesOpRunner) => FilesOpRunner = (ops) => ops
 ) => {
   const card = fields ? makeCard({ content: "", ...fields }) : null;
   const siteRequests: string[] = [];
@@ -114,7 +114,10 @@ const setup = (
     spec.op === "generate-text-metadata" || spec.op === "generate-link-metadata"
       ? filesOp(env, spec)
       : fakes.ops(spec);
-  const job = testJob(env, testDeps(env, backend.binding, ops, pinned));
+  const job = testJob(
+    env,
+    testDeps(env, backend.binding, aroundOps(ops), pinned)
+  );
   const generateWith = (
     telemetry: WorkflowTelemetry,
     cardType: string,
@@ -371,6 +374,124 @@ describe("generating metadata", () => {
           aiTags: ["talk"],
           aiTranscript: "welcome to the launch",
         });
+      })
+    );
+
+    it.live("it is described and transcribed side by side", () =>
+      Effect.gen(function* () {
+        const bothStarted = yield* Latch.make();
+        let started = 0;
+        // Each op ends only once the other has begun, so one after the other
+        // would never finish.
+        const { generate } = setup(
+          videoCard,
+          {
+            "generate-image-metadata": {
+              data: { summary: "A talk", tags: ["talk"] },
+            },
+            "process-audio": processedAudio("welcome to the launch", 12),
+          },
+          {},
+          {},
+          undefined,
+          (ops) => (spec) =>
+            Effect.suspend(() => {
+              started += 1;
+              return started === 2 ? bothStarted.open : Effect.void;
+            }).pipe(
+              Effect.andThen(bothStarted.await),
+              Effect.andThen(ops(spec))
+            )
+        );
+        const result = yield* Effect.promise(() => generate("video")).pipe(
+          Effect.timeoutOption("2 seconds")
+        );
+        expect(Option.getOrNull(result)).toMatchObject({
+          confidence: 0.88,
+          hasSummary: true,
+          hasTranscript: true,
+        });
+      })
+    );
+
+    test.each([
+      ["busy", "renderer_unavailable:busy:Another job is running", 2, true],
+      ["out of time", "renderer_unavailable:timeout", 1, false],
+    ])("a renderer that is %s", (_name, detail, tries, hasTranscript) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          let asked = 0;
+          const { generate, saved } = setup(videoCard, {
+            "generate-image-metadata": {
+              data: { summary: "A talk", tags: ["talk"] },
+            },
+            "process-audio": () => {
+              asked += 1;
+              return asked === 1
+                ? {
+                    throws: new FilesOpError({
+                      code: "RENDERER_UNAVAILABLE",
+                      detail,
+                      retryable: true,
+                    }),
+                  }
+                : processedAudio("welcome to the launch", 12);
+            },
+          });
+          const result = yield* Effect.promise(() => generate("video"));
+          expect(asked).toBe(tries);
+          expect(result).toMatchObject({ hasTranscript });
+          expect(saved()).toMatchObject({ aiSummary: "A talk" });
+        })
+      )
+    );
+
+    it.live("a failed description waits for the transcript to end", () =>
+      Effect.gen(function* () {
+        let transcribed = false;
+        const { generate } = setup(
+          videoCard,
+          {
+            "generate-image-metadata": { throws: new Error("model down") },
+            "process-audio": processedAudio("welcome to the launch", 12),
+          },
+          {},
+          {},
+          undefined,
+          (ops) => (spec) =>
+            spec.op === "process-audio"
+              ? ops(spec).pipe(
+                  Effect.delay("50 millis"),
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      transcribed = true;
+                    })
+                  )
+                )
+              : ops(spec)
+        );
+        expect(
+          yield* failureText(Effect.promise(() => generate("video")))
+        ).toContain("model down");
+        expect(transcribed).toBe(true);
+      })
+    );
+
+    it.live("one known to have no sound isn't sent to be transcribed", () =>
+      Effect.gen(function* () {
+        const { fakes, generate, saved } = setup(videoCard, {
+          "generate-image-metadata": {
+            data: { summary: "A demo", tags: ["demo"] },
+          },
+        });
+        const result = yield* Effect.promise(() =>
+          generate("video", { ...DEFER, silentVideo: true })
+        );
+        expect(result).toMatchObject({ hasTranscript: false });
+        expect(fakes.calls.map((call) => call.op)).toEqual([
+          "generate-image-metadata",
+        ]);
+        expect(saved()).toMatchObject({ aiSummary: "A demo" });
       })
     );
   });

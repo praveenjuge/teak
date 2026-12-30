@@ -2,7 +2,7 @@ import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../ops/ops";
-import { buildSelectorResultsFromHtml } from "../../protocol";
+import { buildSelectorResultsFromHtml, FilesOpError } from "../../protocol";
 import {
   CARD_ID,
   createCardVault,
@@ -675,6 +675,80 @@ describe("card processing", () => {
         (call) => call.op === "generate-image-metadata"
       );
       expect(metadata?.params.sourceKey).toBe(frame?.params.destinationKey);
+    })
+  );
+
+  it.live("a silent video isn't sent to be transcribed", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        fileKey: "users/x/cards/c/file/a.mp4",
+        fileMetadata: { fileName: "a.mp4", mimeType: "video/mp4" },
+        type: "video",
+      });
+      const { ops, run } = setup(card, {
+        "extract-video-frame": {
+          data: {
+            durationSeconds: 12,
+            facts: { hasAudio: false, hasVideo: true },
+            originalHeight: 720,
+            originalWidth: 1280,
+            palette: [],
+            scrub: null,
+          },
+        },
+        "generate-image-metadata": {
+          data: { summary: "A demo", tags: ["demo"] },
+        },
+      });
+
+      yield* Effect.promise(() => run());
+
+      expect(ops.opsCalled()).not.toContain("process-audio");
+      expect(card?.aiSummary).toBe("A demo");
+      expect(card?.processingStatus?.metadata?.status).toBe("completed");
+    })
+  );
+
+  it.live("a video waits out a busy renderer within the same step", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        fileKey: "users/x/cards/c/file/a.mp4",
+        fileMetadata: { fileName: "a.mp4", mimeType: "video/mp4" },
+        type: "video",
+      });
+      let asked = 0;
+      const { run } = setup(card, {
+        "extract-video-frame": () => {
+          asked += 1;
+          return asked === 1
+            ? {
+                throws: new FilesOpError({
+                  code: "RENDERER_UNAVAILABLE",
+                  detail: "renderer_unavailable:busy:Another job is running",
+                  retryable: true,
+                }),
+              }
+            : {
+                data: {
+                  durationSeconds: 12,
+                  facts: { hasAudio: false, hasVideo: true },
+                  originalHeight: 720,
+                  originalWidth: 1280,
+                  palette: [],
+                  scrub: null,
+                },
+              };
+        },
+        "generate-image-metadata": {
+          data: { summary: "A demo", tags: ["demo"] },
+        },
+      });
+
+      yield* Effect.promise(() => run());
+
+      expect(asked).toBe(2);
+      expect(card?.thumbnailKey).toBeTruthy();
+      expect(card?.processingStatus?.renderables?.status).toBe("completed");
     })
   );
 
