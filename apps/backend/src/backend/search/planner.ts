@@ -8,6 +8,7 @@ import {
   matchesExpression,
 } from "@teak/shared/search/expression";
 import { foldSearchText } from "@teak/shared/search/foldText";
+import { holdsSearchWords } from "@teak/shared/search/wordForms";
 import {
   combineSearchQueries,
   matchesDoneState,
@@ -391,10 +392,7 @@ export const resolveSearch = Effect.fnUntraced(function* (
   const words = tokenizeSearchInput(parsed.terms.join(" ")).map(foldSearchText);
   const matchesWords = (searchableText: string) => {
     const text = foldSearchText(searchableText);
-    return (
-      words.every((word) => text.includes(word)) &&
-      matchesSearchPhrases(text, phrases)
-    );
+    return holdsSearchWords(text, words) && matchesSearchPhrases(text, phrases);
   };
 
   return {

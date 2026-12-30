@@ -1,4 +1,5 @@
 import { foldSearchText } from "@teak/shared/search/foldText";
+import { holdsSearchWords } from "@teak/shared/search/wordForms";
 import type { SearchSimilarity } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
@@ -72,7 +73,7 @@ export const loadSimilarCards = Effect.fnUntraced(function* (
     }
     if (words.length > 0) {
       const text = foldSearchText(searchableText ?? buildCardSearchText(card));
-      if (!words.every((word) => text.includes(word))) {
+      if (!holdsSearchWords(text, words)) {
         continue;
       }
     }

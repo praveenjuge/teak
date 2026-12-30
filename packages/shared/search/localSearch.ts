@@ -25,6 +25,7 @@ import { buildCardSearchText } from "./searchText";
 import { type CardListSort, keepsServerOrder, savedAtOf } from "./sort";
 import { tokenizeSearchInput } from "./tokenization";
 import { matchesVisualFilters } from "./visualFilters";
+import { holdsSearchWords } from "./wordForms";
 
 export interface LocalSearchFilters {
   createdAtRange?: CreatedAtRange;
@@ -309,7 +310,7 @@ export const filterLocalCards = <Card extends LocalSearchCard>(
       // A phrase never spans two fields, as on the server.
       const fieldText = cardFieldText(card);
       return (
-        terms.every((term) => searchableText.includes(term)) &&
+        holdsSearchWords(searchableText, terms) &&
         (parsed.phrases.length === 0 ||
           matchesSearchPhrases(fieldText, parsed.phrases)) &&
         (!expression ||
