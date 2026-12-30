@@ -325,6 +325,7 @@ Precondition: a card holding this run's marker ([capture](./web.md#capture) or t
 - **More like this.** `?q=like:<id>`, chip "Similar to · <title>", closest cards first, never the card itself or the whole library.
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card: it closes, and the URL is `q=tag:"…"` without `card=`.
 - **Revisit.** One card at a time over the whole window. The keys still work after clicking "Archive". Drag past 96 px: "Release to keep" or "Release to archive". Space opens the card over the deck. Keep one, archive one, reload: "1 of 18". A second browser on the account shows the same deck.
+- **Plurals.** With a note "verify-<run-id> banana bread", `/?q=bananas` shows it, and it isn't marked related; a note with only "bananarama" stays out.
 - **Accents.** With a note "verify-<run-id> Crème brûlée", `/?q=creme brulee` shows it, and it isn't marked related.
 - **Highlight search.** A word only a highlight holds finds its link, whose tile shows "Matched highlight" and the passage; a word only its note holds, "Matched note".
 - **Navigation.** Hover Favorites, Tags, a folder and Settings, let the requests finish, then open each within five seconds: no repeat request.

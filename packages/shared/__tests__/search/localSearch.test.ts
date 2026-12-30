@@ -245,6 +245,30 @@ describe("shared search helpers", () => {
     expect(ids("किताब")).toEqual(["hindi"]);
   });
 
+  it("a plural finds the singular, as a word of its own", () => {
+    const cards = [
+      makeCard({ id: "bread", content: "Grandma's banana bread" }),
+      makeCard({ id: "box", content: "Ship the box, a story inside" }),
+      makeCard({ id: "cat", content: "Our cat" }),
+      makeCard({ id: "category", content: "Education category" }),
+      makeCard({ id: "new", content: "A new glas" }),
+    ];
+    const ids = (searchTerms: string) =>
+      filterLocalCards([...cards], { searchTerms })
+        .map((card): string => card.id)
+        .sort();
+
+    expect(ids("bananas")).toEqual(["bread"]);
+    expect(ids("Bananas bread")).toEqual(["bread"]);
+    expect(ids("boxes stories")).toEqual(["box"]);
+    expect(ids("cats")).toEqual(["cat"]);
+    expect(ids("news")).toEqual([]);
+    expect(ids("glass")).toEqual([]);
+    // Leaving a word out, and a phrase, stay exact.
+    expect(ids("-cats bread")).toEqual(["bread"]);
+    expect(ids('"bananas bread"')).toEqual([]);
+  });
+
   it("finds what the note editor escapes", () => {
     const cards = [
       makeCard({ id: "typed", content: "Set foo\\_bar\\[0\\] to 5\\*3" }),

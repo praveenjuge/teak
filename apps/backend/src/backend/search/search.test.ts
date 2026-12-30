@@ -425,6 +425,14 @@ describe("keyword search", () => {
     })
   );
 
+  it.live("a plural finds the singular, whole and counted as held", () =>
+    Effect.gen(function* () {
+      const page = yield* search({ searchQuery: "sketches" });
+      expect(ids(page)).toEqual(sorted(sketchInside, sketchWord, sketchExact));
+      expect(page.wordsMatched).toBe(true);
+    })
+  );
+
   it.live("counts a word without its accents as held", () =>
     Effect.gen(function* () {
       const page = yield* search({ searchQuery: "creme brulee" });
