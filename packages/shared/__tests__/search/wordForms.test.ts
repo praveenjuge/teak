@@ -8,6 +8,7 @@ describe("singular forms of a search word", () => {
     ["stories", "story"],
     ["boxes", "box"],
     ["buses", "bus"],
+    ["uses", "use"],
     ["courses", "course"],
     ["glasses", "glass"],
     ["analyses", "analysis"],
@@ -35,6 +36,7 @@ describe("singular forms of a search word", () => {
 
   it("doesn't read a plural as another word, or as part of one", () => {
     expect(holdsSearchWords("read these first", ["theses"])).toBe(false);
+    expect(holdsSearchWords("contact us", ["uses"])).toBe(false);
     expect(holdsSearchWords("education category", ["cats"])).toBe(false);
     expect(holdsSearchWords("a cat", ["cats", "dogs"])).toBe(false);
   });

@@ -27,6 +27,7 @@ const OWN_WORDS = new Set([
   "whereas",
   "yours",
 ]);
+const MIN_SINGULAR = 3;
 const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
 
 const lastPart = (word: string) => word.slice(word.lastIndexOf("-") + 1);
@@ -54,8 +55,10 @@ export const singularForms = (word: string): string[] => {
       forms.push(`${word.slice(0, -2)}is`);
     }
   }
-  // "theses" is the plural of "thesis", not of "these".
-  return forms.filter((form) => form !== "these");
+  // "uses" isn't about "us", nor "theses" about "these".
+  return forms.filter(
+    (form) => lastPart(form).length >= MIN_SINGULAR && form !== "these"
+  );
 };
 
 const holdsWholeWord = (text: string, word: string): boolean => {
