@@ -183,6 +183,8 @@ export interface MetadataOptions {
   lastAttempt?: boolean;
   markInProgress?: boolean;
   restorePendingOnDefer: boolean;
+  /** The video is known to have no soundtrack: skip its transcript. */
+  silentVideo?: boolean;
 }
 
 interface Generated {
@@ -312,35 +314,48 @@ const generateForType = Effect.fn(function* (
       } satisfies Generated;
     }
     case "video": {
-      let generated = empty;
-      if (card.thumbnailKey) {
-        const title =
-          card.fileMetadata?.fileName ||
-          (typeof card.content === "string" ? card.content : undefined);
-        const result = yield* generateImageMetadataForStoredKey(
-          job,
-          card.thumbnailKey,
-          title,
-          { telemetry }
-        );
-        generated = {
-          ...result,
-          confidence: 0.88,
-          ocrChecked: result.ocrChecked,
-          visualStyles:
-            result.visualStyles ?? extractVisualStylesFromTags(result.aiTags),
-        };
-      }
-      const aiTranscript = yield* transcribeVideo(job, telemetry, loaded);
-      if (aiTranscript && !card.thumbnailKey) {
+      const transcribe = options.silentVideo
+        ? Effect.succeed(undefined)
+        : transcribeVideo(job, telemetry, loaded);
+      if (!card.thumbnailKey) {
+        const aiTranscript = yield* transcribe;
+        if (!aiTranscript) {
+          return empty;
+        }
         const result = yield* generateTextMetadata(
           job,
           telemetry,
           aiTranscript
         );
-        generated = { ...result, confidence: 0.85 };
+        return {
+          ...result,
+          aiTranscript,
+          confidence: 0.85,
+        } satisfies Generated;
       }
-      return { ...generated, aiTranscript } satisfies Generated;
+      const title =
+        card.fileMetadata?.fileName ||
+        (typeof card.content === "string" ? card.content : undefined);
+      // The frame's description doesn't read the transcript, so neither waits
+      // for the other: a transcript alone can take 20 seconds.
+      const [described, aiTranscript] = yield* Effect.all(
+        [
+          generateImageMetadataForStoredKey(job, card.thumbnailKey, title, {
+            telemetry,
+          }),
+          transcribe,
+        ],
+        { concurrency: "unbounded" }
+      );
+      return {
+        ...described,
+        aiTranscript,
+        confidence: 0.88,
+        ocrChecked: described.ocrChecked,
+        visualStyles:
+          described.visualStyles ??
+          extractVisualStylesFromTags(described.aiTags),
+      } satisfies Generated;
     }
     case "audio": {
       if (!card.fileKey) {
