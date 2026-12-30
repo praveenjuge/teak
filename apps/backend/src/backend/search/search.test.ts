@@ -561,6 +561,9 @@ describe("similar cards", () => {
         ids(yield* search({ searchQuery: `like:${soup.id} balcony_1` }))
       ).toEqual(sorted(tomatoes));
       expect(
+        ids(yield* search({ searchQuery: `like:${soup.id} balconies` }))
+      ).toEqual(sorted(tomatoes));
+      expect(
         ids(yield* search({ searchQuery: `like:${soup.id} balcony gazpacho` }))
       ).toEqual([]);
     })
