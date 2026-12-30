@@ -267,7 +267,7 @@ describe("shared search helpers", () => {
     expect(ids("news")).toEqual([]);
     expect(ids("glass")).toEqual([]);
     // Leaving a word out, and a phrase, stay exact.
-    expect(ids("-cats bread")).toEqual(["bread"]);
+    expect(ids("-cats our")).toEqual(["cat"]);
     expect(ids('"bananas bread"')).toEqual([]);
   });
 
