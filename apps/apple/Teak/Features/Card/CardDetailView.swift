@@ -36,7 +36,9 @@ struct CardDetailView: View {
         .modifier(CardTitle(title: title, editable: editsTitle) { [model] text in Task { await model?.saveTitle(text) } })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+        // Swiping back while the card is still zooming open leaves its bars on the library,
+        // so the card gives them up itself once it's off the path.
+        .toolbarVisibility(sizeClass == .compact && router.isOpen(route.id) ? .hidden : .automatic, for: .tabBar)
         #endif
         .task {
             if model == nil { model = CardDetailModel(id: route.id, backend: app.backend, spotlight: app.spotlight, reportsOpen: true) }
@@ -72,7 +74,7 @@ struct CardDetailView: View {
     @ViewBuilder private func content(_ model: CardDetailModel) -> some View {
         if let card = model.card {
             page(card, model)
-            .toolbar { toolbar(card, model) }
+            .toolbar { if router.isOpen(route.id) { toolbar(card, model) } }
             .sheet(isPresented: $showEditSheet) { CardEditView(cardId: card.id) }
             .sheet(isPresented: $editingLink) {
                 EditLinkSheet(address: card.url ?? "") { await model.saveLink($0) }

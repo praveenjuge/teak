@@ -75,6 +75,12 @@ final class AppRouter {
         }
     }
 
+    func isOpen(_ id: String) -> Bool {
+        homePath.contains { $0.id == id } || foldersPath.contains { route in
+            if case let .card(card) = route { card.id == id } else { false }
+        }
+    }
+
     func close(_ id: String) {
         homePath.removeAll { $0.id == id }
         foldersPath.removeAll { route in
