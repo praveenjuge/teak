@@ -835,7 +835,8 @@
   "apple": {
     "infoPlist": {
       "NSCameraUsageDescription": "Teak 使用相机拍摄你要保存到资料库的照片和视频。",
-      "NSMicrophoneUsageDescription": "Teak 录制你要保存到资料库的语音备忘录。"
+      "NSMicrophoneUsageDescription": "Teak 录制你要保存到资料库的语音备忘录。",
+      "NSPhotoLibraryAddUsageDescription": "当你选择存储到“照片”时，Teak 会将卡片中的照片和视频添加到“照片”。"
     },
     "safari": {
       "extensionDescription": "将 Safari 页面保存到你的 Teak 资料库。",
@@ -1026,6 +1027,14 @@
       "zoomIn": "放大",
       "zoomOut": "缩小",
       "zoomToFit": "缩放至适合大小"
+    },
+    "photos": {
+      "save": "存储到“照片”",
+      "saving": "正在存储到“照片”…",
+      "saved": "已存储到“照片”",
+      "failed": "无法添加到“照片”。请改为存储到“文件”。",
+      "accessOff": "“照片”访问权限已关闭",
+      "accessOffMessage": "请在“设置”中允许 Teak 添加照片，然后重试。"
     }
   },
   "android": {

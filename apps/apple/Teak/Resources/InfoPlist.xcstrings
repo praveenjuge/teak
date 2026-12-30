@@ -106,6 +106,59 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teak fügt Fotos und Videos aus Ihren Karten zu Fotos hinzu, wenn Sie „In Fotos sichern“ wählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teak adds photos and videos from your cards to Photos when you choose Save to Photos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teak añade a Fotos las fotos y los vídeos de sus tarjetas cuando elige Guardar en Fotos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teak ajoute à Photos les photos et vidéos de vos fiches lorsque vous choisissez Enregistrer dans Photos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teak は、“写真”に保存を選ぶとカードの写真や動画を“写真”に追加します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진에 저장을 선택하면 Teak이 카드의 사진과 동영상을 사진 앱에 추가합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Teak adiciona ao Fotos as fotos e os vídeos dos seus cards quando você escolhe Salvar no Fotos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当你选择存储到“照片”时，Teak 会将卡片中的照片和视频添加到“照片”。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -428,6 +428,33 @@ final class LibraryFlowTests: XCTestCase {
     }
     #endif
 
+    #if os(iOS)
+    /// Every new account has the image and the video this saves.
+    @MainActor
+    func testSavesAnImageAndAVideoToPhotos() async throws {
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        try await start()
+        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        scrolled(to: tile(containing: "Coral lily")).openContextMenu()
+        app.buttons["Save to Files"].waitToAppear()
+        tap(app.buttons["Save to Photos"].waitToAppear())
+        prompt.waitToAppear()
+        tap(prompt.buttons.element(boundBy: 0))
+        let refused = app.alerts["Photos access is off"].waitToAppear()
+        tap(refused.buttons["Cancel"])
+
+        app.resetAuthorizationStatus(for: .photos)
+        app.launch()
+        tap(scrolled(to: tile(containing: "Find anything in Teak")))
+        tap(byId("detail.more").waitToAppear())
+        app.buttons["Save to Files"].waitToAppear()
+        tap(app.buttons["Save to Photos"].waitToAppear())
+        prompt.waitToAppear()
+        tap(prompt.buttons.element(boundBy: 1))
+        text(beginningWith: "Saved to Photos").waitToAppear()
+    }
+    #endif
+
     @MainActor
     func testLogOutReturnsToWelcome() async throws {
         try await start()

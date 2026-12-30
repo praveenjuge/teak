@@ -48,6 +48,8 @@
 	<string>Teak uses the camera to capture photos and videos you save to your library.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Teak records voice memos you save to your library.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Teak adds photos and videos from your cards to Photos when you choose Save to Photos.</string>
 	<key>TeakAppGroup</key>
 	<string>group.com.praveenjuge.teak</string>
 	<key>TeakAppAPIURL</key>

@@ -43,6 +43,7 @@ const OUTLINE = [
   "house",
   "images",
   "image",
+  "image-down",
   "inbox",
   "layers",
   "layout-grid",

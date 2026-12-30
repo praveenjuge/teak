@@ -22,6 +22,8 @@ struct CardMenuActions {
     var moveToTrash: (CardSummary) -> Void
     var confirmDeleteForever: (CardSummary) -> Void
     var moreLikeThis: (CardSummary) -> Void
+    /// Nil on a Mac, where **Download** covers it.
+    var saveToPhotos: ((CardSummary) -> Void)?
 }
 
 struct CardContextMenu: View {
@@ -46,6 +48,9 @@ struct CardContextMenu: View {
                 }
                 copyButton
                 shareButton
+                if let saveToPhotos = actions.saveToPhotos, CardSheet.photosMedia(card.type, fileName: card.fileName) != nil {
+                    Button(tr("apple.photos.save"), icon: "image-down") { saveToPhotos(card) }
+                }
                 if isFile {
                     Button(saveLabel, icon: "circle-arrow-down") { actions.export(card) }
                 }

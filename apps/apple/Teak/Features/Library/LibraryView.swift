@@ -12,6 +12,9 @@ struct LibraryView: View {
     @State private var fold: ClosedRange<Double>?
     @State private var editing: CardRoute?
     @State private var exporting: CardFile?
+    #if os(iOS)
+    @State private var photosAccessOff = false
+    #endif
     @State private var confirmingEmptyTrash = false
     @State private var confirmingDeleteForever: CardSummary?
     @State private var confirmingBulkDelete = false
@@ -66,9 +69,15 @@ struct LibraryView: View {
             .fileExporter(isPresented: Binding(presenting: $exporting), item: exporting,
                           contentTypes: exporting.map { [$0.contentType] } ?? [],
                           defaultFilename: exporting?.fileName) { result in
-                if case .failure = result { library.show(tr("native.card.failed.download"), isError: true) }
+                switch result {
+                case .success: library.show(tr("native.capture.saved"))
+                case .failure: library.show(tr("native.card.failed.download"), isError: true)
+                }
                 exporting = nil
             }
+            #if os(iOS)
+            .photosAccessAlert(isPresented: $photosAccessOff)
+            #endif
             .confirmationDialog(tr("native.trash.emptyTitle"), isPresented: $confirmingEmptyTrash) {
                 Button(tr("native.trash.empty"), role: .destructive) { Task { await library.emptyTrash() } }
                 Button(tr("common.cancel"), role: .cancel) {}
@@ -334,7 +343,7 @@ struct LibraryView: View {
     }
 
     private var menuActions: CardMenuActions {
-        CardMenuActions(
+        var actions = CardMenuActions(
             open: open,
             edit: { editing = CardRoute(id: $0.id, summary: $0) },
             export: { card in
@@ -354,6 +363,17 @@ struct LibraryView: View {
                 router.tab = .home
                 AppServices.shared.home.moreLike(card.id, title: card.title)
             })
+        #if os(iOS)
+        actions.saveToPhotos = { card in
+            Task {
+                guard let full = try? await app.backend.send(V1.card(card.id)) else {
+                    return library.show(tr("native.card.failed.download"), isError: true)
+                }
+                photosAccessOff = !(await CardFiles.saveToPhotos(full) { library.show($0, isError: $1) })
+            }
+        }
+        #endif
+        return actions
     }
 
     private var loadFailed: some View {

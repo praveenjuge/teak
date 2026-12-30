@@ -835,7 +835,8 @@
   "apple": {
     "infoPlist": {
       "NSCameraUsageDescription": "Teak uses the camera to capture photos and videos you save to your library.",
-      "NSMicrophoneUsageDescription": "Teak records voice memos you save to your library."
+      "NSMicrophoneUsageDescription": "Teak records voice memos you save to your library.",
+      "NSPhotoLibraryAddUsageDescription": "Teak adds photos and videos from your cards to Photos when you choose Save to Photos."
     },
     "safari": {
       "extensionDescription": "Save Safari pages to your Teak library.",
@@ -1026,6 +1027,14 @@
       "zoomIn": "Zoom In",
       "zoomOut": "Zoom Out",
       "zoomToFit": "Zoom to Fit"
+    },
+    "photos": {
+      "save": "Save to Photos",
+      "saving": "Saving to Photos…",
+      "saved": "Saved to Photos",
+      "failed": "Couldn't add this to Photos. Save it to Files instead.",
+      "accessOff": "Photos access is off",
+      "accessOffMessage": "Allow Teak to add photos in Settings, then try again."
     }
   },
   "android": {
