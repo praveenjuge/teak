@@ -337,16 +337,24 @@ const generateForType = Effect.fn(function* (
         card.fileMetadata?.fileName ||
         (typeof card.content === "string" ? card.content : undefined);
       // The frame's description doesn't read the transcript, so neither waits
-      // for the other: a transcript alone can take 20 seconds.
-      const [described, aiTranscript] = yield* Effect.all(
+      // for the other: a transcript alone can take 20 seconds. A failed
+      // description still lets the transcript end, so the step's retry doesn't
+      // find the renderer on this same file.
+      const [description, aiTranscript] = yield* Effect.all(
         [
-          generateImageMetadataForStoredKey(job, card.thumbnailKey, title, {
-            telemetry,
-          }),
+          Effect.result(
+            generateImageMetadataForStoredKey(job, card.thumbnailKey, title, {
+              telemetry,
+            })
+          ),
           transcribe,
         ],
         { concurrency: "unbounded" }
       );
+      if (Result.isFailure(description)) {
+        return yield* Effect.fail(description.failure);
+      }
+      const described = description.success;
       return {
         ...described,
         aiTranscript,

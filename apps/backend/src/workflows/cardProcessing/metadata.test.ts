@@ -446,6 +446,37 @@ describe("generating metadata", () => {
       )
     );
 
+    it.live("a failed description waits for the transcript to end", () =>
+      Effect.gen(function* () {
+        let transcribed = false;
+        const { generate } = setup(
+          videoCard,
+          {
+            "generate-image-metadata": { throws: new Error("model down") },
+            "process-audio": processedAudio("welcome to the launch", 12),
+          },
+          {},
+          {},
+          undefined,
+          (ops) => (spec) =>
+            spec.op === "process-audio"
+              ? ops(spec).pipe(
+                  Effect.delay("50 millis"),
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      transcribed = true;
+                    })
+                  )
+                )
+              : ops(spec)
+        );
+        expect(
+          yield* failureText(Effect.promise(() => generate("video")))
+        ).toContain("model down");
+        expect(transcribed).toBe(true);
+      })
+    );
+
     it.live("one known to have no sound isn't sent to be transcribed", () =>
       Effect.gen(function* () {
         const { fakes, generate, saved } = setup(videoCard, {
