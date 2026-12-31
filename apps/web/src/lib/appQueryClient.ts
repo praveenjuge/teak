@@ -4,6 +4,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   AppStore,
   type Query,
+  hashKey,
   type QueryKey,
   type WriteOutcome,
 } from "./appStore/store";
@@ -128,6 +129,8 @@ export const writesIdle = (store: AppStore): Stream.Stream<void> =>
     Stream.map(() => undefined)
   );
 
+const CARD_LISTS: QueryKey = [APP_QUERY_ROOT, "listLibraryCards"];
+
 const CARD_STATE_READS = new Set([
   "getCard",
   "getHiddenCards",
@@ -197,6 +200,31 @@ const started = (store: AppStore, meta: unknown, variables: unknown) => {
   }
 };
 
+/** The reads whose answers a write under way threw away, by key. */
+const thrownAway = new WeakMap<AppStore, Set<string>>();
+
+const readThrownAway = (store: AppStore) =>
+  Effect.suspend(() => {
+    const keys = thrownAway.get(store);
+    if (!keys || writeState(store, CARD_LISTS).running > 0) {
+      return Effect.void;
+    }
+    thrownAway.delete(store);
+    return store.refreshSoon(({ queryKey }) => keys.has(hashKey(queryKey)));
+  });
+
+/**
+ * For a read that kept what's on screen, because a write was under way: reads
+ * it again once none is. That write may have nothing to do with what the
+ * answer brought, so its own refresh can leave this read out.
+ */
+export const readAfterWrites = (store: AppStore, queryKey: QueryKey) =>
+  Effect.suspend(() => {
+    const keys = thrownAway.get(store) ?? new Set();
+    thrownAway.set(store, keys.add(hashKey(queryKey)));
+    return readThrownAway(store);
+  });
+
 const settled = (store: AppStore, meta: unknown, outcome: WriteOutcome) =>
   Effect.gen(function* () {
     const invalidates = invalidatesOf(meta);
@@ -206,6 +234,7 @@ const settled = (store: AppStore, meta: unknown, outcome: WriteOutcome) =>
     const kind = kindOf(invalidates);
     if (kind) {
       countWrite(store, kind, -1);
+      yield* readThrownAway(store);
     }
     if (invalidates === "all") {
       yield* refreshLiveQueries(

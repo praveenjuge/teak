@@ -5,6 +5,7 @@ import { appCall } from "./appApi";
 import {
   APP_QUERY_ROOT,
   type Invalidates,
+  readAfterWrites,
   type WriteState,
   writeState,
 } from "./appQueryClient";
@@ -135,9 +136,18 @@ const readKey = (
         )
       : load;
     return answer.pipe(
-      Effect.map((result) =>
-        keptAfterWrites(client, queryKey, pageParam, before, result)
-      )
+      Effect.flatMap((result) => {
+        const kept = keptAfterWrites(
+          client,
+          queryKey,
+          pageParam,
+          before,
+          result
+        );
+        return kept === result
+          ? Effect.succeed(result)
+          : Effect.as(readAfterWrites(client, queryKey), kept);
+      })
     );
   });
 
