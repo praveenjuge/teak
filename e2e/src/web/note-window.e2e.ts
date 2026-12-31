@@ -292,6 +292,7 @@ for (const how of ["closing the card", "moving to another card"] as const) {
         yield* Effect.promise(() =>
           expect.poll(() => slow.waiting.length).toBe(1)
         );
+        yield* Effect.promise(() => expect(noteWindow(browser)).toHaveCount(0));
         yield* Effect.promise(() =>
           browser.keyboard.press(
             how === "closing the card" ? "Escape" : "ArrowRight"
