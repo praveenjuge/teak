@@ -92,7 +92,11 @@ export const layOutFirst = (grid: Element) => {
     return drawn.end;
   }
   drawn?.end();
-  return layOut(grid, planMasonry, SIZES);
+  const end = layOut(grid, planMasonry, SIZES);
+  // A page whose screen streamed as loading had no grid for the page's own
+  // script to scroll back: this is the first moment it can.
+  restoreScroll();
+  return end;
 };
 
 const SCROLL_KEY = "teak:grid-scroll";
@@ -109,10 +113,66 @@ export const keepScroll = Option.liftThrowable(() =>
 );
 
 /**
- * Scrolls a reloaded page back before its first paint. The router does so too,
- * but only once the app runs, so the page would show its top until then.
+ * Where a reloaded page goes back to: the position it kept for this URL, while
+ * it is still at the top and this is not a fresh navigation. The page runs this
+ * from its source too, so it may use only its arguments.
  */
-const RESTORE_SCROLL = `try{const [href,y]=JSON.parse(sessionStorage.getItem("${SCROLL_KEY}"));if(href===location.href&&scrollY===0&&performance.getEntriesByType("navigation")[0].type!=="navigate")scrollTo(0,y)}catch{}`;
+export const keptScroll = (
+  read: () => string | null,
+  href: string,
+  scrolled: number,
+  navigation: string | undefined
+): number | undefined => {
+  try {
+    const kept: unknown = JSON.parse(read() ?? "");
+    if (!Array.isArray(kept)) {
+      return;
+    }
+    const [keptHref, y] = kept as [unknown, unknown];
+    if (
+      keptHref !== href ||
+      scrolled !== 0 ||
+      navigation === "navigate" ||
+      typeof y !== "number" ||
+      y <= 0
+    ) {
+      return;
+    }
+    return y;
+  } catch {
+    return;
+  }
+};
+
+/** Whether this load had had its one go at scrolling back. */
+let scrolledBack = false;
+
+/**
+ * Scrolls a reloaded page back. The router does so too, but only once the app
+ * runs, so the page would show its top until then; a page that streamed as
+ * loading has no grid to scroll yet, and takes its go when the grid arrives.
+ */
+const restoreScroll = () => {
+  if (scrolledBack) {
+    return;
+  }
+  scrolledBack = true;
+  const y = keptScroll(
+    () => sessionStorage.getItem(SCROLL_KEY),
+    window.location.href,
+    window.scrollY,
+    performance.getEntriesByType("navigation")[0]?.type
+  );
+  if (y !== undefined) {
+    window.scrollTo(0, y);
+  }
+};
+
+/**
+ * The same, for the page to run before its first paint. The router does so
+ * too, but only once the app runs, so the page would show its top until then.
+ */
+const RESTORE_SCROLL = `(()=>{const y=(${keptScroll})(()=>sessionStorage.getItem(${JSON.stringify(SCROLL_KEY)}),location.href,scrollY,performance.getEntriesByType("navigation")[0]?.type);if(y!==undefined)scrollTo(0,y)})()`;
 
 /**
  * Has the pictures and site icons on the screen in the page's first paint when
