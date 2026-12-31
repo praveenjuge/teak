@@ -8,27 +8,11 @@ import {
   noteWindow,
 } from "../helpers/app";
 import { markProcessing } from "../helpers/processing";
+import { setOnline } from "../helpers/page-hooks";
 import type { Browser } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 const OFFLINE_NOTICE = "You're offline. Changes will save when you reconnect.";
-
-/**
- * e2e has no network emulation, so this does what the browser does when the
- * connection drops or comes back: `navigator.onLine` changes and the window
- * hears `offline` or `online`.
- */
-const setOnline = (browser: Browser, online: boolean) =>
-  Effect.promise(() =>
-    browser.evaluate((isOnline: boolean) => {
-      Object.defineProperty(navigator, "onLine", {
-        configurable: true,
-        get: () => isOnline,
-      });
-      window.dispatchEvent(new Event(isOnline ? "online" : "offline"));
-      return null;
-    }, online)
-  );
 
 interface KeptCard {
   folderIds?: string[];

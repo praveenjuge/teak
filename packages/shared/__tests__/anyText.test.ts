@@ -78,7 +78,8 @@ const PIECES = [
 ];
 const LONE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-const SLOW_MS = 500;
+/** Far above any of them, for a busy machine; a runaway pattern takes minutes. */
+const SLOW_MS = 3000;
 
 const { chance, pick } = randomOf(5);
 const texts = [
