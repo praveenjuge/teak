@@ -27,7 +27,13 @@ test("llms, OpenAPI, and OAuth metadata are fresh", () =>
       // Blume's page data holds `/v1/...` path templates and `./public/fonts/...`
       // config paths; Google must not crawl any of them as pages.
       const robots = yield* Effect.promise(() => robotsResponse.text());
-      for (const rule of ["/api/v1/", "/mcp", "/v1", "/*public/fonts/"]) {
+      for (const rule of [
+        "/api/v1/",
+        "/api/docs/",
+        "/mcp",
+        "/v1",
+        "/*public/fonts/",
+      ]) {
         expect(robots).toContain(`\nDisallow: ${rule}\n`);
       }
       expect(

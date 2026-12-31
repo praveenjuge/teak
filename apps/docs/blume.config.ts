@@ -185,6 +185,10 @@ export default defineConfig({
     { from: "/llms-small.txt", to: "/llms.txt", status: 301 },
     { from: "/docs/index.md", to: "/docs.md", status: 301 },
     { from: "/docs/skills", to: "/docs/ai-agents", status: 301 },
+    { from: "/docs/mcp/api", to: "/docs/mcp", status: 301 },
+    // Blume's page data names the operations group by this path, but the
+    // group has no page of its own.
+    { from: "/reference/operations", to: "/docs/api", status: 301 },
     { from: "/changelog/09-*", to: "/changelog/september-2026", status: 301 },
     { from: "/authors/*", to: "/blog", status: 301 },
     ...legacyReferenceRedirects(openApi),
