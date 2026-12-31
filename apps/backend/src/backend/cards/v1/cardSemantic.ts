@@ -44,7 +44,14 @@ import type { CardDoc } from "../finish";
 // `semanticSearch` limit; the app's search actions do both
 // (`SearchCacheWriter`).
 
-const API_SEARCH_TIMEOUT_MS = 1500;
+// An index nobody asked for a while takes about 2 s to answer its first
+// question. A search that gives up earlier finds words only, which is what
+// someone who searches now and then would always get.
+const API_SEARCH_TIMEOUT_MS = 3000;
+// `like:` and `mood:` have no words to fall back on, so they wait as long as
+// the web app does (`GRID_SEMANTIC_TIMEOUT_MS`).
+const API_SIMILAR_TIMEOUT_MS = 5000;
+const API_RELEVANCE_TIMEOUT_MS = 1500;
 
 export type SemanticOutcome =
   | "ok"
@@ -96,7 +103,7 @@ const callCore = <Result>(
   env: ReadEnv,
   name: string,
   call: (core: CoreOps) => Promise<Result>,
-  timeoutMs = API_SEARCH_TIMEOUT_MS
+  timeoutMs: number
 ): Effect.Effect<Result, CoreSearchFailed> =>
   coreOp(env, call, { timeoutMs }).pipe(
     Effect.mapError(
@@ -165,7 +172,9 @@ export const semanticRanking = Effect.fn("semanticRanking")(function* (
   request: SemanticRequest | null,
   {
     cache,
-    timeoutMs = API_SEARCH_TIMEOUT_MS,
+    timeoutMs = request?.kind === "text"
+      ? API_SEARCH_TIMEOUT_MS
+      : API_SIMILAR_TIMEOUT_MS,
   }: { cache?: SearchCacheWriter; timeoutMs?: number } = {}
 ) {
   const answer = (value: RankingAnswer) => value;
@@ -261,7 +270,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
     candidates,
     spentToken = false,
     text,
-    timeoutMs = API_SEARCH_TIMEOUT_MS,
+    timeoutMs = API_RELEVANCE_TIMEOUT_MS,
   }: {
     cache?: SearchCacheWriter;
     candidates: readonly CardDoc[];
