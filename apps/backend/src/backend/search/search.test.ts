@@ -477,6 +477,40 @@ describe("meaning matches", () => {
     })
   );
 
+  it.live("waits for an index that is slow to answer its first question", () =>
+    Effect.gen(function* () {
+      const matches = [{ id: meaningOnly.id, score: 0.8 }];
+      const slowly = <T>(value: T) =>
+        Effect.runPromise(Effect.as(Effect.sleep("1700 millis"), value));
+      const ask = (query: string) =>
+        callV1(
+          world,
+          "listCards",
+          {},
+          `https://api.teakvault.com/v1/cards?${query}`,
+          {
+            env: {
+              CORE: {
+                vectorQuery: () => slowly({ matches }),
+                vectorSimilar: () => slowly({ found: true, matches }),
+              } as never,
+              FILES_BASE: "https://files.test",
+              FILES_SIGNING_SECRET: "secret",
+            },
+          }
+        );
+      const [words, similar] = yield* Effect.all(
+        [ask("q=cold%20soup"), ask(`similarTo=${soup.id}`)],
+        { concurrency: 2 }
+      );
+      expect(words.body.searchMode).toBe("hybrid");
+      expect(similar.status).toBe(200);
+      expect(
+        (similar.body.items as { id: string }[]).map(({ id }) => id)
+      ).toEqual([meaningOnly.id]);
+    })
+  );
+
   it.live("`GET /v1/cards` marks them the same way", () =>
     Effect.gen(function* () {
       const { body } = yield* callV1(
