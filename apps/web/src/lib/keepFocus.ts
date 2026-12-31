@@ -1,0 +1,54 @@
+import { Effect, FiberHandle } from "effect";
+import { focusMain } from "@/components/app-shell/mainContent";
+import { gridTabStop } from "@/components/grids/gridFocus";
+import { listen, observeMutations } from "@/lib/scoped";
+
+/** Long enough for a screen that knows a better place to choose it first. */
+const WAIT = "500 millis";
+
+const nowhere = () => document.activeElement === document.body;
+
+/**
+ * Gives the focus a place when what had it is gone and no screen chose one: a
+ * toast whose button was pressed, a window with no opener. Without it, the
+ * next Tab starts from the top and a screen reader reads the whole page. A
+ * new page starts from its top, so only losing the place within one counts.
+ */
+export const keepFocus = Effect.gen(function* () {
+  const waiting = yield* FiberHandle.make();
+  const run = yield* FiberHandle.runtime(waiting)();
+  let held: EventTarget | null = null;
+  let page = "";
+  const lost = () =>
+    held instanceof Node &&
+    !held.isConnected &&
+    nowhere() &&
+    page === location.pathname;
+  yield* listen(document, "focusin", ({ target }) => {
+    held = target;
+    page = location.pathname;
+  });
+  yield* observeMutations(
+    document.body,
+    () => {
+      if (lost()) {
+        run(
+          Effect.sleep(WAIT).pipe(
+            Effect.andThen(
+              Effect.suspend(() => {
+                if (!lost()) {
+                  return Effect.void;
+                }
+                const card = gridTabStop();
+                card?.focus({ preventScroll: true });
+                return card ? Effect.void : focusMain;
+              })
+            )
+          ),
+          { onlyIfMissing: true }
+        );
+      }
+    },
+    { childList: true, subtree: true }
+  );
+});

@@ -1,5 +1,4 @@
 import { Effect, Schedule } from "effect";
-import { focusMain } from "@/components/app-shell/mainContent";
 
 export function focusedElement(): HTMLElement | null {
   if (typeof document === "undefined") {
@@ -26,7 +25,7 @@ export const giveFocusBack = (target: HTMLElement | null | undefined) => {
 /**
  * Focuses `place` once what had the focus is gone. A dialog on its way out
  * looks for its own opener first and a list can still be on its way, so this
- * waits up to a second for both, then gives the page itself the focus.
+ * waits a little for both. After that, `keepFocus` picks.
  */
 export const focusOnceLost = (place: () => HTMLElement | null | undefined) =>
   Effect.sync(() => {
@@ -38,12 +37,7 @@ export const focusOnceLost = (place: () => HTMLElement | null | undefined) =>
   }).pipe(
     Effect.repeat({
       schedule: Schedule.spaced("50 millis"),
-      times: 20,
+      times: 9,
       until: (placed) => placed,
-    }),
-    Effect.andThen(
-      Effect.suspend(() =>
-        document.activeElement === document.body ? focusMain : Effect.void
-      )
-    )
+    })
   );

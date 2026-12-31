@@ -55,7 +55,9 @@ test("a card brought back from Archive or Trash shows in Everything", ({
         );
         yield* Effect.promise(() => expect(card).toBeHidden());
         yield* Effect.promise(() => screen.getByRole("link", page).click());
-        yield* Effect.promise(() => expect(card).toBeVisible());
+        yield* Effect.promise(() =>
+          expect(card, `the moved card in ${page}`).toBeVisible()
+        );
         yield* Effect.promise(() => card.secondaryTap());
         yield* Effect.promise(() =>
           screen.getByRole("menuitem", back, { exact: false }).click()
@@ -67,7 +69,8 @@ test("a card brought back from Archive or Trash shows in Everything", ({
         yield* Effect.promise(() => put(later));
         yield* Effect.promise(() =>
           expect(
-            browser.locator(`main [data-card-id="${later}"]`)
+            browser.locator(`main [data-card-id="${later}"]`),
+            `the later card in ${page}`
           ).toBeVisible()
         );
         yield* Effect.promise(() => expect.poll(() => held).toBe(0));
