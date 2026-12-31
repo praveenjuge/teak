@@ -24,18 +24,52 @@ const contextPaths = (): string[] =>
 const isUnder = (path: string, roots: string[]) =>
   roots.some((root) => path === root || path.startsWith(`${root}/`));
 
+const installed = Object.keys(
+  (
+    JSON.parse(readFileSync(join(FETCHER_DIR, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    }
+  ).dependencies
+);
+
+const packageOf = (specifier: string) =>
+  specifier
+    .split("/")
+    .slice(0, specifier.startsWith("@") ? 2 : 1)
+    .join("/");
+
 // The image builds `server.ts` from only the files the Dockerfile copies, so
 // a new import from anywhere else breaks only the image build.
 it.live("the fetcher image copies every source file its server imports", () =>
   Effect.gen(function* () {
+    const packages = new Set<string>();
     const build = yield* Effect.promise(() =>
       Bun.build({
         entrypoints: [join(FETCHER_DIR, "src/server.ts")],
         metafile: true,
+        plugins: [
+          {
+            name: "packages-named",
+            setup: (builder) => {
+              builder.onResolve({ filter: /^[@a-z]/ }, ({ importer, path }) => {
+                if (!(
+                  importer.includes("node_modules/") ||
+                  /^(?:node|bun):/.test(path)
+                )) {
+                  packages.add(packageOf(path));
+                }
+                return undefined;
+              });
+            },
+          },
+        ],
         target: "bun",
       })
     );
     expect(build.success).toBe(true);
+    // The image installs only these: a workspace package such as @teak/shared
+    // is found here and missing there.
+    expect(installed).toEqual(expect.arrayContaining([...packages]));
     const sources = Object.keys(build.metafile?.inputs ?? {})
       .map((input) => relative(REPO_ROOT, resolve(process.cwd(), input)))
       .filter((path) => !path.includes("node_modules/"));

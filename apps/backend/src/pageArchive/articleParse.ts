@@ -1,4 +1,3 @@
-import { cutText } from "@teak/shared/text/cutText";
 import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import { type Cause, Effect } from "effect";
 import { parseHTML } from "linkedom";
@@ -10,6 +9,7 @@ import {
   isArticleLength,
 } from "../../../../packages/shared/text/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "../../../../packages/shared/files/limits";
+import { cutText } from "../../../../packages/shared/text/cutText";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 import { RASTER_DATA_URI } from "./rasterDataUri";
