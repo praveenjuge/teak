@@ -26,7 +26,7 @@ const resvg = Effect.suspend(() =>
           () => import("@resvg/resvg-wasm")
         );
         const bytes = yield* Effect.tryPromise(() =>
-          Bun.file(wasmPath).arrayBuffer()
+          Bun.file(String(wasmPath)).arrayBuffer()
         );
         yield* Effect.tryPromise(() => module.initWasm(bytes));
         loaded = module;

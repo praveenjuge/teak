@@ -8,6 +8,7 @@ import { cardSearchDocuments, cardTextContents } from "../vault/schema";
 import { and, eq, type Fragment, raw, sql } from "../vault/sqlExpr";
 import { vaultQuery } from "../vault/vaultSql";
 import { flagEquals } from "./common";
+import type { VaultDoc } from "../writes/store";
 
 // Keyword search on the vault's FTS5 indexes
 // (migrations/vault/0002_card_search_fts.sql). A query splits into terms on
@@ -134,7 +135,7 @@ export const ftsQuery = (column: string, text: string): string | null => {
   return words.length === 0 ? null : matchOf(column, words, words.at(-1));
 };
 
-const matching = Effect.fnUntraced(function* <T>(
+const matching = Effect.fnUntraced(function* <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   options: {
     column: Column;

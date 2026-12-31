@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
@@ -348,12 +349,13 @@ export const pdfText = (
     }
     const bytes = result.parts.get("text");
     const text = bytes
-      ? new TextDecoder()
-          .decode(bytes)
-          // pdftotext ends each page with a form feed.
-          .replaceAll("\f", "\n")
-          .slice(0, FILES_EXTRACTED_TEXT_MAX_CHARACTERS)
-          .trim()
+      ? cutText(
+          new TextDecoder()
+            .decode(bytes)
+            // pdftotext ends each page with a form feed.
+            .replaceAll("\f", "\n"),
+          FILES_EXTRACTED_TEXT_MAX_CHARACTERS
+        ).trim()
       : "";
     const pageCount = positiveInteger(result.manifest.pages, 1_000_000);
     return {

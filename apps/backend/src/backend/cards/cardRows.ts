@@ -11,6 +11,7 @@ import {
   linkedPdfs,
 } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
+import type { VaultDoc } from "../writes/store";
 import { queueObjectDeletion } from "../writes/outbox";
 
 // The rows that hang off one card besides its search, tag, folder and link
@@ -23,22 +24,22 @@ type CardDoc = Doc<"cards">;
 const MAX_TEXT_ROWS_PER_CARD = 33;
 const EMBED_DEBOUNCE_MS = 30_000;
 
-const rowsWhere = <D>(
+const rowsWhere = <D extends VaultDoc>(
   ctx: WriteContext,
   table: AnyTable,
   where: Fragment,
   limit: number
-): Effect.Effect<(D & { id: string })[]> =>
-  ctx.docs.all<D & { id: string }>(
+): Effect.Effect<D[]> =>
+  ctx.docs.all<D>(
     table,
     ctx.docs.sql`WHERE ${where} ORDER BY creation_time LIMIT ${limit}`
   );
 
-const uniqueRow = Effect.fnUntraced(function* <D>(
+const uniqueRow = Effect.fnUntraced(function* <D extends VaultDoc>(
   ctx: WriteContext,
   table: AnyTable,
   where: Fragment
-): Effect.fn.Return<(D & { id: string }) | null> {
+): Effect.fn.Return<D | null> {
   const rows = yield* rowsWhere<D>(ctx, table, where, 2);
   if (rows.length > 1) {
     return yield* Effect.die(

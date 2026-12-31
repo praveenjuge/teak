@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import type {
   FilesScrapeResultItem,
   FilesScrapeSelectorResult,
@@ -101,7 +102,7 @@ export const sanitizeText = (
     return undefined;
   }
   if (normalized.length > maxLength) {
-    const cut = normalized.slice(0, maxLength);
+    const cut = cutText(normalized, maxLength);
     return isHighSurrogate(cut.charCodeAt(cut.length - 1))
       ? cut.slice(0, -1)
       : cut;

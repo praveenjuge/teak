@@ -215,7 +215,9 @@ export const ruleTextFor = Effect.fnUntraced(function* (
   );
 });
 
-const readBatch = Effect.fnUntraced(function* <D extends { id: string }>(
+const readBatch = Effect.fnUntraced(function* <
+  D extends Doc<"cards" | "folderCards">,
+>(
   ctx: WriteContext,
   table: typeof cards | typeof folderCards,
   folderId: string | undefined,

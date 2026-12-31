@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import { type Cause, Effect } from "effect";
 import { parseHTML } from "linkedom";
@@ -533,7 +534,7 @@ const truncateMarkdown = (
   if (markdown.length <= maxChars) {
     return { markdown, truncated: false };
   }
-  const head = markdown.slice(0, maxChars);
+  const head = cutText(markdown, maxChars);
   const boundary = head.lastIndexOf("\n\n");
   const cut = boundary > maxChars / 2 ? head.slice(0, boundary) : head;
   const fences = cut.match(/^\s*```/gmu)?.length ?? 0;

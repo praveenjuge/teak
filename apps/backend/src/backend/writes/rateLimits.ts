@@ -1,6 +1,7 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { Effect } from "effect";
 import { rateLimits } from "../vault/schema";
+import type { RateLimitDoc } from "./store";
 import type { WriteContext } from "./context";
 
 type LimitName = keyof typeof RATE_LIMIT_CONFIG;
@@ -20,12 +21,6 @@ interface LimitArgs {
 export type LimitResult =
   { ok: true; retryAfter?: number } | { ok: false; retryAfter: number };
 
-interface BucketRow {
-  id: string;
-  ts: number;
-  value: number;
-}
-
 const bucketConfig = Effect.fnUntraced(function* (
   name: LimitName
 ): Effect.fn.Return<TokenBucket> {
@@ -40,9 +35,9 @@ const bucketOf = Effect.fnUntraced(function* (
   ctx: WriteContext,
   name: LimitName,
   key: string | undefined
-): Effect.fn.Return<BucketRow | null> {
+): Effect.fn.Return<RateLimitDoc | null> {
   return (
-    (yield* ctx.docs.all<BucketRow>(
+    (yield* ctx.docs.all<RateLimitDoc>(
       rateLimits,
       ctx.docs
         .sql`WHERE name = ${name} AND ${key === undefined ? ctx.docs.sql`limit_key IS NULL` : ctx.docs.sql`limit_key = ${key}`} ORDER BY creation_time LIMIT 1`
@@ -51,7 +46,7 @@ const bucketOf = Effect.fnUntraced(function* (
 });
 
 const evaluate = (
-  existing: BucketRow | null,
+  existing: RateLimitDoc | null,
   config: TokenBucket,
   now: number,
   reserve: boolean

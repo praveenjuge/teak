@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { isHiddenTagList } from "@teak/shared/cards/tags";
 import {
   APP_NAME,
@@ -141,9 +142,10 @@ export function sanitizeFilename(rawName: string | undefined): string {
   const dot = base.lastIndexOf(".");
   const extension =
     dot > 0
-      ? cleanFilenamePart(base.slice(dot + 1))
-          .replace(/[^a-zA-Z0-9]/g, "")
-          .slice(0, MAX_EXTENSION_LENGTH)
+      ? cutText(
+          cleanFilenamePart(base.slice(dot + 1)).replace(/[^a-zA-Z0-9]/g, ""),
+          MAX_EXTENSION_LENGTH
+        )
       : "";
   const suffix = extension ? `.${extension}` : "";
   const stem = cleanFilenamePart(suffix ? base.slice(0, dot) : base)

@@ -19,6 +19,7 @@ import {
 } from "../vault/sqlExpr";
 import { vaultDocuments } from "../vault/vaultSql";
 import { type KeyValue, keyedAfter } from "./common";
+import type { VaultDoc } from "../writes/store";
 
 export interface PaginationArgs {
   cursor: string | null;
@@ -62,7 +63,7 @@ export const decodeKey = Effect.fnUntraced(function* (
   return position;
 });
 
-export const pageKeyed = Effect.fnUntraced(function* <T>(
+export const pageKeyed = Effect.fnUntraced(function* <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   args: PaginationArgs

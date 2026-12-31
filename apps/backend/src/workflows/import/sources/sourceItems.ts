@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import {
   MAX_FOLDER_NAME_LENGTH,
@@ -206,7 +207,7 @@ export function linkItem(source: string, link: SourceLink): ParsedBookmarkItem {
       error: problem ?? `${source} item has no link`,
     };
   }
-  const notes = link.notes?.trim().slice(0, MAX_NOTES_LENGTH);
+  const notes = cutText(link.notes?.trim(), MAX_NOTES_LENGTH);
   const folders = [
     ...new Set((link.folders ?? []).filter((name) => name.trim())),
   ].slice(0, MAX_FOLDERS_PER_CARD);

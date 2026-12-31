@@ -11,6 +11,7 @@ import type { AnyTable } from "../schema/table";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";
 import { asc, eq, orderBy, sql, whereClause } from "../vault/sqlExpr";
 import { vaultDocument } from "../vault/vaultSql";
+import type { VaultDoc } from "../writes/store";
 
 // The search caches a query reads and never fills: meaning rankings and
 // relevance scores `CORE` stored for a search, keyed by a hash of
@@ -18,7 +19,7 @@ import { vaultDocument } from "../vault/vaultSql";
 
 export type SemanticRanking = { cardId: string; score: number }[];
 
-const firstEntry = <T>(
+const firstEntry = <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   table: typeof semanticSearchResults | typeof searchRelevanceResults,
   key: string

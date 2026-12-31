@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import {
   ARTICLE_SUMMARY_INPUT_CHARS,
   ARTICLE_SUMMARY_MIN_WORDS,
@@ -228,8 +229,8 @@ export const summarizeArticle = Effect.fn("cardProcessing.summarizeArticle")(
         return skipped("article_missing");
       }
       const text = yield* call(() => new Response(object.body).text());
-      const opening = articlePlainText(text).slice(
-        0,
+      const opening = cutText(
+        articlePlainText(text),
         ARTICLE_SUMMARY_INPUT_CHARS
       );
       const content = buildLinkContentParts(card, undefined, {
