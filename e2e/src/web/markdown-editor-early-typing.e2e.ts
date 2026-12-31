@@ -81,6 +81,49 @@ describe("Markdown editor: typing before the page is live", () => {
       })
     ));
 
+  test("N and / work before the page is live", ({ browser, library, screen }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const id = yield* library.create(generateTestContent("Stays put"));
+        yield* Effect.promise(() =>
+          browser.route(/\/assets\/[^?]+\.js/, slowScripts(900))
+        );
+        const drawn = browser.locator("[data-editor-fallback]");
+        const { loaded } = yield* gotoServerDrawn(browser, "/", drawn);
+        yield* Effect.promise(() => browser.keyboard.press("n"));
+        // K picks a card, E archives it and O opens it anywhere else. Long
+        // enough to still be typing when the page takes over.
+        const text = new Array(5)
+          .fill("keep every one of these keys in the note")
+          .join(", ");
+        for (const character of text) {
+          yield* Effect.promise(() => browser.keyboard.type(character));
+        }
+        yield* Effect.promise(() => loaded);
+        const editor = noteEditor(browser);
+        yield* Effect.promise(() => expect(editor).toHaveText(text));
+        yield* Effect.promise(() => expect(editor).toBeFocused());
+        const { isArchived } = yield* Effect.promise(() =>
+          library.client.cards.get(id)
+        );
+        expect(isArchived).toBe(false);
+
+        const search = screen.getByRole("combobox");
+        const again = yield* gotoServerDrawn(browser, "/", search);
+        yield* Effect.promise(() => browser.keyboard.press("/"));
+        yield* Effect.promise(() => browser.keyboard.type("nook"));
+        yield* Effect.promise(() => expect(search).toHaveValue("nook"));
+        yield* Effect.promise(() => again.loaded);
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              browser.url().then((url) => new URL(url).searchParams.get("q"))
+            )
+            .toBe("nook")
+        );
+      })
+    ));
+
   for (const delay of [100, 900]) {
     test(`typing while the page loads goes on in the note (scripts ${delay} ms late)`, ({
       browser,

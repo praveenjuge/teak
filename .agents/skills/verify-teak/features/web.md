@@ -193,6 +193,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Quote.** `"verify-<run-id> quote"` is a quote at once; `> verify-<run-id> a quote` may become one, without the `>`.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Palette: …" within 30 s. One code beside words stays text.
 - **Note window.** Escape, X and a click outside save; "Discard" doesn't, and its message has "Undo". On a note's panel "Edit" (Ctrl+E) opens the same window; "Done" goes back, and no tile moves.
+- **Before the page is live.** Hold `/assets/**.js` back a second, press N and type: every letter is in the note, and no card is archived. `/` puts the cursor in the search field and selects what it holds. On a page without the first card (Tags, Favorites) an early N does nothing.
 - **Paste on the library.** A link: "Link saved" with "Undo". Other text: the window.
 - **Draft.** Reload keeps it, on the first card (localStorage `teak:composer-draft:<user id>`); saving clears it.
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser, "r" the recorder. `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer.

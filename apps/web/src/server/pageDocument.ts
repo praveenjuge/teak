@@ -3,6 +3,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type { DehydratedEntry } from "@/lib/appStore/store";
 import { LAY_OUT_GRID } from "@/components/grids/firstLayout";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
+import { EARLY_SHORTCUTS } from "@/lib/earlyShortcuts";
 import type { PageData, ScreenData } from "@/lib/pageData";
 import { filesOrigin } from "@/lib/public-env";
 import { SCREEN_ARRIVED } from "@/lib/screenArrival";
@@ -92,6 +93,7 @@ const headTags = (
     ...scripts.map((href) => link({ rel: "modulepreload", href })),
     // Before the first paint, so a dark page never flashes white.
     `<script nonce="${nonce}">${THEME_FROM_STORAGE}</script>`,
+    `<script nonce="${nonce}">${EARLY_SHORTCUTS}</script>`,
   ].join("");
 
 /** The files a page needs from the start, for its `Link` header. */
