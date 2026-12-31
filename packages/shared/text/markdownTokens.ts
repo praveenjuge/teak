@@ -102,14 +102,31 @@ const withCardLinks = new Marked({
   gfm: true,
 });
 
+/**
+ * The parser calls itself for each quote and list inside another, so a text
+ * nested thousands deep runs it out of stack: that is read as plain text.
+ */
+const lex = (parser: Marked, source: string): Token[] => {
+  // eslint-disable-next-line teak/no-promise-code -- marked only throws, and this is called outside Effects.
+  try {
+    return parser.lexer(source);
+  } catch (error) {
+    if (!(error instanceof RangeError)) {
+      throw error;
+    }
+    const text = { raw: source, text: source, type: "text" } as const;
+    return [{ ...text, tokens: [text], type: "paragraph" }];
+  }
+};
+
 /** A note's tokens for editing: links to cards are tokens of their own. */
 export const lexNote = (source: string): Token[] =>
-  source.includes("|teak:") ? withCardLinks.lexer(source) : lexMarkdown(source);
+  source.includes("|teak:") ? lex(withCardLinks, source) : lexMarkdown(source);
 
 // Looking for footnotes searches the rest of the text at every paragraph, so
 // a long text without any (1 MB took about 4 s) is spared it.
 export const lexMarkdown = (source: string): Token[] =>
-  (source.includes("[^") ? withFootnotes : marked).lexer(source);
+  lex(source.includes("[^") ? withFootnotes : marked, source);
 
 const decodeNumeric = (value: string, base: number): string => {
   const code = Number.parseInt(value, base);

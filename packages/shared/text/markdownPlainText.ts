@@ -1,3 +1,4 @@
+import { cutText } from "./cutText";
 import type { Token, Tokens } from "marked";
 import { mayHaveCardLinks, replaceCardLinkTokens } from "../cards/cardLinks";
 import { decodeEntities, lexMarkdown, plainText } from "./markdownTokens";
@@ -101,11 +102,6 @@ const withCardLinkTitles = (source: string) =>
       )
     : source;
 
-const withoutLoneHighSurrogate = (text: string): string => {
-  const last = text.charCodeAt(text.length - 1);
-  return last >= 0xd8_00 && last <= 0xdb_ff ? text.slice(0, -1) : text;
-};
-
 /**
  * A note's Markdown as one line of plain text, cut to `maxLength`, with images
  * as their alt text and tables as cells. The source is read in a window that
@@ -132,7 +128,7 @@ export function markdownToPlainText(
     }
     windowLength *= 2;
   }
-  return withoutLoneHighSurrogate(text.slice(0, maxLength)).trimEnd();
+  return cutText(text, maxLength).trimEnd();
 }
 
 export const startsWithTable = (markdown: string): boolean =>

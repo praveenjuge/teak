@@ -5,6 +5,7 @@ import type { ContextMenuSaveState } from "../types/contextMenu";
 import type { TeakSaveResponse } from "../types/messages";
 import type { AutoSaveState } from "./autoSave";
 import { parseUrl } from "./restrictedUrl";
+import { FAILURE_WORDS, type FailureCode } from "./saveFailures";
 
 export type FileUploadState =
   "duplicate" | "error" | "idle" | "saving" | "success";
@@ -41,33 +42,14 @@ export interface PopupStatusInput {
 const isCardLimitError = (code?: string) =>
   code === CARD_ERROR_CODES.CARD_LIMIT_REACHED;
 
-const DETAIL_BY_CODE: Record<
-  string,
-  | "downloadFailed"
-  | "fileTooLarge"
-  | "rateLimited"
-  | "unreachable"
-  | "unsafeAddress"
-  | "unsupportedFile"
-> = {
-  ASSET_DOWNLOAD_FAILED: "downloadFailed",
-  ASSET_IS_PAGE: "downloadFailed",
-  FILE_TOO_LARGE: "fileTooLarge",
-  NETWORK_ERROR: "unreachable",
-  RATE_LIMITED: "rateLimited",
-  TIMEOUT: "unreachable",
-  UNSAFE_ASSET_URL: "unsafeAddress",
-  UNSUPPORTED_TYPE: "unsupportedFile",
-};
-
 const errorDetail = (
   t: PopupStatusStrings,
   message?: string,
   code?: string
-): string | undefined => {
-  const key = code ? DETAIL_BY_CODE[code] : undefined;
-  return key ? t(key) : message;
-};
+): string | undefined =>
+  code && code in FAILURE_WORDS
+    ? t(FAILURE_WORDS[code as FailureCode])
+    : message;
 
 const errorStatus = (
   t: PopupStatusStrings,

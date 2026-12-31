@@ -1,3 +1,4 @@
+import { cutText } from "./cutText";
 import type { Token, Tokens } from "marked";
 import { lexMarkdown, plainText } from "./markdownTokens";
 
@@ -98,7 +99,7 @@ export const sortedTaskOrder = (
   return [...others.slice(0, target), index, ...others.slice(target)];
 };
 
-const nameOf = (text: string) => text.trim().slice(0, TASK_NAME_LENGTH).trim();
+const nameOf = (text: string) => cutText(text.trim(), TASK_NAME_LENGTH).trim();
 const wordsOf = (text: string) =>
   nameOf(plainText(lexMarkdown(text)).replace(/\s+/gu, " ")).toLowerCase();
 

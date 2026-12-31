@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { formatLinkPrice } from "@teak/shared/cards/price";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
@@ -186,7 +187,7 @@ const transcriptBlock = (transcript: string | null | undefined) => {
     "",
     message("card.transcript"),
     text.length > TRANSCRIPT_PREVIEW_CHARS
-      ? `${text.slice(0, TRANSCRIPT_PREVIEW_CHARS)}… ${message("card.fullTextWithJson")}`
+      ? `${cutText(text, TRANSCRIPT_PREVIEW_CHARS)}… ${message("card.fullTextWithJson")}`
       : text,
   ];
 };
