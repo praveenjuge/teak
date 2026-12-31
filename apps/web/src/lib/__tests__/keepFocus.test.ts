@@ -35,6 +35,20 @@ it.effect("a button that goes with the focus gives it to the grid", () =>
   })
 );
 
+it.effect("with a window open, the window takes it, not the page behind", () =>
+  Effect.gen(function* () {
+    yield* keepFocus;
+    const held = draw(
+      '<main id="main-content"><div data-card-id="a" tabindex="0"></div></main><div role="dialog" aria-modal="true" tabindex="-1" id="open"></div><div role="dialog" aria-modal="true" tabindex="-1" id="closing" inert></div><button id="held"></button>'
+    );
+    held.focus();
+    held.remove();
+    yield* told;
+    yield* TestClock.adjust("500 millis");
+    expect(document.activeElement?.id).toBe("open");
+  })
+);
+
 it.effect("with no grid, the page itself takes it", () =>
   Effect.gen(function* () {
     yield* keepFocus;

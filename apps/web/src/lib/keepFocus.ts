@@ -8,6 +8,14 @@ const WAIT = "500 millis";
 
 const nowhere = () => document.activeElement === document.body;
 
+/** The open window on top: the page behind it can't take the focus. */
+const topWindow = () =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"][aria-modal="true"]:not([inert])'
+    )
+  ).at(-1);
+
 /**
  * Gives the focus a place when what had it is gone and no screen chose one: a
  * toast whose button was pressed, a window with no opener. Without it, the
@@ -42,9 +50,9 @@ export const keepFocus = Effect.gen(function* () {
                 if (!lost()) {
                   return Effect.void;
                 }
-                const card = gridTabStop();
-                card?.focus({ preventScroll: true });
-                return card ? Effect.void : focusMain;
+                const place = topWindow() ?? gridTabStop();
+                place?.focus({ preventScroll: true });
+                return place ? Effect.void : focusMain;
               })
             )
           )
