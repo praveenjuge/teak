@@ -1,4 +1,4 @@
-import { Effect, FiberHandle } from "effect";
+import { Effect, FiberSet } from "effect";
 import { focusMain } from "@/components/app-shell/mainContent";
 import { gridTabStop } from "@/components/grids/gridFocus";
 import { listen, observeMutations } from "@/lib/scoped";
@@ -15,8 +15,9 @@ const nowhere = () => document.activeElement === document.body;
  * new page starts from its top, so only losing the place within one counts.
  */
 export const keepFocus = Effect.gen(function* () {
-  const waiting = yield* FiberHandle.make();
-  const run = yield* FiberHandle.runtime(waiting)();
+  // Not FiberHandle: the build keeps it with code the first load leaves out.
+  const run = yield* FiberSet.makeRuntime<never>();
+  let waiting = false;
   let held: EventTarget | null = null;
   let page = "";
   const lost = () =>
@@ -31,11 +32,13 @@ export const keepFocus = Effect.gen(function* () {
   yield* observeMutations(
     document.body,
     () => {
-      if (lost()) {
+      if (!waiting && lost()) {
+        waiting = true;
         run(
           Effect.sleep(WAIT).pipe(
             Effect.andThen(
               Effect.suspend(() => {
+                waiting = false;
                 if (!lost()) {
                   return Effect.void;
                 }
@@ -44,8 +47,7 @@ export const keepFocus = Effect.gen(function* () {
                 return card ? Effect.void : focusMain;
               })
             )
-          ),
-          { onlyIfMissing: true }
+          )
         );
       }
     },
