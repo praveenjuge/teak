@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { sidebarMenuItem } from "@/components/ui/sidebarParts";
@@ -15,6 +16,7 @@ import { I18n } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";
 
 const Message = UiSchema.TaggedEnum({
+  Asked: {},
   Typed: { value: Schema.String },
   Submitted: {},
   Focused: {},
@@ -32,15 +34,24 @@ const focus = Mount.make("FocusNewFolder", {}, (input: HTMLInputElement) =>
   })
 );
 
+const nameInput = Html.ref("NewFolderName", "input");
 const ERROR_ID = "new-folder-error";
 
-/** The row a new folder is named in, at the end of the sidebar's folders. */
+/**
+ * The row a new folder is named in, at the end of the sidebar's folders. The
+ * next folder can be named while the last is saved: its name stays in the row.
+ */
 export const NewFolder = Html.component({
   name: "NewFolder",
+  /** How often a new folder was asked for since the row opened. */
+  props: Schema.Struct({ asked: Schema.Finite }),
   model: Schema.Struct({
     focused: Schema.Boolean,
     name: Schema.String,
-    saving: Schema.Boolean,
+    /** Whether `name` is saved as soon as `sent` is. */
+    queued: Schema.Boolean,
+    /** The name being saved. */
+    sent: Schema.NullOr(Schema.String),
     serverError: Schema.NullOr(Schema.String),
   }),
   message: Message,
@@ -48,23 +59,40 @@ export const NewFolder = Html.component({
   reads: { folders: Folders, i18n: I18n },
 })
   .make({
-    init: () => ({ focused: true, name: "", saving: false, serverError: null }),
+    init: () => ({
+      focused: true,
+      name: "",
+      queued: false,
+      sent: null,
+      serverError: null,
+    }),
+    onPropsChange: (next, prev) =>
+      next.asked > prev.asked ? Message.Asked() : undefined,
     update: ($, message) => {
-      const { focused, name, saving, serverError } = $.model;
+      const { focused, name, queued, sent, serverError } = $.model;
       const trimmed = name.trim();
       const problem = folderNameProblem(
         dataOf($.reads.folders) as readonly FolderSummary[] | undefined,
         trimmed
       );
       const submit = (stays: boolean) =>
-        problem || saving
-          ? $.evolve({ focused: stays })
-          : $.evolve({ focused: stays, saving: true }).run(
+        problem || sent !== null
+          ? $.evolve({ focused: stays, queued: sent !== null })
+          : $.evolve({ focused: stays, sent: trimmed }).run(
               CreateFolder.make({ name: trimmed })
             );
       switch (message._tag) {
+        case "Asked":
+          return $.evolve({
+            focused: true,
+            name: trimmed === sent ? "" : name,
+          }).run(HtmlCommand.focus(nameInput, () => Message.Focused()));
         case "Typed":
-          return $.evolve({ name: message.value, serverError: null });
+          return $.evolve({
+            name: message.value,
+            queued: false,
+            serverError: null,
+          });
         case "Submitted":
           return trimmed ? submit(focused) : $.emit(Done.Done({ focused }));
         case "Focused":
@@ -77,19 +105,33 @@ export const NewFolder = Html.component({
         case "Cancelled":
           return $.emit(Done.Done({ focused: true }));
         default:
-          return message.error === null
-            ? $.emit(Done.Done({ focused }))
-            : $.evolve({ saving: false, serverError: message.error });
+          if (message.error !== null) {
+            return $.evolve({
+              name: name || (sent ?? ""),
+              queued: false,
+              sent: null,
+              serverError: message.error,
+            });
+          }
+          if (trimmed === sent) {
+            return $.emit(Done.Done({ focused }));
+          }
+          return queued && !problem
+            ? $.evolve({ queued: false, sent: trimmed }).run(
+                CreateFolder.make({ name: trimmed })
+              )
+            : $.evolve({ queued: false, sent: null });
       }
     },
-    view: (h, { name, saving, serverError }) => {
+    view: (h, { name, sent, serverError }) => {
       const t = h.reads.i18n.t("sidebar.newFolder");
-      const problem = saving
-        ? null
-        : folderNameProblem(
-            dataOf(h.reads.folders) as readonly FolderSummary[] | undefined,
-            name.trim()
-          );
+      const problem =
+        name.trim() === sent
+          ? null
+          : folderNameProblem(
+              dataOf(h.reads.folders) as readonly FolderSummary[] | undefined,
+              name.trim()
+            );
       const error = problem
         ? translateServerMessage(h.reads.i18n.t("errors"), problem)
         : serverError;
@@ -103,6 +145,7 @@ export const NewFolder = Html.component({
               .class("folder-row-icon")
               .children(h.span.class("new-folder-dot")),
             h.input
+              .ref(nameInput)
               .attrs({
                 "aria-describedby": error ? ERROR_ID : undefined,
                 "aria-invalid": error ? "true" : undefined,

@@ -6,7 +6,7 @@ import {
   gotoApp,
   onScreenText,
 } from "../helpers/app";
-import { refuse } from "../helpers/answers";
+import { hold, refuse } from "../helpers/answers";
 import { pressWhileComposing } from "../helpers/page-hooks";
 import { expect, test } from "./fixtures";
 
@@ -438,5 +438,59 @@ test("a card's folders: the keys pick or create one, and a refused check goes ba
       yield* shows("Maps", true);
       yield* outage.works;
       expect(yield* Effect.promise(foldersOf)).not.toContain(fonts.id);
+    })
+  ));
+
+test("the next folder can be named while the last is still being saved", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
+      const add = screen.getByRole("button", "New folder").first();
+      const name = screen.getByLabel("New folder name");
+      const folders = Effect.promise(() => library.client.folders.list()).pipe(
+        Effect.map(({ items }) => items.map((folder) => folder.name))
+      );
+
+      const slow = yield* hold(browser, "POST", "/v1/folders");
+      yield* Effect.promise(() => add.click());
+      yield* Effect.promise(() => name.fill("Reading"));
+      yield* Effect.promise(() => name.press("Enter"));
+      yield* Effect.promise(() => add.click());
+      yield* Effect.promise(() => expect(name).toHaveValue(""));
+      yield* Effect.promise(() => expect(name).toBeFocused());
+      yield* Effect.promise(() => name.fill("Watching"));
+      yield* Effect.promise(() =>
+        expect.poll(() => slow.waiting.length).toBe(1)
+      );
+      slow.send();
+      yield* Effect.promise(() =>
+        expect.poll(() => runSpec(folders)).toContain("Reading")
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", "Reading")).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(name).toHaveValue("Watching"));
+
+      // Enter while the last one is saved is remembered.
+      yield* Effect.promise(() => name.press("Enter"));
+      yield* Effect.promise(() => add.click());
+      yield* Effect.promise(() => name.fill("Cooking"));
+      yield* Effect.promise(() => name.press("Enter"));
+      yield* Effect.promise(() =>
+        expect.poll(() => slow.waiting.length).toBe(1)
+      );
+      slow.send();
+      yield* Effect.promise(() =>
+        expect.poll(() => runSpec(folders)).toContain("Watching")
+      );
+      slow.stop();
+      yield* Effect.promise(() =>
+        expect.poll(() => runSpec(folders)).toContain("Cooking")
+      );
+      yield* Effect.promise(() => expect(name).toHaveCount(0));
     })
   ));

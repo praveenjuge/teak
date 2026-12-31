@@ -139,7 +139,8 @@ export const FolderTree = Html.component({
   name: "FolderTree",
   props: Schema.Struct({ activeFolderId: Schema.NullOr(Schema.String) }),
   model: Schema.Struct({
-    creating: Schema.Boolean,
+    /** How often a new folder was asked for since its row opened; 0 is closed. */
+    creating: Schema.Finite,
     drop: Schema.NullOr(Schema.String),
     /** The open folder, deleted once the page has left it. */
     leaving: Schema.NullOr(Leaving),
@@ -161,7 +162,7 @@ export const FolderTree = Html.component({
 })
   .make({
     init: () => ({
-      creating: false,
+      creating: 0,
       drop: null,
       leaving: null,
       menu: null,
@@ -198,10 +199,10 @@ export const FolderTree = Html.component({
           ? $.emit(
               FolderTreeEvent.RequestedDialog({ focusQuery: false, id: null })
             )
-          : $.evolve({ creating: true });
+          : $.evolve({ creating: $.model.creating + 1 });
       },
       FinishedNew: ($, { focused }) => {
-        const next = $.evolve({ creating: false });
+        const next = $.evolve({ creating: 0 });
         return focused
           ? next.run(HtmlCommand.focus(newButton, () => Message.Refocused()))
           : next;
@@ -449,12 +450,12 @@ export const FolderTree = Html.component({
             .children(Icon(h, Plus)),
         sidebarMenu(h).children(
           folders ? null : skeletonRows(h),
-          folders?.length === 0 && !model.creating && emptyRow(),
+          folders?.length === 0 && model.creating === 0 && emptyRow(),
           folders?.map(folderRow),
-          model.creating &&
+          model.creating > 0 &&
             NewFolder(h, {
               key: "new-folder",
-              props: {},
+              props: { asked: model.creating },
               onEmit: {
                 Done: ({ focused }) => Message.FinishedNew({ focused }),
               },
