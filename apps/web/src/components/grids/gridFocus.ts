@@ -62,7 +62,8 @@ export const gridTabStop = (grid: ParentNode | null = document) =>
 
 /**
  * Focuses `cardId` once what had the focus is gone (its menu, or a dialog the
- * grid opened), or the nearest of `cardIds` when the card itself went.
+ * grid opened), or the nearest of `cardIds` when the card itself went. The
+ * last card takes the grid with it, so this goes on without the grid.
  */
 export const FocusGrid = Command.make(
   "FocusGrid",
@@ -71,7 +72,6 @@ export const FocusGrid = Command.make(
       cardId: Schema.NullOr(Schema.String),
       cardIds: Schema.Array(Schema.String),
     },
-    mode: "switch",
   },
   ({ cardId, cardIds }) =>
     focusOnceLost(
@@ -86,5 +86,8 @@ export const FocusGrid = Command.make(
             )
               .map((id) => cardElement(document, id))
               .find((found) => found !== null))) ?? gridTabStop()
-    ).pipe(Effect.as({ _tag: "Refocused" } as const))
+    ).pipe(
+      Effect.forkDetach({ startImmediately: true }),
+      Effect.as({ _tag: "Refocused" } as const)
+    )
 );

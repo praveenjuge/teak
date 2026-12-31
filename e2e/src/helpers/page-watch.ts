@@ -33,7 +33,7 @@ const LIMITS = {
   /** The score of one shift; Google calls 0.1 for a whole visit good. */
   shift: 0.1,
   /** The same request this many times within `stormMs`. */
-  storm: 15,
+  storm: 40,
   stormMs: 5000,
 };
 

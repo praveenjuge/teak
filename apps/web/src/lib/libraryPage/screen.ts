@@ -132,7 +132,11 @@ const makeScreen = (
             focused = null;
             // The grid can be about to change under it: a tag that hides the
             // card, or a list still on its way.
-            return deck ? Effect.void : focusOnceLost(gridTabStop);
+            return deck
+              ? Effect.void
+              : focusOnceLost(
+                  () => cardElement(document, left) ?? gridTabStop()
+                );
           })
         );
   };
