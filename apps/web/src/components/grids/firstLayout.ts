@@ -123,6 +123,7 @@ export const keptScroll = (
   scrolled: number,
   navigation: string | undefined
 ): number | undefined => {
+  // eslint-disable-next-line teak/no-promise-code -- The page runs this function's source, so it can't reach for Effect.
   try {
     const kept: unknown = JSON.parse(read() ?? "");
     if (!Array.isArray(kept)) {
@@ -172,7 +173,7 @@ const restoreScroll = () => {
  * The same, for the page to run before its first paint. The router does so
  * too, but only once the app runs, so the page would show its top until then.
  */
-const RESTORE_SCROLL = `(()=>{const y=(${keptScroll})(()=>sessionStorage.getItem(${JSON.stringify(SCROLL_KEY)}),location.href,scrollY,performance.getEntriesByType("navigation")[0]?.type);if(y!==undefined)scrollTo(0,y)})()`;
+const RESTORE_SCROLL = `(()=>{const y=(${keptScroll})(()=>sessionStorage.getItem("teak:grid-scroll"),location.href,scrollY,performance.getEntriesByType("navigation")[0]?.type);if(y!==undefined)scrollTo(0,y)})()`;
 
 /**
  * Has the pictures and site icons on the screen in the page's first paint when
@@ -197,4 +198,4 @@ const showPictures = (grid: Element) => {
  * The same, for the page to run on the server's HTML. A bundler that keeps
  * names wraps functions in `__name`, which the page doesn't have.
  */
-export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL}(${showPictures})(grid)})()`;
+export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL};(${showPictures})(grid)})()`;
