@@ -150,6 +150,9 @@ test("a picture a link can't take says so, and can be picked again", ({
       );
       const toast = browser.locator('[data-slot="toast"]');
       const picture = browser.locator("[data-testid=link-image-input]");
+      const replace = screen
+        .getByRole("dialog")
+        .getByRole("button", "Replace image");
       const lamp = {
         buffer: Buffer.from(
           yield* Effect.promise(() =>
@@ -171,6 +174,8 @@ test("a picture a link can't take says so, and can be picked again", ({
           expect.poll(() => outage.sent.length).toBe(times)
         );
         yield* Effect.promise(() => expect(toast.first()).toBeVisible());
+        // Its button waits for the last try to end, which this input doesn't.
+        yield* Effect.promise(() => expect(replace).toBeEnabled());
       }
       yield* outage.works;
       yield* Effect.promise(() => picture.setInputFiles(lamp));

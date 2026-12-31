@@ -143,12 +143,15 @@ describe("Markdown editor: keyboard and slash commands", () => {
                 const body = yield* Effect.promise(() => response.text());
                 reads.answered += 1;
                 yield* Effect.promise(() => saved.promise);
-                yield* Effect.promise(() =>
-                  route.fulfill({
-                    body,
-                    headers: response.headers,
-                    status: response.status,
-                  })
+                // The page may have given up on it meanwhile.
+                yield* Effect.ignore(
+                  Effect.tryPromise(() =>
+                    route.fulfill({
+                      body,
+                      headers: response.headers,
+                      status: response.status,
+                    })
+                  )
                 );
                 reads.arrived += 1;
               })
@@ -183,7 +186,7 @@ describe("Markdown editor: keyboard and slash commands", () => {
         reads.held = false;
         saved.resolve();
         yield* Effect.promise(() =>
-          expect.poll(() => reads.arrived).toBe(reads.answered)
+          expect.poll(() => reads.answered - reads.arrived).toBe(0)
         );
         // The page has taken the answer in, and drawn it.
         yield* pageIdle(browser);
