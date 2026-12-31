@@ -8,8 +8,13 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const press = (key: string, init: KeyboardEventInit = {}) =>
-  document.body.dispatchEvent(
+/** Answers false when the script took the key. */
+const press = (
+  key: string,
+  init: KeyboardEventInit = {},
+  target: HTMLElement = document.body
+) =>
+  target.dispatchEvent(
     new KeyboardEvent("keydown", {
       bubbles: true,
       cancelable: true,
@@ -21,7 +26,7 @@ const press = (key: string, init: KeyboardEventInit = {}) =>
 const drawn = (attribute: string, html: string) => {
   const holder = document.createElement("div");
   holder.innerHTML = html;
-  const box = holder.querySelector<HTMLElement>("textarea, input");
+  const box = holder.querySelector<HTMLElement>("textarea, input, button");
   if (!box) {
     throw new Error("nothing drawn");
   }
@@ -59,9 +64,48 @@ test("the app's own keys for a new note and for search work early", () => {
   expect(document.activeElement).toBe(search);
 });
 
-test("keys with Ctrl, and any key once the app listens, are left alone", () => {
+test("search selects what it holds, as the app's own key does", () => {
+  const search = drawn(
+    "data-library-search",
+    '<input value="old words">'
+  ) as HTMLInputElement;
+  press("/");
+  expect([search.selectionStart, search.selectionEnd]).toEqual([0, 9]);
+});
+
+test("N presses the first card once the app has drawn it as a button", () => {
+  const card = drawn("data-new-note-composer", "<button></button>");
+  let presses = 0;
+  card.addEventListener("click", () => {
+    presses += 1;
+  });
+  expect(press("n")).toBe(false);
+  expect(presses).toBe(1);
+});
+
+test.each([
+  ["Ctrl", { ctrlKey: true }],
+  ["Meta", { metaKey: true }],
+  ["Alt", { altKey: true }],
+  ["Shift", { key: "N", shiftKey: true }],
+  ["a held key", { repeat: true }],
+  ["an input method", { isComposing: true }],
+])("leaves %s alone", (_name, init) => {
   const note = drawn("data-new-note-composer", "<textarea></textarea>");
-  expect(press("n", { ctrlKey: true })).toBe(true);
+  expect(press("n", init)).toBe(true);
+  expect(document.activeElement).not.toBe(note);
+});
+
+test("leaves keys typed in a field alone", () => {
+  drawn("data-new-note-composer", "<textarea></textarea>");
+  const search = drawn("data-library-search", "<input>");
+  search.focus();
+  expect(press("n", {}, search)).toBe(true);
+  expect(document.activeElement).toBe(search);
+});
+
+test("leaves every key alone once the app listens", () => {
+  const note = drawn("data-new-note-composer", "<textarea></textarea>");
   document.documentElement.dataset.shortcutsReady = "";
   expect(press("n")).toBe(true);
   expect(document.activeElement).not.toBe(note);

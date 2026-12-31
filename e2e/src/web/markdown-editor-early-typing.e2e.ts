@@ -109,10 +109,11 @@ describe("Markdown editor: typing before the page is live", () => {
         expect(isArchived).toBe(false);
 
         const search = screen.getByRole("combobox");
-        yield* gotoServerDrawn(browser, "/", search);
+        const again = yield* gotoServerDrawn(browser, "/", search);
         yield* Effect.promise(() => browser.keyboard.press("/"));
         yield* Effect.promise(() => browser.keyboard.type("nook"));
         yield* Effect.promise(() => expect(search).toHaveValue("nook"));
+        yield* Effect.promise(() => again.loaded);
         yield* Effect.promise(() =>
           expect
             .poll(() =>
