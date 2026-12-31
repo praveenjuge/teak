@@ -71,6 +71,12 @@ const current = () => {
   return urls;
 };
 
+/** Where the pages under test are served, or null for the published site. */
+export const testedOrigin = (): string | null =>
+  process.env.TEAK_E2E_HERMETIC === "1" || readStackState(ROOT)
+    ? new URL(env.appUrl).origin
+    : null;
+
 export const env = {
   /** The web app's URL, /app included, such as `http://localhost:3000/app`. */
   get appUrl() {

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Browser } from "@e2e-dev/web";
 import { Effect } from "effect";
-import { env } from "./env";
 
 /**
  * What no page of Teak may do, whatever a spec is about. Every test that
@@ -234,11 +233,11 @@ const problemsOf = (browser: Browser) =>
  * What axe finds on the page the test ended on. The driver runs it, so the
  * app's Content-Security-Policy doesn't refuse it.
  */
-const unusableNow = (browser: Browser) =>
+const unusableNow = (browser: Browser, origin: string) =>
   Effect.gen(function* () {
     const ready = yield* Effect.promise(() =>
       browser.evaluate(`(() => {
-        if (location.origin !== ${JSON.stringify(new URL(env.appUrl).origin)}) return false;
+        if (location.origin !== ${JSON.stringify(origin)}) return false;
         // A text on its way in is faint only for a moment.
         const still = new CSSStyleSheet();
         still.replaceSync("*, ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important }");
@@ -289,22 +288,18 @@ export const slowAnswers = (browser: Browser) =>
       )
     : Effect.void;
 
-/** Watches every page `browser` opens from here on. */
-export const watchPages = (browser: Browser) =>
+/** Watches every page of `origin` that `browser` opens from here on. */
+export const watchPages = (browser: Browser, origin: string) =>
   Effect.gen(function* () {
     yield* Effect.promise(() =>
-      browser.addInitScript(watchPage, [
-        KEPT,
-        LIMITS,
-        new URL(env.appUrl).origin,
-      ] as const)
+      browser.addInitScript(watchPage, [KEPT, LIMITS, origin] as const)
     );
     return {
       /** What the pages did that the spec didn't say they would. */
       unexpected: Effect.gen(function* () {
         const allowed = expected.get(browser) ?? [];
         return [
-          ...(yield* unusableNow(browser)),
+          ...(yield* unusableNow(browser, origin)),
           ...(yield* problemsOf(browser)),
         ].filter(
           ({ detail, kind }) =>

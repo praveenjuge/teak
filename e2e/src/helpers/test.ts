@@ -2,6 +2,7 @@ import { type Browser, test as bareTest } from "@e2e-dev/web";
 import { expect as e2eExpect, type Locator, type Screen } from "e2e";
 import { Duration, Effect } from "effect";
 import { eventually, NotYet, until } from "../effect/waits";
+import { testedOrigin } from "./env";
 import { slowAnswers, watchPages } from "./page-watch";
 
 export type { Browser } from "@e2e-dev/web";
@@ -20,8 +21,12 @@ const watched = (
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
+      const origin = testedOrigin();
+      if (origin === null) {
+        return yield* Effect.promise(() => use(browser));
+      }
       yield* slowAnswers(browser);
-      const watch = yield* watchPages(browser);
+      const watch = yield* watchPages(browser, origin);
       yield* Effect.promise(() => use(browser));
       const unexpected = yield* watch.unexpected;
       if (unexpected.length > 0) {
