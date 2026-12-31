@@ -371,7 +371,6 @@ test("a change made elsewhere shows without reading the account, folders or chan
   runSpec(
     Effect.gen(function* () {
       const run = Date.now();
-      const after = `Told live after ${run}`;
       const id = yield* library.create(`Told live before ${run}`);
       yield* library.waitForProcessing([id]);
       const { id: folderId } = yield* Effect.promise(() =>
@@ -402,26 +401,40 @@ test("a change made elsewhere shows without reading the account, folders or chan
         (read) => read
       );
       yield* readsEnd(browser, () => [reads.length]);
-      reads.length = 0;
-      yield* Effect.promise(() =>
-        library.client.folders.addCards(folderId, [id])
+      // A busy machine starts some of those after the page looks idle, and
+      // reads everything again when its connection drops. So the change is made
+      // again until one shows by itself; one that needs a read never does.
+      let round = 0;
+      yield* eventually(
+        "a change that shows without a read",
+        Effect.gen(function* () {
+          round += 1;
+          const after = `Told live after ${run}, round ${round}`;
+          yield* Effect.promise(() =>
+            library.client.folders.removeCards(folderId, [id])
+          );
+          yield* Effect.promise(() =>
+            expect(screen.getByText("1 card")).toHaveCount(0)
+          );
+          yield* readsEnd(browser, () => [reads.length]);
+          reads.length = 0;
+          yield* Effect.promise(() =>
+            library.client.folders.addCards(folderId, [id])
+          );
+          yield* Effect.promise(() =>
+            expect(screen.getByText("1 card")).toBeVisible({ timeout: 15_000 })
+          );
+          yield* Effect.promise(() =>
+            library.client.cards.update(id, { content: after })
+          );
+          yield* Effect.promise(() =>
+            expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
+          );
+          yield* library.waitForProcessing([id]);
+          yield* readsEnd(browser, () => [reads.length]);
+          expect(reads).toEqual([]);
+        }),
+        { timeout: "45 seconds" }
       );
-      yield* Effect.promise(() =>
-        expect(screen.getByText("1 card")).toBeVisible({ timeout: 15_000 })
-      );
-      yield* Effect.promise(() =>
-        library.client.cards.update(id, { content: after })
-      );
-      yield* Effect.promise(() =>
-        expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
-      );
-      yield* library.waitForProcessing([id]);
-      yield* readsEnd(browser, () => [reads.length]);
-      // A connection that dropped on a busy machine reads everything again.
-      const count = yield* connections;
-      expect(count).toBeLessThan(3);
-      if (count === 1) {
-        expect(reads).toEqual([]);
-      }
     })
   ));

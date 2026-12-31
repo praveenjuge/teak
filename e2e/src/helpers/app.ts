@@ -100,12 +100,29 @@ export const expectHydrated = Effect.fn("expectHydrated")(function* (
   );
 });
 
+/**
+ * The page asks before it goes until it knows an edit is saved, and leaving
+ * it would wait for that answer until the test ends.
+ */
+const leavesFreely = (browser: Browser) =>
+  until(
+    "the page to know its edits are saved",
+    // A test's first page has none open before it.
+    Effect.tryPromise(() =>
+      browser.evaluate(() =>
+        dispatchEvent(new Event("beforeunload", { cancelable: true }))
+      )
+    ).pipe(Effect.orElseSucceed(() => true)),
+    (leaves) => leaves
+  );
+
 export const gotoApp = Effect.fn("gotoApp")(function* (
   browser: Browser,
   path: string,
   /** `domcontentloaded` doesn't wait for the page's pictures. */
   waitUntil: "domcontentloaded" | "load" = "load"
 ) {
+  yield* leavesFreely(browser);
   yield* Effect.promise(() => browser.goto(appPath(path), { waitUntil }));
   yield* expectHydrated(browser);
 });
@@ -149,17 +166,7 @@ export const gotoServerDrawn = (
   );
 
 export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
-  // The page asks before it goes until it knows an edit is saved, and a
-  // reload would wait for that answer until the test ends.
-  yield* until(
-    "the page to know its edits are saved",
-    Effect.promise(() =>
-      browser.evaluate(() =>
-        dispatchEvent(new Event("beforeunload", { cancelable: true }))
-      )
-    ),
-    (leaves) => leaves
-  );
+  yield* leavesFreely(browser);
   yield* Effect.promise(() => browser.reload());
   yield* expectHydrated(browser);
 });
