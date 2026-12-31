@@ -9,7 +9,7 @@ import type { ReadEnv, SessionCaller } from "../reads/context";
 import { workflowDispatches } from "../vault/schema";
 import { vaultRows } from "../vault/vaultSql";
 import { writeAnswer } from "../writes/serve";
-import { VaultDocs } from "../writes/store";
+import { type VaultDoc, VaultDocs } from "../writes/store";
 import { servesV1Write } from "../writes/v1/serve";
 import { SESSION_ID, USER_ID } from "./authKit";
 import { callV1 } from "./readCalls";
@@ -108,7 +108,7 @@ export const documents = <D = Record<string, any>>(
   table: AnyTable
 ): D[] => {
   const docs = new VaultDocs(world.writeStores.vault);
-  return Effect.runSync(docs.all<D>(table));
+  return Effect.runSync(docs.all<VaultDoc>(table)) as D[];
 };
 
 export const searchHits = (world: Scenario, match: string): string[] => {
@@ -155,7 +155,7 @@ export const runTasks = (world: Scenario, now: number = Date.now()) =>
         return;
       }
       for (const row of due) {
-        yield* bg.writing((ctx) => runTask(ctx, row, spec));
+        yield* bg.writing((ctx) => runTask(ctx, row as never, spec));
       }
     }
   });

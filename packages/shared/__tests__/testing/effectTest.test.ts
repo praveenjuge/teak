@@ -1,3 +1,4 @@
+import { afterAll } from "bun:test";
 import {
   Console,
   Context,
@@ -140,21 +141,17 @@ describe("flakyTest", () => {
 });
 
 layer(Counter.layer)("layer", (it) => {
-  it.effect("builds the layer once for the block", () =>
-    Effect.gen(function* () {
-      const counter = yield* Counter;
-      expect(yield* counter.next).toBe(1);
-      expect(Counter.builds.count).toBe(1);
-    })
-  );
-
-  it.effect("shares the built service across tests", () =>
-    Effect.gen(function* () {
-      const counter = yield* Counter;
-      expect(yield* counter.next).toBe(2);
-      expect(Counter.builds.count).toBe(1);
-    })
-  );
+  const counted: number[] = [];
+  for (const test of ["one test", "another"]) {
+    it.effect(`builds the layer once for the block: ${test}`, () =>
+      Effect.gen(function* () {
+        const counter = yield* Counter;
+        counted.push(yield* counter.next);
+        expect(counted).toEqual(counted.map((_, index) => index + 1));
+        expect(Counter.builds.count).toBe(1);
+      })
+    );
+  }
 
   it.effect("still provides TestClock", () =>
     Effect.gen(function* () {
@@ -165,8 +162,5 @@ layer(Counter.layer)("layer", (it) => {
   );
 });
 
-describe("after the layer block", () => {
-  it("released the block's layer", () => {
-    expect(Counter.releases.count).toBe(1);
-  });
-});
+// After every block, whatever order they ran in.
+afterAll(() => expect(Counter.releases.count).toBe(1));

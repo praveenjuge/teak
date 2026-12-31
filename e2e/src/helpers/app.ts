@@ -149,6 +149,17 @@ export const gotoServerDrawn = (
   );
 
 export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
+  // The page asks before it goes until it knows an edit is saved, and a
+  // reload would wait for that answer until the test ends.
+  yield* until(
+    "the page to know its edits are saved",
+    Effect.promise(() =>
+      browser.evaluate(() =>
+        dispatchEvent(new Event("beforeunload", { cancelable: true }))
+      )
+    ),
+    (leaves) => leaves
+  );
   yield* Effect.promise(() => browser.reload());
   yield* expectHydrated(browser);
 });

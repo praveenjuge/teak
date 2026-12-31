@@ -1,0 +1,2 @@
+#!/bin/sh
+bun --no-env-file run scripts/repo/fix-guard.ts "$1"

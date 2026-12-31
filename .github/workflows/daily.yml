@@ -58,3 +58,22 @@ jobs:
       - name: Render pages in a real browser
         working-directory: apps/backend
         run: bun run test:browser
+
+  # A test that needs this machine's clock or English
+  # passes on every push until the day it doesn't.
+  elsewhere:
+    name: Unit tests in another time zone and language
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LANG: de_DE.UTF-8
+      TZ: Pacific/Kiritimati
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+      - run: bun --no-env-file scripts/repo/run-tasks.ts test

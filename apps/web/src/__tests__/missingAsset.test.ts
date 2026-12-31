@@ -42,7 +42,9 @@ describe("the app's built files", () => {
         const response = yield* answer("/app/assets/index-new1.js");
         expect(response?.status).toBe(200);
         expect(response?.headers.get("cache-control")).toBe(IMMUTABLE);
-        expect(yield* Effect.promise(() => response?.text())).toBe("code");
+        expect(yield* Effect.promise(async () => response?.text())).toBe(
+          "code"
+        );
       })
   );
 
@@ -56,7 +58,9 @@ describe("the app's built files", () => {
         expect(response?.status).toBe(404);
         expect(response?.headers.get("cache-control")).toBe("no-store");
         expect(response?.headers.get("content-type")).toContain("text/plain");
-        expect(yield* Effect.promise(() => response?.text())).toBe("Not found");
+        expect(yield* Effect.promise(async () => response?.text())).toBe(
+          "Not found"
+        );
       }
     })
   );

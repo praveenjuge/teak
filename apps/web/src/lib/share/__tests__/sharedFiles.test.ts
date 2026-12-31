@@ -44,7 +44,7 @@ describe("takeSharedFiles", () => {
         ["a.png", "image/png"],
         ["b é.pdf", "application/pdf"],
       ]);
-      expect(yield* Effect.promise(() => files?.[1]?.text())).toBe("two");
+      expect(yield* Effect.promise(async () => files?.[1]?.text())).toBe("two");
       expect([...entries.keys()]).toEqual(["https://teak.test/__share/2-b/0"]);
     })
   );

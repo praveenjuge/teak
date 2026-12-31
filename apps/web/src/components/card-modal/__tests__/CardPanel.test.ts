@@ -47,8 +47,8 @@ const cardOf = (extra: Partial<ClientCard> = {}) =>
 
 const show = Effect.fnUntraced(function* (
   card: ClientCard,
-  extra: Partial<typeof CardPanel.Props.Type> = {},
-  onEmit?: (event: typeof CardPanel.Events.Type) => void
+  extra: Partial<Component.Props<typeof CardPanel>> = {},
+  onEmit?: (event: Component.Events<typeof CardPanel>) => void
 ) {
   if (!root) {
     root = openPage(

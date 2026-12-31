@@ -15,10 +15,7 @@ export const jsonResponse = (body: unknown, init?: ResponseInit) =>
 export const socialFixture = <T = any>(name: string): T =>
   JSON.parse(
     readFileSync(
-      new URL(
-        `../workflows/cardProcessing/social/fixtures/${name}`,
-        import.meta.url
-      ),
+      `${import.meta.dirname}/../workflows/cardProcessing/social/fixtures/${name}`,
       "utf8"
     )
   );

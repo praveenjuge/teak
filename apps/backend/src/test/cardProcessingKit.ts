@@ -358,7 +358,11 @@ export const createCardVault = (
     updateCardFileMetadata: write("updateCardFileMetadata", (args) => {
       const target = card as FakeCard;
       const { height, width } = args as { height: number; width: number };
-      target.fileMetadata = { ...target.fileMetadata, height, width };
+      target.fileMetadata = {
+        ...(target.fileMetadata as object),
+        height,
+        width,
+      };
       return null;
     }),
     updateCardFilePreview: write("updateCardFilePreview", () => null),

@@ -284,9 +284,13 @@ test("a card still processing reads again until it settles, then stops", ({
       yield* readsEnd(browser, counts);
       card.processing = false;
       const settledFrom = reads;
-      yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
-      yield* Effect.promise(() =>
-        expect.poll(() => reads).toBeGreaterThan(settledFrom)
+      // The wait starts once the page has the last answer, which can be late.
+      yield* until(
+        "another read",
+        Effect.promise(() => browser.clock.runFor(POLL_MS)).pipe(
+          Effect.map(() => reads)
+        ),
+        (now) => now > settledFrom
       );
       yield* readsEnd(browser, counts);
       const quietFrom = reads;

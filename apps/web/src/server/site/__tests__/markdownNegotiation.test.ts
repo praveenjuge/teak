@@ -109,7 +109,9 @@ describe("negotiateMarkdown", () => {
       expect(result?.status).toBe(200);
       expect(result?.headers.get("Content-Type")).toBe(MARKDOWN_CT);
       expect(result?.headers.get("Vary")).toContain("Accept");
-      expect(yield* Effect.promise(() => result?.text())).toBe("# Teak\n");
+      expect(yield* Effect.promise(async () => result?.text())).toBe(
+        "# Teak\n"
+      );
     })
   );
 
@@ -122,7 +124,7 @@ describe("negotiateMarkdown", () => {
       );
       expect(result?.status).toBe(404);
       expect(result?.headers.get("Content-Type")).toBe(MARKDOWN_CT);
-      const body = yield* Effect.promise(() => result?.text());
+      const body = yield* Effect.promise(async () => result?.text());
       expect(body?.length).toBeGreaterThan(20);
       expect(body).toContain("https://teakvault.com/llms.txt");
       expect(result?.headers.get("Access-Control-Allow-Origin")).toBe("*");
@@ -145,7 +147,7 @@ describe("negotiateMarkdown", () => {
         assets
       );
       expect(result?.status).toBe(406);
-      expect(yield* Effect.promise(() => result?.text())).toContain(
+      expect(yield* Effect.promise(async () => result?.text())).toContain(
         "Accept: text/html"
       );
     })
@@ -164,7 +166,7 @@ describe("negotiateMarkdown", () => {
         expect(result?.status).toBe(200);
         expect(result?.headers.get("Content-Type")).toBe("text/html");
         expect(result?.headers.get("Vary")).toContain("Accept");
-        expect(yield* Effect.promise(() => result?.text())).toBe(
+        expect(yield* Effect.promise(async () => result?.text())).toBe(
           "<html></html>"
         );
       }
@@ -244,7 +246,9 @@ describe("negotiateMarkdown", () => {
         request("/x![a](evil)", "text/markdown"),
         assetsWith({})
       );
-      expect(yield* Effect.promise(() => result?.text())).not.toContain("evil");
+      expect(yield* Effect.promise(async () => result?.text())).not.toContain(
+        "evil"
+      );
     })
   );
 
@@ -257,7 +261,7 @@ describe("negotiateMarkdown", () => {
       });
       const result = yield* negotiate(head, assets);
       expect(result?.status).toBe(404);
-      expect(yield* Effect.promise(() => result?.text())).toBe("");
+      expect(yield* Effect.promise(async () => result?.text())).toBe("");
     })
   );
 

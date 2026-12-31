@@ -90,3 +90,14 @@ describe("Teak red as text", () => {
     }
   });
 });
+
+describe("quiet text", () => {
+  test("can be read on every light and dark surface it sits on", () => {
+    for (const scope of [":root", ".dark"]) {
+      const text = token(scope, "muted-foreground");
+      for (const surface of ["background", "card", "muted", "accent"]) {
+        expect(contrast(text, token(scope, surface))).toBeGreaterThan(4.5);
+      }
+    }
+  });
+});

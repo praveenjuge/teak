@@ -93,6 +93,8 @@ Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pr
 
 `bun run check:backend` is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, uncommitted files included, and runs types, lint and format on the changed files and the backend tests whose imports reach them. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
+The `commit-msg` hook asks a `fix:` commit for its guard ([Testing](/docs/testing#what-runs-without-you-asking)).
+
 Two checks run in the hook only when a file of theirs is staged: the docs typecheck (about 20 seconds) and the scripts' own tests. A change to `packages/shared` or the SDK that breaks the docs' pages shows in CI.
 
 The root `typecheck`, `lint`, `test` and `build` scripts run the workspaces' scripts of the same name through `scripts/repo/run-tasks.ts`, as many at once as the machine has cores. Nothing is cached, so `bun run verify` stays quick by leaving out what the branch can't have broken: `scripts/repo/affected.ts` picks the workspaces that hold a changed file, depend on one that does, or read a changed file elsewhere. That last list is `READS` in the same file; when a workspace starts reading another's files, `scripts/repo/affected.test.ts` fails until it is added. A changed root file picks every workspace.

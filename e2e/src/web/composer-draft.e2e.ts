@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { hold, pretend } from "../helpers/answers";
 import { gotoApp, newNote, noteEditor, reloadApp } from "../helpers/app";
+import { expectProblem } from "../helpers/page-watch";
 import { pageIdle } from "../helpers/test";
 import { type EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
@@ -201,6 +202,7 @@ test("more than 20 files at once skips the rest and says so, and a full plan off
       yield* gotoApp(browser, "/");
       const toast = browser.locator('[data-slot="toast"]');
       const before = yield* Effect.promise(() => countOf(library, "document"));
+      expectProblem(browser, "storm", /\/v1\/uploads/);
       yield* Effect.promise(() => browser.evaluate(drop, 22));
       yield* Effect.promise(() =>
         expect(

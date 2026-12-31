@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { gotoApp, newNote } from "../helpers/app";
+import { expectProblem } from "../helpers/page-watch";
 import { describe } from "../helpers/test";
 import { goToEnd, NOTE_EDITOR } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
@@ -49,6 +50,7 @@ describe("Markdown editor: drafts and saving", () => {
         const marker = generateTestContent("Failed save restore");
         let held: (() => void) | undefined;
         let refused = false;
+        expectProblem(browser, "error", /Editor test card limit/);
         // The composer saves with `POST /v1/cards`.
         yield* Effect.promise(() =>
           browser.route(/\/v1\/cards$/, (route) =>

@@ -1,3 +1,4 @@
+import type * as Component from "effect/ui/Component";
 import { afterEach, beforeEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it, TestClock } from "@teak/shared/testing/effectTest";
@@ -41,7 +42,7 @@ const transport = await createAppTransport();
 const { OpenCard } = await import("../OpenCard");
 const { refusedEditsAtom } = await import("../refusedEdits");
 
-type Props = typeof OpenCard.Props.Type;
+type Props = Component.Props<typeof OpenCard>;
 type Event = import("../OpenCard").OpenCardEvent;
 
 const cardOf = (extra: Partial<ClientCard> = {}) =>

@@ -20,6 +20,7 @@ const FOR_TESTS: Record<string, string> = {
   checkTranslationCall: "checks the native apps' translation calls",
   findTranslationCalls: "finds the native apps' translation calls",
   isAppVersionBelow: "writes the rows the native apps' update check is held to",
+  randomOf: "gives the tests that try things at random their choices",
   resetAnalytics: "puts the module back between tests",
   resetClientTelemetry: "puts the module back between tests",
 };

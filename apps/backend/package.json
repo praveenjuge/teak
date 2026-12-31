@@ -11,7 +11,7 @@
     "generate": "wrangler types",
     "test": "bun test --parallel=2 --no-isolate --path-ignore-patterns=src/rendering.test.ts src container/src fetcher/src mcp-app/src",
     "test:browser": "bun test src/rendering.test.ts",
-    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p tsconfig.test.json --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
   },
   "dependencies": {
     "@effect/ai-cloudflare": "4.2.1",

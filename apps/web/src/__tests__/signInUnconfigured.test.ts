@@ -24,7 +24,7 @@ it.live("fails closed when sign-in is not configured", () =>
     expect(response?.status).toBe(503);
     expect(response?.headers.get("location")).toBeNull();
     expect(response?.headers.get("cache-control")).toBe("no-store");
-    expect(yield* Effect.promise(() => response?.text())).toContain(
+    expect(yield* Effect.promise(async () => response?.text())).toContain(
       "Sign-in is temporarily unavailable"
     );
   })

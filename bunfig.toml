@@ -392,6 +392,39 @@ excludeFiles = ["**/__tests__/**", "*.test.*", "apps/web/src/components/ui/**"]
 rules = { "teak/no-ui-string" = "error" }
 
 [[lint.overrides]]
+files = ["apps/web/src/**", "apps/extension/**"]
+# The note editor leaves composing keys out before any of its parts see them.
+excludeFiles = [
+  "**/__tests__/**",
+  "*.test.*",
+  "apps/web/src/components/text-editor/**",
+]
+rules = { "teak/no-bare-enter" = "error" }
+
+[[lint.overrides]]
+# Code that runs in a Worker, where requests share the module's memory.
+files = [
+  "apps/backend/src/**",
+  "apps/web/src/server/**",
+  "apps/web/src/server.ts",
+]
+excludeFiles = ["*.test.*", "**/test/**", "**/__tests__/**"]
+rules = { "teak/no-shared-promise" = "error" }
+
+[[lint.overrides]]
+files = ["apps/**", "packages/**"]
+# The Containers' images are built without packages/shared.
+excludeFiles = [
+  "*.test.*",
+  "**/test/**",
+  "**/__tests__/**",
+  "apps/apple/**",
+  "apps/backend/container/**",
+  "apps/backend/fetcher/**",
+]
+rules = { "teak/no-text-cut" = "error" }
+
+[[lint.overrides]]
 files = ["e2e/src/**"]
 rules = { "teak/no-e2e-agent" = "error" }
 

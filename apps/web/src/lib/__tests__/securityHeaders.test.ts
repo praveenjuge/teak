@@ -166,16 +166,16 @@ describe("web security headers", () => {
 
   test("upgrades insecure requests when the environment is missing", () => {
     const previous = process.env.NODE_ENV;
-    delete process.env.NODE_ENV;
+    Reflect.deleteProperty(process.env, "NODE_ENV");
     try {
       expect(buildContentSecurityPolicy()).toContain(
         "upgrade-insecure-requests"
       );
     } finally {
       if (previous === undefined) {
-        delete process.env.NODE_ENV;
+        Reflect.deleteProperty(process.env, "NODE_ENV");
       } else {
-        process.env.NODE_ENV = previous;
+        Object.assign(process.env, { NODE_ENV: previous });
       }
     }
   });
@@ -288,7 +288,7 @@ describe("configured local backend security policy", () => {
     (environment) => {
       const previous = process.env.NODE_ENV;
       if (environment === undefined) {
-        delete process.env.NODE_ENV;
+        Reflect.deleteProperty(process.env, "NODE_ENV");
       }
       try {
         const policy = policyFor(
@@ -301,9 +301,9 @@ describe("configured local backend security policy", () => {
         expect(policy).toContain("upgrade-insecure-requests");
       } finally {
         if (previous === undefined) {
-          delete process.env.NODE_ENV;
+          Reflect.deleteProperty(process.env, "NODE_ENV");
         } else {
-          process.env.NODE_ENV = previous;
+          Object.assign(process.env, { NODE_ENV: previous });
         }
       }
     }

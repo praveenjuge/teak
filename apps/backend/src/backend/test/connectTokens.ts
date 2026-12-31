@@ -19,7 +19,9 @@ export const fakeConnectIssuer = () => {
   const { privateKey } = keys;
   const realFetch = globalThis.fetch;
   const install = (
-    fallback: typeof fetch = () =>
+    fallback: (
+      ...args: Parameters<typeof fetch>
+    ) => ReturnType<typeof fetch> = () =>
       Effect.runPromise(
         Effect.succeed(new Response("not found", { status: 404 }))
       )

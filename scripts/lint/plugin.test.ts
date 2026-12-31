@@ -23,6 +23,20 @@ const SAMPLES: Record<string, { code: string; file: string }[]> = {
       `,
     },
   ],
+  "no-bare-enter": [
+    {
+      file: "apps/web/src/sample.ts",
+      code: `
+        const add = ({ key }) => key === "Enter" && save(); // bad
+        field.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter") return; // bad
+        });
+        const pick = ({ composing, key }) => !composing && key === "Enter" && save();
+        const send = (event) => event.key === "Enter" && !event.isComposing && save();
+        const leave = ({ key }) => key === "Escape";
+      `,
+    },
+  ],
   "no-e2e-agent": [
     {
       file: "e2e/src/web/sample.e2e.ts",
@@ -93,6 +107,46 @@ const SAMPLES: Record<string, { code: string; file: string }[]> = {
       code: `
         parent.removeChild(node); // bad
         node.remove();
+      `,
+    },
+  ],
+  "no-shared-promise": [
+    {
+      file: "apps/backend/src/sample.ts",
+      code: `
+        let keys: Promise<Keys> | undefined; // bad
+        const reads = new Map();
+        const pages: Map<string, Promise<Page>> = new Map(); // bad
+        const modes = Effect.runSync(Cache.make({ lookup })); // bad
+        const config = Effect.runSync(Effect.cachedWithTTL(read, "1 minute")); // bad
+        const kept: Map<string, Page> = new Map();
+        const load: (url: string) => Promise<Page> = fetchPage;
+        const perRequest = () => Cache.make({ lookup });
+        const handle = () => {
+          let pending: Promise<Keys> | undefined;
+        };
+      `,
+    },
+    {
+      file: "apps/web/src/server/sample.ts",
+      code: "let mode: Promise<boolean> | undefined; // bad",
+    },
+    {
+      file: "apps/web/src/lib/sample.ts",
+      code: "let mode: Promise<boolean> | undefined;",
+    },
+  ],
+  "no-text-cut": [
+    {
+      file: "packages/shared/sample.ts",
+      code: `
+        title.slice(0, MAX_TITLE_LENGTH); // bad
+        notes?.trim().slice(0, maxLength); // bad
+        text.substring(0, limits.maxChars); // bad
+        cutText(title, MAX_TITLE_LENGTH);
+        Array.from(title).slice(0, MAX_TITLE_LENGTH).join("");
+        cards.slice(0, limit);
+        name.slice(0, name.length - 4);
       `,
     },
   ],
