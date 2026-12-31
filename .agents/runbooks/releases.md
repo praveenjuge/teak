@@ -44,7 +44,7 @@ Release notes: `version.whatsNew` in `apps/apple/store/store.config.json` or the
 
 ### Releasing the Mac
 
-The platforms share one app info (age rating, review details), so iOS ships first. `Apple Release Status` (started by App Store Connect's webhook, and daily) starts the Mac release once per version, when iOS is Ready for Distribution. A failed Mac run isn't retried; rerun it:
+The platforms share one app info (age rating, review details), so iOS ships first. `Apple Release Status` (started by App Store Connect's webhook, and daily) starts the Mac release once per version, when iOS is Ready for Distribution. A failed Mac run isn't retried; rerun it (when GitHub has no free Mac, any Apple release starts itself again, up to 8 times):
 
 ```bash
 gh workflow run apple-release.yml --ref main -f version=<version> -f platforms=macos -f dry_run=false

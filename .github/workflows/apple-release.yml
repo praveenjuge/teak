@@ -25,6 +25,11 @@ on:
         required: true
         default: true
         type: boolean
+      attempt:
+        description: "Which try this is; the workflow counts it when no Mac was free"
+        required: false
+        default: "1"
+        type: string
 concurrency:
   # Both platforms ship to app 6756574989 and take build numbers from its whole
   # history, so releases never allocate build numbers at the same time. The
@@ -310,6 +315,31 @@ jobs:
           TARGET_ID: ${{ steps.build.outputs.target_id }}
           VERSION_ID: ${{ steps.apple_version.outputs.id }}
         run: bun --no-env-file scripts/ci/apple-release.ts prove
+
+  # GitHub cancels a job that no Mac takes in 15 minutes, which isn't the run
+  # being cancelled. Nothing was built then, so the release starts again.
+  retry:
+    name: Try again when no Mac was free
+    if: ${{ !cancelled() && inputs.dry_run == false && needs.build.result == 'cancelled' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Bun and the CI scripts' packages
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "true"
+          filter: "@teak/scripts"
+      - name: Start the release again
+        env:
+          ATTEMPT: ${{ inputs.attempt }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: bun --no-env-file scripts/ci/apple-release.ts retry
 
   report-failure:
     name: Report failure ${{ matrix.label }}
