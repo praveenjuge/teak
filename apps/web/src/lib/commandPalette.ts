@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import type { CardType } from "@teak/shared/constants";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
@@ -151,8 +152,8 @@ export function paletteCardTitle(
   t: TeakTranslator<"commandPalette">,
   linkTitle: LinkTitleTranslator
 ): string {
-  return (cardTitle(card, linkTitle) || t("cards.untitled")).slice(
-    0,
+  return cutText(
+    cardTitle(card, linkTitle) || t("cards.untitled"),
     MAX_PALETTE_TITLE_LENGTH
   );
 }

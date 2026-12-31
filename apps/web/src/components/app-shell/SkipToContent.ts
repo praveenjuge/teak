@@ -1,33 +1,17 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { I18n } from "@/lib/i18n";
-import { heard } from "@/lib/scoped";
-import { MAIN_CONTENT_ID } from "./mainContent";
+import { focusMain, MAIN_CONTENT_ID } from "./mainContent";
 
 const Message = UiSchema.TaggedEnum({ Clicked: {} });
 
-// `main` takes focus only for this jump, so a click inside the page doesn't
-// focus it; the next Tab goes to the page's first control.
 class FocusMain extends Command.Service<FocusMain>()("shell/FocusMain", {
   args: {},
 }) {
-  static readonly layer = this.toLayer(() =>
-    Effect.gen(function* () {
-      const main = document.getElementById(MAIN_CONTENT_ID);
-      if (!main) {
-        return;
-      }
-      main.setAttribute("tabindex", "-1");
-      main.focus();
-      yield* heard(main, "blur").pipe(
-        Effect.andThen(Effect.sync(() => main.removeAttribute("tabindex"))),
-        Effect.forkDetach({ startImmediately: true })
-      );
-    })
-  );
+  static readonly layer = this.toLayer(() => focusMain);
 }
 
 /** The first Tab stop: jumps past the sidebar to the page. */

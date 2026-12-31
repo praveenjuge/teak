@@ -130,15 +130,20 @@ export const drawMarkdown = <M>(
       case "pre":
         return options.codeBlock
           ? options.codeBlock(node)
-          : h.pre.children(
-              h.code
-                .class(node.language && `language-${node.language}`)
-                .children(node.code)
-            );
+          : h.pre
+              .attr("tabindex", "0")
+              .children(
+                h.code
+                  .class(node.language && `language-${node.language}`)
+                  .children(node.code)
+              );
       case "table": {
         const table = h.table.children(draw(node.children));
         return options.tableClass
-          ? h.div.class(options.tableClass).children(table)
+          ? h.div
+              .attr("tabindex", "0")
+              .class(options.tableClass)
+              .children(table)
           : table;
       }
       case "td":

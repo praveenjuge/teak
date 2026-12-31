@@ -1,5 +1,6 @@
 import "@/components/tags/tags.css";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
@@ -19,6 +20,7 @@ import { searchFieldClassName } from "@/components/search/searchFieldClass";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import { focusOnceLost } from "@/lib/returnFocus";
 import {
   follow,
   link,
@@ -26,6 +28,7 @@ import {
   navigationCommands,
 } from "@/lib/navigation";
 
+const LIST_ATTRIBUTE = "data-tag-list";
 const popup = "menu popup-scroll tag-menu";
 const positioner = "positioner";
 const itemClass = "menu-item highlightable";
@@ -185,6 +188,13 @@ const Action = UiSchema.TaggedEnum({
   Clear: {},
   More: {},
   Menu: { id: Schema.NullOr(Schema.String) },
+  /** Rows came, moved or went; `gone` says where those were. */
+  Moved: {
+    gone: Schema.Array(
+      Schema.Struct({ index: Schema.Number, name: Schema.String })
+    ),
+  },
+  Placed: {},
   Manage: {
     name: Schema.String,
     mode: Schema.Literals(["rename", "merge", "delete"]),
@@ -294,12 +304,13 @@ function table(h: H, p: Data, id: string | null) {
           m.separator(h.div.class("menu-separator")),
           action("delete", Trash)
         );
-      return h.div
-        .class("no-box")
-        .children(
-          h.ul.class(grid).attr("aria-label", p.list).children(rows),
-          m.positioner(h.div.class(positioner)).children(menu)
-        );
+      return h.div.class("no-box").children(
+        h.ul
+          .class(grid)
+          .attrs({ "aria-label": p.list, [LIST_ATTRIBUTE]: "" })
+          .children(rows),
+        m.positioner(h.div.class(positioner)).children(menu)
+      );
     },
   });
 }
@@ -342,27 +353,64 @@ function fallback(h: H, p: Data) {
   );
 }
 
+/** Gives the focus to the row now where a renamed or deleted one was. */
+const FocusPlace = Command.make(
+  "FocusTagPlace",
+  { args: { index: Schema.Number }, mode: "switch" },
+  ({ index }) =>
+    focusOnceLost(() => {
+      const links = document.querySelectorAll<HTMLElement>(
+        `[${LIST_ATTRIBUTE}] .tag-link`
+      );
+      return (
+        links[Math.min(index, links.length - 1)] ??
+        document.querySelector<HTMLElement>(`[${LIBRARY_SEARCH_ATTRIBUTE}]`)
+      );
+    }).pipe(Effect.as(Action.Placed()))
+);
+
 export const TagList = Html.component({
   name: "TagList",
   props: Props,
-  model: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
+  model: Schema.Struct({
+    id: Schema.NullOr(Schema.String),
+    /** The tag last renamed, merged or deleted. */
+    managed: Schema.NullOr(Schema.String),
+  }),
   message: Action,
   events: Event,
 })
   .make({
-    init: () => ({ id: null }),
-    onPropsChange: (next, prev) =>
-      next.rows.length === prev.rows.length &&
-      next.rows.every((row, i) => row.id === prev.rows[i].id)
+    init: () => ({ id: null, managed: null }),
+    onPropsChange: (next, prev) => {
+      const same =
+        next.rows.length === prev.rows.length &&
+        next.rows.every((row, i) => row.id === prev.rows[i].id);
+      const names = new Set(next.rows.map(({ name }) => name));
+      return same
         ? undefined
-        : Action.Menu({ id: null }),
+        : Action.Moved({
+            gone: prev.rows.flatMap(({ name }, index) =>
+              names.has(name) ? [] : [{ index, name }]
+            ),
+          });
+    },
     update: {
       Approached: ($, message) => $.run(follow(message)),
       Followed: ($, message) => $.run(follow(message)),
       Clear: ($, event) => $.emit(event),
-      Manage: ($, event) => $.emit(event),
+      Manage: ($, event) => $.evolve({ managed: event.name }).emit(event),
       Menu: ($, { id }) => $.evolve({ id }),
       More: ($, event) => $.emit(event),
+      Moved: ($, { gone }) => {
+        const left = gone.find(({ name }) => name === $.model.managed);
+        return left
+          ? $.evolve({ id: null, managed: null }).run(
+              FocusPlace.make({ index: left.index })
+            )
+          : $.evolve({ id: null });
+      },
+      Placed: ($) => $.model,
     },
     view: (h, { id }) =>
       h.div.children(

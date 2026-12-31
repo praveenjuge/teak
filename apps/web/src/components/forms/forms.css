@@ -1,11 +1,7 @@
 @layer components {
   .key-on-primary {
     border-color: transparent;
-    background-color: color-mix(
-      in oklab,
-      var(--primary-foreground) 20%,
-      transparent
-    );
+    background-color: color-mix(in oklab, black 15%, transparent);
     color: var(--primary-foreground);
   }
 

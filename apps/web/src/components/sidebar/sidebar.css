@@ -390,7 +390,7 @@
     justify-content: center;
     border-radius: var(--radius-md);
     padding-inline: 0.25rem;
-    color: color-mix(in oklab, var(--sidebar-foreground) 45%, transparent);
+    color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
     transition: opacity 150ms var(--ease);
     -webkit-user-select: none;

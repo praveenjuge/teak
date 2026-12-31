@@ -359,6 +359,7 @@ export const GridCard = Html.component({
           "keydown",
           (event) => {
             const { alt, ctrl, key, meta, repeat, shift } = event;
+            // eslint-disable-next-line teak/no-bare-enter -- A button takes no text.
             if (key === "Enter" || key === " ") {
               return Message.Pressed();
             }

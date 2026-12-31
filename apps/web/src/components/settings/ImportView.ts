@@ -1,6 +1,7 @@
 import "./settings.css";
 import { IMPORT_PICKER_MODES } from "@teak/shared/files/importSources";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import { Collapsible } from "effect/ui/kit/Collapsible";
@@ -8,6 +9,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { ChevronRight, Copy, Download, Upload, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
+import { focusOnceLost } from "@/lib/returnFocus";
 import { spinner } from "../ui/parts";
 import { makeSettingsSelect } from "./SettingsSelect";
 import { type InitialFocus, settingsDialog } from "./settingsDialog";
@@ -15,7 +17,13 @@ import { dataRow } from "./settingsView";
 
 const SourcePicker = makeSettingsSelect("SourcePicker", IMPORT_PICKER_MODES);
 const fileInput = Html.ref("ImportFile", "input");
-const confirmButton = Html.ref("ConfirmImport", "button");
+const NOW_ATTRIBUTE = "data-import-now";
+/** The dialog's "Choose file", then the dialog itself, had the focus and went. */
+const FocusNow = Command.make("FocusImportNow", { mode: "switch" }, () =>
+  focusOnceLost(() =>
+    document.querySelector<HTMLElement>(`[${NOW_ATTRIBUTE}]`)
+  ).pipe(Effect.as({ _tag: "Moved" } as const))
+);
 const CSV_EXAMPLE = [
   "url,title,tags,folder,note,created",
   'https://example.com,Example,"design, type",Work/Design,A note,2024-05-01',
@@ -127,7 +135,10 @@ function csvExample(h: H, { example }: Idle, open: boolean) {
             c
               .panel(h.div)
               ?.children(
-                h.pre.class("import-hint-sample").children(CSV_EXAMPLE)
+                h.pre
+                  .attr("tabindex", "0")
+                  .class("import-hint-sample")
+                  .children(CSV_EXAMPLE)
               )
           ),
     })
@@ -206,7 +217,7 @@ function confirming(h: H, stage: Confirming, initialFocus: InitialFocus) {
       .class("settings-dialog-footer")
       .children(
         button(h).on("click", Message.Discard()).children(stage.cancel),
-        initialFocus(button(h, "default").ref(confirmButton))
+        initialFocus(button(h, "default").attr(NOW_ATTRIBUTE, ""))
           .on("click", Message.Confirm())
           .children(stage.confirm)
       ),
@@ -244,7 +255,10 @@ function stageView(h: H, p: P) {
           description: h.span
             .class(p.summaryHidden && "unseen")
             .children(p.summary),
-          action: button(h).on("click", Message.Open()).children(p.start),
+          action: button(h)
+            .attr(NOW_ATTRIBUTE, "")
+            .on("click", Message.Open())
+            .children(p.start),
         })
       );
     case "Interrupted":
@@ -256,7 +270,11 @@ function stageView(h: H, p: P) {
     case "Running":
       return h.div.class("import-stage").children(
         h.div
-          .attr("aria-live", "polite")
+          .attrs({
+            "aria-live": "polite",
+            tabindex: "-1",
+            [NOW_ATTRIBUTE]: "",
+          })
           .class("import-stage-card")
           .children(
             h.div
@@ -333,9 +351,8 @@ export const ImportView = Html.component({
     switch (message._tag) {
       case "Reset": {
         const reset = $.set({ ...initial, left: message.left });
-        // "Choose file" had the focus, and is gone.
-        return $.props.stage._tag === "Confirming"
-          ? reset.run(HtmlCommand.focus(confirmButton, () => Message.Moved()))
+        return $.props.stage._tag === "Confirming" || message.left
+          ? reset.run(FocusNow.make({}))
           : reset;
       }
       case "Open":

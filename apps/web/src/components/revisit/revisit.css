@@ -81,11 +81,7 @@
 
   .revisit-action-key-on-primary {
     border-color: transparent;
-    background-color: color-mix(
-      in oklab,
-      var(--primary-foreground) 20%,
-      transparent
-    );
+    background-color: color-mix(in oklab, black 15%, transparent);
     color: var(--primary-foreground);
   }
 
@@ -101,6 +97,8 @@
   .revisit-loading {
     height: min(26rem, var(--revisit-card-height));
     width: 100%;
+    /* The facts and buttons that come with a card, so it starts where this did. */
+    margin-bottom: 6.75rem;
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     border-radius: 1rem;
     background-color: var(--muted);

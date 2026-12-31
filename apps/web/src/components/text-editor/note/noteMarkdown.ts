@@ -362,7 +362,9 @@ const escapeLine = (line: string, index: number): string => {
     .replace(/^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/u, "$1\\$2")
     .replace(/^( {0,3})(-[- \t]*)$/u, "$1\\$2");
   if (index === 0) {
-    return escaped.replace(/^ {4}/u, "&nbsp;   ");
+    return escaped
+      .replace(/^ {4}/u, "&nbsp;   ")
+      .replace(/^( {0,3})\t/u, "$1&#9;");
   }
   return escaped
     .replace(/^( {0,3})(-+|=+)(?=[ \t]*$)/u, "$1\\$2")
@@ -501,7 +503,7 @@ const writeText = (value: string, next: string): string => {
     const end = index + found.length;
     const [read] = lexNote(found) as Tokens.Paragraph[];
     const isKept =
-      !/[*\\`~]/u.test(found) &&
+      !/[*\\`~]|\]\(|&#?[\da-z]+;/iu.test(found) &&
       /^(?:$|\s)/u.test(value.slice(end) || next) &&
       read.tokens.every(({ raw, type }) =>
         type === "link" ? raw.startsWith(scheme) : type === "text"

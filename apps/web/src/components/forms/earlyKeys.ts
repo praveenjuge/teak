@@ -6,6 +6,7 @@ import { isTypingTarget } from "@/lib/keyboardShortcuts";
 const LONGEST_WAIT = "15 seconds";
 
 const typed = ({ key }: KeyboardEvent) => {
+  // eslint-disable-next-line teak/no-bare-enter -- The listener below leaves composing keys alone.
   if (key === "Enter") {
     return "\n";
   }
