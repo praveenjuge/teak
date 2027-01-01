@@ -11,6 +11,13 @@ import {
   nowInSeconds,
 } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
+import {
+  BMP_MEMORY_FACTOR,
+  bmpLayout,
+  bmpToPng,
+  isBmp,
+  MAX_BMP_BYTES,
+} from "./bmp";
 import { inspectImageContainer } from "./imageContainer";
 import {
   bindingImageInfo,
@@ -36,6 +43,11 @@ const MAX_IMAGE_DIMENSION = 10_000;
  * decode and the copy.
  */
 export const MAX_SINGLE_READ_BYTES = 8 * 1024 * 1024;
+
+const isBmpKey = (key: string) => key.toLowerCase().endsWith(".bmp");
+
+const maxSingleRead = (key: string) =>
+  isBmpKey(key) ? MAX_BMP_BYTES : MAX_SINGLE_READ_BYTES;
 
 /**
  * What every upload finishing in this isolate may hold between them: the
@@ -210,11 +222,49 @@ const storeImage = (
       height: facts.height,
       sourceEtag: source.httpEtag,
       storedEtag: stored.httpEtag,
-      storedFileSize: source.size,
+      storedFileSize:
+        body instanceof Uint8Array ? body.byteLength : source.size,
       storedMimeType: facts.decodedFormat,
       width: facts.width,
     }))
   );
+
+/** No decoder after this one reads a BMP, so it is stored as a PNG. */
+const finalizedBmp = (
+  env: Env,
+  destinationKey: string,
+  source: R2Object,
+  bytes: Uint8Array
+): Effect.Effect<
+  FilesFinalizeImageResult,
+  MediaStoreFailed | OpFailure | R2ReadFailed
+> =>
+  Effect.gen(function* () {
+    const layout = yield* bmpLayout(bytes);
+    const facts = {
+      decodedFormat: "image/png",
+      height: layout.height,
+      width: layout.width,
+    };
+    yield* checkDimensions(facts);
+    const png = yield* bmpToPng(bytes, layout);
+    return yield* storeImage(env, destinationKey, source, png, facts);
+  }).pipe(
+    Effect.catchTags({
+      BmpNotConverted: ({ cause }) =>
+        Effect.fail(new R2ReadFailed({ cause, key: source.key })),
+      BmpRefused: () => Effect.fail(new OpFailure("not_an_image")),
+    })
+  );
+
+/**
+ * A picture that couldn't be held in memory goes the slower way, which can't
+ * read a BMP: that one fails as a read that may pass, and is tried again.
+ */
+const notHeld = (key: string): Effect.Effect<null, R2ReadFailed> =>
+  isBmpKey(key)
+    ? Effect.fail(new R2ReadFailed({ cause: new Error("bmp_not_held"), key }))
+    : Effect.succeed(null);
 
 const finalizedFromMemory = (
   env: Env,
@@ -223,7 +273,7 @@ const finalizedFromMemory = (
   source: R2ObjectBody
 ): Effect.Effect<
   FilesFinalizeImageResult | null,
-  MediaStoreFailed | OpFailure
+  MediaStoreFailed | OpFailure | R2ReadFailed
 > =>
   Effect.gen(function* () {
     // A body that breaks off mid-read is read again, step by step.
@@ -232,7 +282,10 @@ const finalizedFromMemory = (
       Effect.catch(() => Effect.succeed(null))
     );
     if (!bytes) {
-      return null;
+      return yield* notHeld(sourceKey);
+    }
+    if (isBmp(bytes)) {
+      return yield* finalizedBmp(env, destinationKey, source, bytes);
     }
     const info = yield* Effect.tryPromise(() =>
       images.info(new Blob([bytes]).stream())
@@ -269,7 +322,7 @@ const finalizedFromOneRead = (
     const images = env.IMAGES;
     if (
       !images ||
-      (expectedSize ?? 0) > MAX_SINGLE_READ_BYTES ||
+      (expectedSize ?? 0) > maxSingleRead(sourceKey) ||
       isSvgObject(sourceKey)
     ) {
       return null;
@@ -279,27 +332,31 @@ const finalizedFromOneRead = (
       Effect.tapError(() => discardBody(source))
     );
     if (
-      source.size > MAX_SINGLE_READ_BYTES ||
+      source.size > maxSingleRead(sourceKey) ||
       isSvgObject(sourceKey, source.httpMetadata?.contentType)
     ) {
       yield* discardBody(source);
       return null;
     }
+    // A large BMP takes all there is, so it waits for the others to finish.
+    const needed = isBmpKey(sourceKey)
+      ? Math.min(source.size * BMP_MEMORY_FACTOR, MAX_HELD_BYTES)
+      : source.size;
     return yield* Effect.acquireUseRelease(
       // Checked and taken in one step, so uploads side by side can't both take
       // the last of it.
       Effect.sync(() => {
-        const fits = heldBytes + source.size <= MAX_HELD_BYTES;
-        heldBytes += fits ? source.size : 0;
+        const fits = heldBytes + needed <= MAX_HELD_BYTES;
+        heldBytes += fits ? needed : 0;
         return fits;
       }),
       (fits) =>
         fits
           ? finalizedFromMemory(env, images, params, source)
-          : discardBody(source).pipe(Effect.as(null)),
+          : Effect.andThen(discardBody(source), notHeld(sourceKey)),
       (fits) =>
         Effect.sync(() => {
-          heldBytes -= fits ? source.size : 0;
+          heldBytes -= fits ? needed : 0;
         })
     );
   });

@@ -521,7 +521,11 @@ export const storeUploadedFile = Effect.fn("uploads.storeFile")(function* (
     content: validated.markdown ? outcome.data.content : args.content,
     fileKey: destinationKey,
     fileName,
-    fileSize: args.fileSize,
+    // The sent size was checked against the source; a BMP is stored as a PNG,
+    // whose size differs.
+    fileSize: trustedImageFacts
+      ? trustedImageFacts.storedFileSize
+      : args.fileSize,
     fileType: verifiedMimeType ?? args.fileType,
     storedFileSize: outcome.data.storedFileSize,
     storedFileType: storedMimeType,
