@@ -203,7 +203,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Instant upload card.** A picked, dropped or pasted file shows a disabled card at once with "Uploading <n>%". Abort its `PUT` with a route: "Upload failed" with "Retry" and "Remove"; Retry ends in the real card.
 - **The server makes the card.** The network log shows `POST /v1/uploads` with `card`, then the `PUT`, and no `POST /v1/cards`. Close the tab once the `PUT` is sent: the card is there on the next open.
 - **Checked just after.** A picture's local preview stays up until the stored one loads: no empty tile or change of height. `broken.svg` holding `<svg nope` ends as a card reading "This file couldn’t be read. Upload it again.", with no Download.
-- **BMP.** `scan.bmp` ends as a picture card named "scan.png", with the same pixels (`apps/backend/src/images/bmp.ts`). One over 32 MB, or compressed, can't be read.
+- **BMP.** `scan.bmp` ends as a picture card named "scan.png", with the same pixels (`apps/backend/src/images/bmp.ts`). One over 25 MB, or compressed, can't be read.
 
 **Gotchas:**
 

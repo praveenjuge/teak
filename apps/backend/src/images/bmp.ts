@@ -1,18 +1,28 @@
 /* eslint-disable no-bitwise -- A BMP packs its pixels and channels into bits. */
 import { crc32 } from "node:zlib";
-import { Data, Effect } from "effect";
+import { Data, Effect, Stream } from "effect";
 
 // Cloudflare's image decoders read no BMP, so nothing could check, resize or
 // describe one. An uploaded BMP is kept as a PNG instead, which loses nothing.
 
 /** A BMP this doesn't read: cut off, compressed, or of an unknown layout. */
 export class BmpRefused extends Data.TaggedError("BmpRefused")<{
-  readonly cause?: unknown;
   readonly message: `bmp_${string}`;
 }> {}
 
-/** The largest BMP turned into a PNG: about 11 megapixels at 24 bits. */
-export const MAX_BMP_BYTES = 32 * 1024 * 1024;
+/** A readable BMP whose PNG couldn't be made now, which may pass. */
+export class BmpNotConverted extends Data.TaggedError("BmpNotConverted")<{
+  readonly cause: unknown;
+}> {}
+
+/** The largest BMP turned into a PNG: a 24-bit picture of a 4K screen fits. */
+export const MAX_BMP_BYTES = 25 * 1024 * 1024;
+
+/**
+ * What turning a BMP into a PNG may hold at once, over the BMP's own size: the
+ * BMP, and at worst as much again for the PNG's parts and for the whole.
+ */
+export const BMP_MEMORY_FACTOR = 3;
 
 /** Few colors take few bits, so a small file can still be a huge picture. */
 const MAX_BMP_PIXELS = 50_000_000;
@@ -229,14 +239,26 @@ const rowReader = (bytes: Uint8Array, layout: BmpLayout): RowReader => {
 
 const PNG_SIGNATURE = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 
-const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
-  const out = new Uint8Array(12 + data.length);
+const CHUNK_OVERHEAD = 12;
+
+/** Writes a chunk whose data comes in `parts` to `out`; answers where it ends. */
+const writeChunk = (
+  out: Uint8Array,
+  at: number,
+  type: string,
+  parts: readonly Uint8Array[]
+): number => {
   const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  out.set(new TextEncoder().encode(type), 4);
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
+  const dataAt = at + 8;
+  out.set(new TextEncoder().encode(type), at + 4);
+  let end = dataAt;
+  for (const part of parts) {
+    out.set(part, end);
+    end += part.length;
+  }
+  view.setUint32(at, end - dataAt);
+  view.setUint32(end, crc32(out.subarray(at + 4, end)));
+  return end + 4;
 };
 
 /** How many pixels' worth of rows are compressed at a time. */
@@ -268,7 +290,7 @@ const pngRows = (layout: BmpLayout, readRow: RowReader, channels: number) => {
 export const bmpToPng = Effect.fn("images.bmpToPng")(function* (
   bytes: Uint8Array,
   given: BmpLayout
-): Effect.fn.Return<Uint8Array<ArrayBuffer>, BmpRefused> {
+): Effect.fn.Return<Uint8Array<ArrayBuffer>, BmpNotConverted> {
   const [red, green, blue, alpha] = given.masks;
   const layout: BmpLayout =
     alpha !== 0 && alphaIsEmpty(bytes, given)
@@ -281,26 +303,17 @@ export const bmpToPng = Effect.fn("images.bmpToPng")(function* (
   view.setUint32(4, layout.height);
   header[8] = 8;
   header[9] = channels === 4 ? 6 : 2;
-  const data = yield* Effect.tryPromise({
-    try: () =>
-      new Response(
-        pngRows(layout, rowReader(bytes, layout), channels)
-      ).arrayBuffer(),
-    catch: (cause) => new BmpRefused({ cause, message: "bmp_not_converted" }),
-  });
-  const parts = [
-    PNG_SIGNATURE,
-    pngChunk("IHDR", header),
-    pngChunk("IDAT", new Uint8Array(data)),
-    pngChunk("IEND", new Uint8Array(0)),
-  ];
+  const compressed = yield* Stream.fromReadableStream({
+    evaluate: () => pngRows(layout, rowReader(bytes, layout), channels),
+    onError: (cause) => new BmpNotConverted({ cause }),
+  }).pipe(Stream.runCollect);
+  const size = compressed.reduce((sum, { length }) => sum + length, 0);
   const out = new Uint8Array(
-    parts.reduce((sum, { length }) => sum + length, 0)
+    PNG_SIGNATURE.length + header.length + size + CHUNK_OVERHEAD * 3
   );
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
+  out.set(PNG_SIGNATURE);
+  let at = writeChunk(out, PNG_SIGNATURE.length, "IHDR", [header]);
+  at = writeChunk(out, at, "IDAT", compressed);
+  writeChunk(out, at, "IEND", []);
   return out;
 });

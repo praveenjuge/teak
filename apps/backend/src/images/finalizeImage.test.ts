@@ -11,6 +11,7 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
+import { MAX_BMP_BYTES } from "./bmp";
 import {
   finalizeImage,
   MAX_HELD_BYTES,
@@ -480,7 +481,7 @@ describe("one read for the usual picture", () => {
         bytes: redBmp(),
         httpMetadata: { contentType: "image/bmp" },
       });
-      reportSize(bucket, MAX_HELD_BYTES);
+      reportSize(bucket, MAX_BMP_BYTES);
       const outcomes = yield* Effect.all(
         [1, 2].map(() =>
           runOp(env, { sourceKey: BMP_KEY }).pipe(

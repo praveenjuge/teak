@@ -11,7 +11,13 @@ import {
   nowInSeconds,
 } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
-import { bmpLayout, bmpToPng, isBmp, MAX_BMP_BYTES } from "./bmp";
+import {
+  BMP_MEMORY_FACTOR,
+  bmpLayout,
+  bmpToPng,
+  isBmp,
+  MAX_BMP_BYTES,
+} from "./bmp";
 import { inspectImageContainer } from "./imageContainer";
 import {
   bindingImageInfo,
@@ -229,7 +235,10 @@ const finalizedBmp = (
   destinationKey: string,
   source: R2Object,
   bytes: Uint8Array
-): Effect.Effect<FilesFinalizeImageResult, MediaStoreFailed | OpFailure> =>
+): Effect.Effect<
+  FilesFinalizeImageResult,
+  MediaStoreFailed | OpFailure | R2ReadFailed
+> =>
   Effect.gen(function* () {
     const layout = yield* bmpLayout(bytes);
     const facts = {
@@ -241,9 +250,11 @@ const finalizedBmp = (
     const png = yield* bmpToPng(bytes, layout);
     return yield* storeImage(env, destinationKey, source, png, facts);
   }).pipe(
-    Effect.catchTag("BmpRefused", () =>
-      Effect.fail(new OpFailure("not_an_image"))
-    )
+    Effect.catchTags({
+      BmpNotConverted: ({ cause }) =>
+        Effect.fail(new R2ReadFailed({ cause, key: source.key })),
+      BmpRefused: () => Effect.fail(new OpFailure("not_an_image")),
+    })
   );
 
 /**
@@ -327,12 +338,16 @@ const finalizedFromOneRead = (
       yield* discardBody(source);
       return null;
     }
+    // A large BMP takes all there is, so it waits for the others to finish.
+    const needed = isBmpKey(sourceKey)
+      ? Math.min(source.size * BMP_MEMORY_FACTOR, MAX_HELD_BYTES)
+      : source.size;
     return yield* Effect.acquireUseRelease(
       // Checked and taken in one step, so uploads side by side can't both take
       // the last of it.
       Effect.sync(() => {
-        const fits = heldBytes + source.size <= MAX_HELD_BYTES;
-        heldBytes += fits ? source.size : 0;
+        const fits = heldBytes + needed <= MAX_HELD_BYTES;
+        heldBytes += fits ? needed : 0;
         return fits;
       }),
       (fits) =>
@@ -341,7 +356,7 @@ const finalizedFromOneRead = (
           : Effect.andThen(discardBody(source), notHeld(sourceKey)),
       (fits) =>
         Effect.sync(() => {
-          heldBytes -= fits ? source.size : 0;
+          heldBytes -= fits ? needed : 0;
         })
     );
   });
