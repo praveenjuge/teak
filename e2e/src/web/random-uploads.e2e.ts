@@ -1,6 +1,7 @@
 import { randomOf } from "@teak/shared/testing/random";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { until } from "../effect/waits";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { shakyConnection } from "../helpers/connection";
 import { expectProblem } from "../helpers/page-watch";
@@ -75,6 +76,8 @@ for (const seed of SEEDS) {
         yield* gotoApp(browser, "/");
 
         const good: string[] = [];
+        /** Those of this round that Teak doesn't take. */
+        let refused: string[] = [];
         const done: string[] = [];
         let dropped = 0;
         const mark = `random-${seed}-`;
@@ -92,6 +95,11 @@ for (const seed of SEEDS) {
                   : []
               ),
               files: shells.flatMap((shell) => nameIn(shell) ?? []).sort(),
+              saved: shells.flatMap((shell) =>
+                shell.querySelector("[data-card-id]")
+                  ? [nameIn(shell) ?? "?"]
+                  : []
+              ),
             };
           }, mark);
         const kept = async () => {
@@ -111,6 +119,16 @@ for (const seed of SEEDS) {
               .locator('[data-slot="toast"]')
               .filter({ hasText: "Uploading" })
           ).toHaveCount(0, { timeout: 30_000 })
+        );
+        /** Every file dropped is a card, or says that it failed. */
+        const settled = until(
+          "every file to be saved or refused",
+          Effect.promise(shown),
+          ({ failed, saved }) =>
+            [...good, ...refused].every(
+              (name) => saved.includes(name) || failed.includes(name)
+            ),
+          { timeout: "30 seconds" }
         );
         const press = (name: string, which: "Remove" | "Retry") =>
           Effect.promise(() =>
@@ -140,6 +158,7 @@ for (const seed of SEEDS) {
           );
 
         for (let round = 0; round < ROUNDS; round += 1) {
+          refused = [];
           const dropsAt = chance(0.7) ? pick([1, 2, 3]) : 0;
           for (let at = 1; at <= DROPS_A_ROUND; at += 1) {
             const files = Array.from({ length: pick([1, 2, 4]) }, () => {
@@ -147,6 +166,11 @@ for (const seed of SEEDS) {
               dropped += 1;
               return { kind, name: `${mark}${dropped}.${KINDS[kind]}` };
             });
+            refused.push(
+              ...files.flatMap(({ kind, name }) =>
+                kind === REFUSED ? [name] : []
+              )
+            );
             good.push(
               ...files.flatMap(({ kind, name }) =>
                 kind === REFUSED ? [] : [name]
@@ -162,8 +186,7 @@ for (const seed of SEEDS) {
               yield* connect(true);
             }
           }
-          yield* uploaded;
-          const { failed } = yield* Effect.promise(shown);
+          const { failed } = yield* settled;
           for (const name of failed) {
             const which = good.includes(name) ? "Retry" : "Remove";
             done.push(`${which} ${name}`);
