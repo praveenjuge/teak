@@ -245,6 +245,34 @@ describe("Cloudflare tracer", () => {
         expect(spans.every((span) => span.ended)).toBe(true);
       })
   );
+
+  it.live("a span the runtime refuses doesn't hold its run up", () =>
+    Effect.gen(function* () {
+      const { api } = fakeTracing();
+      let refusals = 0;
+      // Without an end to the refusals, a run that repeats its step would hang
+      // this test instead of failing it.
+      const refusing: typeof api = {
+        ...api,
+        withActiveSpan: (span, run) => {
+          refusals += 1;
+          if (refusals <= 1000) {
+            throw new Error("internal error");
+          }
+          return api.withActiveSpan(span, run);
+        },
+      };
+      const answer = yield* Effect.succeed("answer").pipe(
+        Effect.tap(() => Effect.sleep(1)),
+        Effect.withSpan("refused"),
+        Effect.provide(
+          Layer.succeed(Tracer.Tracer, makeCloudflareTracer(refusing))
+        )
+      );
+      expect(answer).toBe("answer");
+      expect(refusals).toBe(1);
+    })
+  );
 });
 
 describe("trace sampling", () => {
