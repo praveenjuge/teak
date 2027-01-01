@@ -84,11 +84,16 @@ const layOut = (
   };
 };
 
+/** Whether this load had had its one go at scrolling back. */
+let scrolledBack = false;
+
 /** Lays the cards out until the grid renders them placed, or this is ended. */
 export const layOutFirst = (grid: Element) => {
   const drawn = window.__teakGrid;
   window.__teakGrid = undefined;
   if (drawn?.grid === grid) {
+    // The page's script laid this grid out, so it had this load's go.
+    scrolledBack = true;
     return drawn.end;
   }
   drawn?.end();
@@ -145,9 +150,6 @@ export const keptScroll = (
   }
 };
 
-/** Whether this load had had its one go at scrolling back. */
-let scrolledBack = false;
-
 /** This load's navigation entry, typed the way gridTiming.ts reads it. */
 const navigationEntry = (): PerformanceNavigationTiming | undefined =>
   performance.getEntriesByType("navigation")[0] as
@@ -158,7 +160,7 @@ const navigationEntry = (): PerformanceNavigationTiming | undefined =>
  * runs, so the page would show its top until then; a page that streamed as
  * loading has no grid to scroll yet, and takes its go when the grid arrives.
  */
-const restoreScroll = () => {
+export const restoreScroll = () => {
   if (scrolledBack) {
     return;
   }
