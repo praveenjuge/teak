@@ -2,7 +2,7 @@ import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { WARM_START_WINDOW_MS } from "../media/containerPool";
-import { fetcherJson } from "../media/linkFetcher";
+import { fetcherJson, wakeLinkFetcher } from "../media/linkFetcher";
 import { INSTANCE_BUSY_STATUS } from "../media/mediaRenderer";
 import { Containers } from "./containers";
 
@@ -91,6 +91,17 @@ describe("Containers", () => {
         "renderer-1 GET /health",
         "renderer-1 POST /frame",
       ]);
+    })
+  );
+
+  it.effect("an app that opens wakes the fetcher the next link goes to", () =>
+    Effect.gen(function* () {
+      const { namespace, seen } = fakeNamespace(() => new Response("ok"));
+      const env = { LINK_FETCHER: namespace, LINK_FETCHER_INSTANCES: "4" };
+      yield* TestClock.adjust(WARM_START_WINDOW_MS);
+      yield* wakeLinkFetcher.pipe(Effect.provide(Containers.layer(env)));
+      yield* Containers.make(env).post("fetcher", post("/page"));
+      expect(seen).toEqual(["fetcher-1 GET /health", "fetcher-1 POST /page"]);
     })
   );
 
