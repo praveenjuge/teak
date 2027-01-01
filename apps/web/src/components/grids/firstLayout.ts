@@ -148,6 +148,11 @@ export const keptScroll = (
 /** Whether this load had had its one go at scrolling back. */
 let scrolledBack = false;
 
+/** This load's navigation entry, typed the way gridTiming.ts reads it. */
+const navigationEntry = (): PerformanceNavigationTiming | undefined =>
+  performance.getEntriesByType("navigation")[0] as
+    PerformanceNavigationTiming | undefined;
+
 /**
  * Scrolls a reloaded page back. The router does so too, but only once the app
  * runs, so the page would show its top until then; a page that streamed as
@@ -162,8 +167,7 @@ const restoreScroll = () => {
     () => sessionStorage.getItem(SCROLL_KEY),
     window.location.href,
     window.scrollY,
-    performance.getEntriesByType<PerformanceNavigationTiming>("navigation")[0]
-      ?.type
+    navigationEntry()?.type
   );
   if (y !== undefined) {
     window.scrollTo(0, y);
