@@ -26,6 +26,7 @@ import { keepNewestLinks } from "./localLibrary/links";
 import { localPage, readsLocally } from "./localLibrary/reader";
 import { tileTextWriter } from "./markdownLater";
 import { refusalOf, type V1Refusal } from "./v1Errors";
+import { answerWithEdits, waitingEdits } from "./waitingEdits";
 import { withWaitingNotes } from "./waitingNotes";
 
 /**
@@ -76,6 +77,7 @@ export const fetchKey = (
   queryKey: QueryKey,
   pageParam?: unknown
 ): Effect.Effect<unknown, unknown> => {
+  const libraryQuery = () => (inputOf(queryKey).query ?? {}) as LibraryQuery;
   const local =
     pageParam === undefined
       ? undefined
@@ -91,12 +93,7 @@ export const fetchKey = (
       })
     );
     return cursor === null
-      ? Effect.map(page, (first) =>
-          withWaitingNotes(
-            first,
-            (inputOf(queryKey).query ?? {}) as LibraryQuery
-          )
-        )
+      ? Effect.map(page, (first) => withWaitingNotes(first, libraryQuery()))
       : page;
   }
   if ((pageParam as PageParam | undefined)?.cursor?.startsWith("local:")) {
@@ -111,7 +108,22 @@ export const fetchKey = (
   const v1Input = (
     pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)
   ) as never;
-  return appCall(name, v1Input);
+  return Effect.suspend(() => {
+    const asked = waitingEdits();
+    return Effect.map(appCall(name, v1Input), (answer) =>
+      // The notes first: an edit can hide which card one became.
+      answerWithEdits(
+        name,
+        input,
+        answer &&
+          name === "listLibraryCards" &&
+          (pageParam as PageParam | undefined)?.cursor === null
+          ? withWaitingNotes(answer as { items: ClientCard[] }, libraryQuery())
+          : answer,
+        asked
+      )
+    );
+  });
 };
 
 /**

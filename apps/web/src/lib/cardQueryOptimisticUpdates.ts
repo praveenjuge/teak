@@ -195,6 +195,20 @@ const TEXT_FIELDS = new Set<CardField>([
   "url",
 ]);
 
+/** `card` with other words, and its tile's with them. */
+const withContent = (card: ClientCard, content: string): ClientCard => {
+  const { tileText: _old, ...rest } = card;
+  const tools = loadedMarkdownTools();
+  return {
+    ...rest,
+    content,
+    // Until the tools are here, the tile works it out as it draws.
+    ...(tools && {
+      tileText: tools.cardTileText({ content, type: card.type }),
+    }),
+  };
+};
+
 export function cardAfterFieldUpdate(
   card: ClientCard,
   { field, value, tagToRemove, task }: CardFieldEdit,
@@ -245,13 +259,7 @@ export function cardAfterFieldUpdate(
       if (!content) {
         return null;
       }
-      const { tileText: _tileText, ...rest } = card;
-      return {
-        ...rest,
-        content,
-        tileText: tools.cardTileText({ content, type: card.type }),
-        updatedAt: now,
-      };
+      return { ...withContent(card, content), updatedAt: now };
     }
     case "tags": {
       const tags = Array.isArray(value)
@@ -284,6 +292,9 @@ export function cardAfterFieldUpdate(
     default:
       if (!TEXT_FIELDS.has(field)) {
         return null;
+      }
+      if (field === "content" && typeof value === "string" && value.trim()) {
+        return { ...withContent(card, value.trim()), updatedAt: now };
       }
       return {
         ...card,

@@ -16,12 +16,13 @@ import type { AppStore } from "./appStore";
 import { StoreService, writer } from "./appStore/ui";
 import { followAccountLanguage } from "./followLanguage";
 import { translationsAtom } from "./i18n";
-import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
+import { localLibraryCaughtUp, readsLocally } from "./localLibrary/reader";
 import { onlineAtom } from "./network";
 import { setOfflineJournal } from "./offlineSync";
 import { appApiBase } from "./public-env";
 import { Count, Flag, storedKey, Text } from "./storage";
 import { runUploads } from "./upload/uploads";
+import { dropWaitingEdits, waitingEdits, withEdits } from "./waitingEdits";
 import { dropWaitingNotes, waitingNotes } from "./waitingNotes";
 import { getModelContext } from "./webmcpContext";
 
@@ -82,19 +83,25 @@ const localLibrary = (userId: string) =>
                 readsLocally(query.queryKey)
               ),
               userId,
+              waitingEdits,
+              withEdits,
               writeEpoch: () => writeState(store, LIBRARY_KEY).epoch,
             })
         )
   );
 
 /**
- * The journal is sent: the local copy reads what it saved, and each waiting
- * note gives way to its card. One whose card can't be told goes a while later.
+ * Once the journal is sent, the local copy reads what it saved, and each edit
+ * and note that waited as the sync started gives way to its card. A note whose
+ * card can't be told goes a while later.
  */
-const notesSynced = (store: AppStore) =>
-  Effect.gen(function* () {
-    const synced = waitingNotes();
-    localLibraryChanged();
+const syncing = (store: AppStore) => () => {
+  const edits = waitingEdits();
+  const synced = waitingNotes();
+  return Effect.gen(function* () {
+    // Until the copy has them, lists would show the cards as they were.
+    yield* localLibraryCaughtUp;
+    dropWaitingEdits(edits);
     yield* store.refresh();
     if (synced.length > 0) {
       yield* Effect.sleep("20 seconds").pipe(
@@ -107,6 +114,7 @@ const notesSynced = (store: AppStore) =>
       );
     }
   });
+};
 
 /**
  * Opens the person's journal of offline saves and edits
@@ -128,7 +136,7 @@ const offlineJournal = (userId: string) =>
                 `teak.sync.identity.${userId}`,
                 Text
               ),
-              onSynced: notesSynced(store),
+              onSync: syncing(store),
               open: setOfflineJournal,
               token: appAccessToken,
               unsentKey: storedKey("local", `teak.sync.unsent.${userId}`, Flag),

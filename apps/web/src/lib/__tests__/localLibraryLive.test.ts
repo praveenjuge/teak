@@ -10,6 +10,12 @@ import {
   localPage,
   readsLocally,
 } from "../localLibrary/reader";
+import {
+  addWaitingEdit,
+  dropWaitingEdits,
+  waitingEdits,
+  withEdits,
+} from "../waitingEdits";
 
 const LIBRARY = ["app", "listLibraryCards", { query: {} }];
 const names = ["indexedDB", "IDBKeyRange", "window"] as const;
@@ -67,21 +73,26 @@ const until = (done: () => boolean) =>
 
 /** A copy of a library of two cards, with its first reads over. */
 const openCopy = Effect.fnUntraced(function* (userId: string) {
-  const seen = { epoch: 0, refreshes: 0, since: [] as unknown[] };
+  const seen = { down: false, epoch: 0, refreshes: 0, since: [] as unknown[] };
   yield* followLocalLibrary({
     call: ((_: string, { query }: { query: { since: number } }) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
+        if (seen.down) {
+          return Effect.fail("unreachable");
+        }
         seen.since.push(query.since);
-        return {
+        return Effect.succeed({
           deletedIds: [],
           items: query.since === 0 ? [card("a"), card("b")] : [],
           pageInfo: { hasMore: false, nextCursor: null },
-        };
+        });
       })) as never,
     refresh: Effect.sync(() => {
       seen.refreshes += 1;
     }),
     userId,
+    waitingEdits,
+    withEdits,
     writeEpoch: () => seen.epoch,
   }).pipe(Effect.forkScoped);
   yield* until(() => readsLocally(LIBRARY) && seen.since.length === 2);
@@ -129,4 +140,27 @@ it.live("after this app's own write the changes are read", () =>
     localLibraryChanged(brought(card("a", { updatedAt: 5000 })));
     yield* until(() => seen.since.length === 3);
   }).pipe(Effect.scoped)
+);
+
+it.live("an edit still to sync shows, and only until it is dropped", () =>
+  Effect.gen(function* () {
+    const { titles } = yield* openCopy("waiting-edit");
+    addWaitingEdit(
+      { cardIds: ["a"], edit: (now) => ({ ...now, title: "edited" }) },
+      1
+    );
+    expect(yield* titles).toEqual(["b", "edited"]);
+    dropWaitingEdits(waitingEdits());
+    expect(yield* titles).toEqual(["a", "b"]);
+  })
+);
+
+it.live("a card just saved stays when the connection drops right after", () =>
+  Effect.gen(function* () {
+    const { seen, titles } = yield* openCopy("dropped");
+    seen.down = true;
+    seen.epoch += 1;
+    localLibraryChanged(brought(card("c")));
+    expect(yield* titles).toEqual(["a", "b", "c"]);
+  })
 );
