@@ -1,7 +1,8 @@
 import { LIVE_SESSION_HEADER, liveTokenOf } from "@teak/api/live";
 import { Effect } from "effect";
 import { answerJson } from "../boundary/route";
-import { Vaults } from "../services";
+import { wakeLinkFetcher } from "../media/linkFetcher";
+import { Containers, Vaults } from "../services";
 import type { KeySet } from "./auth/jwksCache";
 import { invalidAuthLimit } from "./auth/rateLimits";
 import { authorizedCaller } from "./auth/v1Caller";
@@ -18,7 +19,8 @@ const errorBody = (code: string, error: string) => ({ code, error });
 export const liveSocket = Effect.fn("live.socket")(function* (
   request: Request,
   env: Env,
-  keySet: KeySet
+  keySet: KeySet,
+  ctx: { waitUntil: (promise: Promise<unknown>) => void }
 ) {
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return yield* answerJson(
@@ -55,6 +57,13 @@ export const liveSocket = Effect.fn("live.socket")(function* (
     handed.set(
       LIVE_SESSION_HEADER,
       JSON.stringify(liveSessionOf(caller.session))
+    );
+    // Someone opened a Teak app, and may save a link in the next moments.
+    const containers = yield* Containers;
+    ctx.waitUntil(
+      Effect.runPromise(
+        Effect.provideService(wakeLinkFetcher, Containers, containers)
+      )
     );
   }
   const vaults = yield* Vaults;

@@ -65,8 +65,8 @@ export const createApp = ({
 
     // The live library socket (src/backend/live.ts) checks its own
     // credential, which comes as a subprotocol, not a session.
-    route("GET", "/app/live", ({ env, request }) =>
-      liveSocket(request, env, keySet(env))
+    route("GET", "/app/live", ({ ctx, env, request }) =>
+      liveSocket(request, env, keySet(env), ctx)
     ),
 
     route("GET", "/app/sync", ({ env, request }) =>
