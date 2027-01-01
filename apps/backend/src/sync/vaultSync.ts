@@ -86,6 +86,22 @@ const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
       ),
   });
 
+/**
+ * `server`, accepted only as its reader starts to listen. Messages wait until
+ * then. Accepted before, while the vault's first sync sets itself up, it would
+ * lose the app's opening message, and the app would wait for an answer.
+ */
+export const acceptedOnceRead = (
+  server: Socket.WebSocketLike & { accept: () => void }
+) =>
+  Socket.fromWebSocket(
+    Effect.sync(() => {
+      server.accept();
+      return server;
+    }),
+    { disableReconnects: true }
+  );
+
 const ownerOnly = Layer.succeed(
   EventLogServerUnencrypted.EventLogServerAuthorization,
   EventLogServerUnencrypted.EventLogServerAuthorization.of({
@@ -142,7 +158,11 @@ const handlersFor = <R>(
         apply({
           kind: "v1",
           cardSource,
-          idempotencyKey: `sync:${entryId}`,
+          // A save may have landed before, without its answer reaching the app.
+          idempotencyKey:
+            event.event === "CardSaved"
+              ? event.payload.saveId
+              : `sync:${entryId}`,
           input: decoded.input,
           operationId: write.operationId,
           session: null,
@@ -242,13 +262,7 @@ export class VaultSync<R> {
       WebSocket,
       WebSocket,
     ];
-    server.accept();
-    const socket = Effect.runSync(
-      Socket.fromWebSocket(Effect.succeed(server), {
-        disableReconnects: true,
-      })
-    );
-    Queue.offerUnsafe(this.sockets, socket);
+    Queue.offerUnsafe(this.sockets, Effect.runSync(acceptedOnceRead(server)));
     return new Response(null, {
       status: 101,
       webSocket: client,
