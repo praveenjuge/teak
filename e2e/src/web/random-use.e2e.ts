@@ -3,11 +3,10 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { until } from "../effect/waits";
 import { gotoApp, reloadApp } from "../helpers/app";
-import { setOnline } from "../helpers/page-hooks";
+import { shakyConnection } from "../helpers/connection";
 import { expectProblem } from "../helpers/page-watch";
+import { seeds } from "../helpers/seeds";
 import { expect, test } from "./fixtures";
-
-const JOURNALS = ["teak-sync-", "teak-library-"];
 
 /**
  * A minute of someone quick at the keyboard: random keys on random cards, in
@@ -18,7 +17,7 @@ const JOURNALS = ["teak-sync-", "teak-library-"];
  *
  * A failure names its seed: put it alone in SEEDS to repeat it.
  */
-const SEEDS = [11, 23, 33];
+const SEEDS = seeds([11, 23, 33]);
 const ROUNDS = 6;
 const KEYS_A_ROUND = 5;
 
@@ -46,37 +45,12 @@ for (const seed of SEEDS) {
             content: `Random card ${at}`,
           }))
         );
+        const turn = yield* shakyConnection(browser);
         yield* gotoApp(browser, "/");
-        // The device's own copy and journal open a moment after the page.
-        yield* until(
-          "the page to be ready for going offline",
-          Effect.promise(() =>
-            browser.evaluate(
-              (names) =>
-                indexedDB
-                  .databases()
-                  .then((all) =>
-                    names.every((prefix) =>
-                      all.some(({ name }) => name?.startsWith(prefix))
-                    )
-                  ),
-              JOURNALS
-            )
-          ),
-          (ready) => ready
-        );
-        let online = true;
-        yield* Effect.promise(() =>
-          browser.route(/\/v1\//u, (route) =>
-            online ? route.continue() : route.abort()
-          )
-        );
-        const connect = (up: boolean) =>
-          Effect.suspend(() => {
-            online = up;
-            done.push(up ? "online" : "offline");
-            return setOnline(browser, up);
-          });
+        const connect = (up: boolean) => {
+          done.push(up ? "online" : "offline");
+          return turn(up);
+        };
         const done: string[] = [];
         let view: keyof typeof VIEWS = "Everything";
 
@@ -115,7 +89,12 @@ for (const seed of SEEDS) {
                     twice: page.length - new Set(page).size,
                   };
                 },
-                { message: `${when}, ${view}, after ${done.join(", ")}` }
+                {
+                  message: `${when}, ${view}, after ${done.join(", ")}`,
+                  // Keys this quick can use up the account's requests, and
+                  // the next tries then wait.
+                  timeout: 30_000,
+                }
               )
               .toEqual({ onlyOnPage: [], onlyOnServer: [], twice: 0 })
           );
