@@ -72,3 +72,38 @@ it.live(
       });
     })
 );
+
+it.live("keeps the words a note's tile shows, tasks and all", () =>
+  Effect.gen(function* () {
+    const tileText = {
+      rows: [{ checked: false, line: 2, text: "Milk" }],
+      title: "Shopping",
+    };
+    const note = {
+      aiTags: [],
+      appUrl: "https://teakvault.com/app/?card=note",
+      createdAt: 1,
+      id: "note",
+      isArchived: false,
+      isFavorited: false,
+      tags: [],
+      tileText,
+      title: "Shopping",
+      type: "text",
+      updatedAt: 1,
+    };
+    const store = yield* makeAppStore();
+    yield* keepLibrarySnapshot(store, "owner-a");
+    yield* store.prefetch({
+      ...home,
+      queryFn: () => Effect.succeed({ ...page, items: [note] }),
+    });
+    yield* Effect.sleep(300);
+
+    const reopened = yield* makeAppStore();
+    yield* keepLibrarySnapshot(reopened, "owner-a");
+    expect(reopened.getQueryData(home.queryKey)).toMatchObject({
+      pages: [{ items: [{ id: "note", tileText }] }],
+    });
+  })
+);
