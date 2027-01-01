@@ -76,6 +76,13 @@ export const wakeLinkFetcher: Effect.Effect<void, never, Containers> =
     containers.probe("fetcher", "/health", CONTAINER_START_ALLOWANCE_MS)
   ).pipe(
     Effect.flatMap((response) =>
-      response ? discardResponse(response) : Effect.void
+      response?.ok
+        ? discardResponse(response)
+        : Effect.andThen(
+            response ? discardResponse(response) : Effect.void,
+            Effect.logWarning("[linkFetcher] not woken").pipe(
+              Effect.annotateLogs({ status: response?.status })
+            )
+          )
     )
   );
