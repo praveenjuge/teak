@@ -58,7 +58,16 @@ export const liveSocket = Effect.fn("live.socket")(function* (
       LIVE_SESSION_HEADER,
       JSON.stringify(liveSessionOf(caller.session))
     );
-    // Someone opened a Teak app, and may save a link in the next moments.
+  }
+  const vaults = yield* Vaults;
+  const answered = yield* vaults
+    .call(caller.teakUserId, (vault) =>
+      vault.fetch(new Request(request, { headers: handed }))
+    )
+    .pipe(Effect.orDie);
+  // Someone opened a Teak app, and may save a link in the next moments. The
+  // vault refuses a session that has since signed out.
+  if (caller.session && answered.status === 101) {
     const containers = yield* Containers;
     ctx.waitUntil(
       Effect.runPromise(
@@ -66,10 +75,5 @@ export const liveSocket = Effect.fn("live.socket")(function* (
       )
     );
   }
-  const vaults = yield* Vaults;
-  return yield* vaults
-    .call(caller.teakUserId, (vault) =>
-      vault.fetch(new Request(request, { headers: handed }))
-    )
-    .pipe(Effect.orDie);
+  return answered;
 });

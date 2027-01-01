@@ -7,7 +7,9 @@ import { liveSocket } from "./live";
 import { authKit, CLIENT_ID } from "./test/authKit";
 import { scenario, userDoc } from "./test/vaultScenario";
 
-const world = await Effect.runPromise(scenario());
+const world = await Effect.runPromise(
+  Effect.tap(scenario(), (made) => made.put("users", [userDoc()]))
+);
 
 const env = () =>
   ({
@@ -16,8 +18,15 @@ const env = () =>
     WORKOS_CLIENT_ID: CLIENT_ID,
   }) as unknown as Env;
 
-/** Opens the live socket with `token`; the fetcher never finishes starting. */
-const open = (token: string) => {
+/** An upgrade's answer, which only the Workers runtime can construct. */
+const upgraded = () =>
+  Object.defineProperty(new Response(null), "status", { value: 101 });
+
+/**
+ * Opens the live socket with `token`, for which the vault answers `answer`.
+ * The fetcher never finishes starting.
+ */
+const open = (token: string, answer = upgraded) => {
   const woken: string[] = [];
   const waiting: Promise<unknown>[] = [];
   const containers = Layer.succeed(Containers, {
@@ -28,7 +37,7 @@ const open = (token: string) => {
     },
   });
   const vaults = Vaults.layer({
-    getByName: () => ({ fetch: () => Promise.resolve(new Response("live")) }),
+    getByName: () => ({ fetch: () => Promise.resolve(answer()) }),
   } as unknown as Env["USER_VAULT"]);
   return liveSocket(
     new Request("https://teak.test/app/live", {
@@ -50,12 +59,23 @@ const open = (token: string) => {
 describe("the live socket's route", () => {
   it.live("opening a Teak app wakes the link fetcher, without waiting", () =>
     Effect.gen(function* () {
-      yield* world.put("users", [userDoc()]);
       const token = yield* authKit.sign();
       expect(yield* open(token)).toEqual({
-        status: 200,
+        status: 101,
         waiting: 1,
         woken: ["fetcher /health"],
+      });
+    })
+  );
+
+  it.live("a session the vault says has signed out wakes nothing", () =>
+    Effect.gen(function* () {
+      const token = yield* authKit.sign();
+      const signedOut = () => new Response(null, { status: 401 });
+      expect(yield* open(token, signedOut)).toEqual({
+        status: 401,
+        waiting: 0,
+        woken: [],
       });
     })
   );
