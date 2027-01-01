@@ -251,11 +251,17 @@ jobs:
             artifact: e2e-slow-results
             timeout: 45
           # The specs that failed on GitHub now and then, 50 times each. Drop
-          # one once it has passed here for a week.
-          - name: Repeat flaky browser specs
-            args: --config e2e.config.ts --repeat-each 50 src/web/note-window.e2e.ts src/web/card-menu.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/data-layer.e2e.ts src/web/offline.e2e.ts src/web/install.e2e.ts src/web/search-url.e2e.ts
+          # one once it has passed here for a week. A job takes about half an
+          # hour; seven specs in one took over an hour.
+          - name: Repeat flaky specs of the grid and syncing
+            args: --config e2e.config.ts --repeat-each 50 src/web/card-menu.e2e.ts src/web/data-layer.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/offline.e2e.ts
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
-            artifact: e2e-repeat-browser
+            artifact: e2e-repeat-grid
+            timeout: 60
+          - name: Repeat flaky specs of notes, search and installing
+            args: --config e2e.config.ts --repeat-each 50 src/web/install.e2e.ts src/web/note-window.e2e.ts src/web/search-url.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-repeat-notes
             timeout: 60
           # One at a time: each fills whole libraries, and three at once keep
           # the local backend's only thread busy until requests time out.
