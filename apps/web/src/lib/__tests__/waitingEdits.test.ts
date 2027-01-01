@@ -28,6 +28,8 @@ const append = (cardId: string, more: string) =>
     1
   );
 
+const notHeld = () => undefined;
+
 const contentOf = (answer: unknown) => (answer as ClientCard).content;
 
 afterEach(() => dropWaitingEdits(waitingEdits()));
@@ -38,7 +40,9 @@ describe("edits waiting to sync", () => {
     append("c1", ", twice");
     append("c2", ", another card");
     const read = (id: string) =>
-      contentOf(answerWithEdits("getCard", {}, card(id), waitingEdits()));
+      contentOf(
+        answerWithEdits("getCard", {}, card(id), waitingEdits(), notHeld)
+      );
     expect(read("c1")).toBe("As it was, edited, twice");
     expect(read("c3")).toBe("As it was");
   });
@@ -48,7 +52,7 @@ describe("edits waiting to sync", () => {
     const asked = waitingEdits();
     dropWaitingEdits(asked);
     const read = (since: typeof asked) =>
-      contentOf(answerWithEdits("getCard", {}, card("c1"), since));
+      contentOf(answerWithEdits("getCard", {}, card("c1"), since, notHeld));
     expect(read(asked)).toBe("As it was, edited");
     expect(read(waitingEdits())).toBe("As it was");
   });
@@ -61,16 +65,55 @@ describe("edits waiting to sync", () => {
     const page = { items: [card("c1"), card("c2")], pageInfo: {} };
     const ids = (query: object) =>
       (
-        answerWithEdits("listLibraryCards", { query }, page, []) as typeof page
+        answerWithEdits(
+          "listLibraryCards",
+          { query },
+          page,
+          [],
+          notHeld
+        ) as typeof page
       ).items.map(({ id }) => id);
     expect(ids({ favorited: true })).toEqual(["c2"]);
     expect(ids({})).toEqual(["c1", "c2"]);
   });
 
+  test("pin and unpin cards the pinned row's answer doesn't know of", () => {
+    const pin = (id: string, isPinned: boolean) =>
+      addWaitingEdit(
+        { cardIds: [id], edit: (now) => ({ ...now, isPinned }) },
+        1
+      );
+    pin("c1", false);
+    pin("c3", true);
+    pin("c4", true);
+    pin("c2", false);
+    pin("c2", true);
+    pin("c5", true);
+    pin("c5", false);
+    append("c6", ", not pinned");
+    const page = {
+      items: [card("c1", { isPinned: true }), card("c2", { isPinned: true })],
+      pageInfo: {},
+    };
+    const { items } = answerWithEdits(
+      "listCards",
+      { query: { pinned: true } },
+      page,
+      [],
+      // As this page shows them, with the edits.
+      (id) => card(id, { isPinned: id !== "c6" })
+    ) as typeof page;
+    expect(items.map(({ id, isPinned }) => [id, isPinned])).toEqual([
+      ["c2", true],
+      ["c4", true],
+      ["c3", true],
+    ]);
+  });
+
   test("leave other answers alone", () => {
     append("c1", ", edited");
     const answer = { items: [{ id: "c1" }] };
-    expect(answerWithEdits("listTags", {}, answer, [])).toBe(answer);
-    expect(answerWithEdits("getCard", {}, null, [])).toBeNull();
+    expect(answerWithEdits("listTags", {}, answer, [], notHeld)).toBe(answer);
+    expect(answerWithEdits("getCard", {}, null, [], notHeld)).toBeNull();
   });
 });

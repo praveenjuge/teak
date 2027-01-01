@@ -257,3 +257,26 @@ it.live("a count never replaces what a read under way will answer", () =>
     stop();
   })
 );
+
+it.live("a live change leaves a card pinned offline in the pinned row", () =>
+  Effect.gen(function* () {
+    const { apply, client, stop } = yield* setup();
+    const { addWaitingEdit, dropWaitingEdits, waitingEdits } =
+      yield* Effect.promise(() => import("../waitingEdits"));
+    const pins = ["app", "listCards", { query: { pinned: true } }];
+    client.setQueryData(pins, { items: [{ ...row, isPinned: true }] });
+    addWaitingEdit(
+      { cardIds: ["a"], edit: (card) => ({ ...card, isPinned: true }) },
+      1
+    );
+    yield* apply({
+      cardIds: ["a"],
+      cards: [{ ...row, title: "Renamed", updatedAt: 2 }] as never,
+    });
+    expect(client.getQueryData(pins)).toMatchObject({
+      items: [{ isPinned: true, title: "Renamed" }],
+    });
+    dropWaitingEdits(waitingEdits());
+    stop();
+  })
+);

@@ -7,9 +7,10 @@ import {
   newNote,
   noteWindow,
 } from "../helpers/app";
+import { shakyConnection } from "../helpers/connection";
 import { markProcessing } from "../helpers/processing";
 import { setOnline } from "../helpers/page-hooks";
-import type { Browser } from "../helpers/test";
+import { type Browser, pageIdle } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 const OFFLINE_NOTICE = "You're offline. Changes will save when you reconnect.";
@@ -161,6 +162,105 @@ test("a card favorited or archived while offline changes at once and saves on re
           )
           .toEqual([true, true])
       );
+    })
+  ));
+
+/** Sockets that sync close at once until the page's `syncs` is set. */
+const holdSync = () => {
+  window.WebSocket = class extends WebSocket {
+    constructor(...args: ConstructorParameters<typeof WebSocket>) {
+      super(...args);
+      if (
+        String(args[0]).includes("/sync") &&
+        !document.documentElement.dataset.syncs
+      ) {
+        this.close();
+      }
+    }
+  };
+};
+
+test("cards pinned and unpinned while offline keep their place until they sync", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const run = Date.now();
+      const pinned = `Offline pin ${run}`;
+      const unpinned = `Offline unpin ${run}`;
+      yield* library.create(pinned);
+      const wasPinned = yield* library.create(unpinned);
+      yield* Effect.promise(() =>
+        library.client.cards.setPinned(wasPinned, true)
+      );
+      const card = (title: string) =>
+        screen.getByRole("button", `Text: ${title}`, { exact: false });
+      const inRow = (title: string) =>
+        screen
+          .getByRole("region", "Pinned")
+          .getByRole("button", `Text: ${title}`, { exact: false });
+      const inPlace = Effect.promise(async () => {
+        await expect(inRow(pinned)).toHaveCount(1);
+        await expect(card(pinned)).toHaveCount(1);
+        await expect(inRow(unpinned)).toHaveCount(0);
+        await expect(card(unpinned)).toHaveCount(1);
+      });
+
+      yield* Effect.promise(() => browser.addInitScript(holdSync));
+      const turn = yield* shakyConnection(browser);
+      let rowReads = 0;
+      yield* Effect.promise(() =>
+        browser.route(/\/v1\/cards\?.*pinned=true/u, async (route) => {
+          const answer = await route.fetch();
+          await route.fulfill({
+            body: await answer.body(),
+            headers: answer.headers,
+            status: answer.status,
+          });
+          rowReads += 1;
+        })
+      );
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(inRow(unpinned)).toBeVisible({ timeout: 30_000 })
+      );
+      yield* turn(false);
+      for (const title of [pinned, unpinned]) {
+        yield* Effect.promise(() => card(title).focus());
+        yield* Effect.promise(() => browser.keyboard.press("p"));
+      }
+      yield* inPlace;
+
+      const before = rowReads;
+      yield* turn(true);
+      yield* Effect.promise(() =>
+        expect.poll(() => rowReads, { timeout: 30_000 }).toBeGreaterThan(before)
+      );
+      yield* pageIdle(browser);
+      yield* inPlace;
+
+      yield* Effect.promise(() =>
+        browser.evaluate(() => {
+          document.documentElement.dataset.syncs = "yes";
+          return null;
+        })
+      );
+      yield* turn(false);
+      yield* turn(true);
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            async () =>
+              (await library.client.cards.pinned()).items.map(
+                ({ content }) => content
+              ),
+            { timeout: 30_000 }
+          )
+          .toEqual([pinned])
+      );
+      yield* inPlace;
     })
   ));
 

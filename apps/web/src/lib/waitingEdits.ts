@@ -1,6 +1,7 @@
 import { cardMatchesSearchQuery } from "./cardQueryOptimisticUpdates";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
+import { withPinnedFirst } from "./pinnedCards";
 
 // The edits made offline that haven't synced. A read meanwhile, from the
 // server or the local copy, answers the card as it was before them: shown like
@@ -11,6 +12,8 @@ export interface CardsEdit {
   /** The card after the edit; null for one it doesn't change. */
   readonly edit: (card: ClientCard, now: number) => ClientCard | null;
 }
+
+export type HeldCards = (cardId: string) => ClientCard | undefined;
 
 export interface WaitingEdit extends CardsEdit {
   readonly madeAt: number;
@@ -45,14 +48,48 @@ export const withEdits = (
   );
 
 /**
+ * The pinned row's `cards` with `edits`. The library's other lists leave a
+ * pinned card to the row, so one the server doesn't know is pinned would show
+ * nowhere: it comes from `held`, the cards as this page has them.
+ */
+const pinnedWithEdits = (
+  cards: readonly ClientCard[],
+  edits: readonly WaitingEdit[],
+  held: HeldCards
+): ClientCard[] => {
+  let row = [...cards];
+  for (const { cardIds, edit, madeAt } of edits) {
+    for (const id of cardIds) {
+      const pinned = row.find((card) => card.id === id);
+      const card = pinned ?? held(id);
+      const next =
+        card && edit({ ...card, isPinned: pinned !== undefined }, madeAt);
+      if (!next) {
+        continue;
+      }
+      if (!next.isPinned) {
+        row = row.filter((other) => other.id !== id);
+      } else if (pinned) {
+        row = row.map((other) => (other.id === id ? next : other));
+      } else {
+        row = withPinnedFirst(row, next);
+      }
+    }
+  }
+  return row;
+};
+
+/**
  * The server's `answer` to a read of cards, with the edits it can't know of:
- * those waiting as it was asked (`asked`) and those made since.
+ * those waiting as it was asked (`asked`) and those made since. `held` finds a
+ * card this page has.
  */
 export const answerWithEdits = (
   operationId: string,
   input: object,
   answer: unknown,
-  asked: readonly WaitingEdit[]
+  asked: readonly WaitingEdit[],
+  held: HeldCards
 ): unknown => {
   const edits = [
     ...asked.filter((edit) => !waiting.includes(edit)),
@@ -68,8 +105,13 @@ export const answerWithEdits = (
     return answer;
   }
   const page = answer as { items: ClientCard[] };
+  const { query = {} } = input as {
+    query?: LibraryQuery & { pinned?: boolean };
+  };
+  if (query.pinned) {
+    return { ...page, items: pinnedWithEdits(page.items, edits, held) };
+  }
   const items = page.items.map((card) => withEdits(card, edits));
-  const { query = {} } = input as { query?: LibraryQuery };
   return {
     ...page,
     items:

@@ -20,13 +20,14 @@ import {
   type SkipToken,
   skipToken,
 } from "./appStore/store";
+import { cachedCard } from "./cardQueryOptimisticUpdates";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
 import { keepNewestLinks } from "./localLibrary/links";
 import { localPage, readsLocally } from "./localLibrary/reader";
 import { tileTextWriter } from "./markdownLater";
 import { refusalOf, type V1Refusal } from "./v1Errors";
-import { answerWithEdits, waitingEdits } from "./waitingEdits";
+import { answerWithEdits, type HeldCards, waitingEdits } from "./waitingEdits";
 import { withWaitingNotes } from "./waitingNotes";
 
 /**
@@ -72,10 +73,21 @@ export const v1PageInput = <Input extends { query?: object }>(
   query: { ...input.query, limit: numItems, ...(cursor ? { cursor } : {}) },
 });
 
+/** The cards this page has: those the read of `queryKey` holds first. */
+const heldBy =
+  (client: AppStore, queryKey: QueryKey): HeldCards =>
+  (cardId) =>
+    client
+      .getQueryData<{ items?: ClientCard[] }>(queryKey)
+      ?.items?.find((card) => card.id === cardId) ??
+    cachedCard(client, cardId) ??
+    undefined;
+
 /** Fetches what a key built here asks for, as the signed-in person. */
 export const fetchKey = (
   queryKey: QueryKey,
-  pageParam?: unknown
+  pageParam?: unknown,
+  held: HeldCards = () => undefined
 ): Effect.Effect<unknown, unknown> => {
   const libraryQuery = () => (inputOf(queryKey).query ?? {}) as LibraryQuery;
   const local =
@@ -120,7 +132,8 @@ export const fetchKey = (
           (pageParam as PageParam | undefined)?.cursor === null
           ? withWaitingNotes(answer as { items: ClientCard[] }, libraryQuery())
           : answer,
-        asked
+        asked,
+        held
       )
     );
   });
@@ -138,7 +151,11 @@ const readKey = (
   client: AppStore,
   queryKey: QueryKey,
   pageParam: unknown,
-  load: Effect.Effect<unknown, unknown> = fetchKey(queryKey, pageParam)
+  load: Effect.Effect<unknown, unknown> = fetchKey(
+    queryKey,
+    pageParam,
+    heldBy(client, queryKey)
+  )
 ): Effect.Effect<unknown, unknown> =>
   Effect.suspend(() => {
     const before = writeState(client, queryKey);
@@ -268,7 +285,7 @@ const v1Read = <Id extends PublicApiOperationId, Result>(
               client,
               queryKey,
               undefined,
-              fetchKey(queryKey).pipe(
+              fetchKey(queryKey, undefined, heldBy(client, queryKey)).pipe(
                 Effect.catchIf(
                   (error) => {
                     const refusal = refusalOf(error);
