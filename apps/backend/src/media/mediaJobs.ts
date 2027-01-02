@@ -35,6 +35,7 @@ import { FilesBucket, type R2ReadFailed } from "../services";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
 import { type ContainerError, containerStep } from "./containerPool";
 import {
+  isJpeg,
   RendererDeclined,
   type RendererEnv,
   type RendererError,
@@ -312,10 +313,10 @@ export const pdfPagePicture = (
     if (page > 1 && manifest.pageNumber !== page) {
       return yield* new RendererDeclined("page_not_supported");
     }
+    const bytes = parts.get("page") as Uint8Array;
     return {
-      bytes: parts.get("page") as Uint8Array,
-      mediaType:
-        manifest.parts[0]?.type === "image/jpeg" ? "image/jpeg" : "image/png",
+      bytes,
+      mediaType: isJpeg(bytes) ? "image/jpeg" : "image/png",
       pageCount: positiveInteger(manifest.pages, 1_000_000),
     };
   });

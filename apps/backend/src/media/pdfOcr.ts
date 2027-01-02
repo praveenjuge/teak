@@ -43,6 +43,7 @@ const readPage = ({ bytes, mediaType }: PdfPagePicture) =>
  * The words on a scan's first pages. Reading a page takes the model several
  * seconds, and drawing one a second or two, so each page is read while the
  * next is drawn. They're drawn in turn: the renderer takes one job at a time.
+ * A failure stops the reads still running.
  */
 export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
   Effect.gen(function* () {
@@ -72,7 +73,7 @@ export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
         break;
       }
       pageCount = rendered.pageCount ?? page;
-      reads.push(yield* Effect.forkChild(readPage(rendered)));
+      reads.push(yield* Effect.forkScoped(readPage(rendered)));
     }
     if (reads.length === 0) {
       return NOTHING_READ;
@@ -85,4 +86,4 @@ export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
       pagesRead: reads.length,
       text: normalizeImageOcrText(texts.filter(Boolean).join("\n\n")) ?? "",
     };
-  });
+  }).pipe(Effect.scoped);

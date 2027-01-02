@@ -40,7 +40,7 @@ export interface RendererSource {
   size: number;
 }
 
-/** `picture` is a JPEG or a PNG: the manifest's part `type` says which. */
+/** `picture` is a JPEG or a PNG. */
 export type RendererPartKind = "jpeg" | "mp3" | "picture" | "png" | "text";
 
 export interface RendererPartSpec {
@@ -63,7 +63,7 @@ export interface RendererResult {
 
 const MAX_MANIFEST_CHARS = 64 * 1024;
 
-const isJpeg = (bytes: Uint8Array): boolean =>
+export const isJpeg = (bytes: Uint8Array): boolean =>
   bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
 const isPng = (bytes: Uint8Array): boolean =>

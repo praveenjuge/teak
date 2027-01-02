@@ -150,3 +150,18 @@ it.live("reads the PNG an older renderer image answers", () =>
     expect(sent[0]).toContain(`data:image/png;base64,${png.toBase64()}`);
   })
 );
+
+it.live(
+  "a renderer that fails on a later page fails at once, whatever is still being read",
+  () =>
+    Effect.gen(function* () {
+      const pool = fakeRendererPool((call) =>
+        pageAsked(call.path) === 2
+          ? rendererError(500, "internal")
+          : jpegPage(1)
+      );
+      // Page 1 never answers: waiting for its read would hang.
+      const { body } = yield* readPdf(pool, () => Effect.never);
+      expect(body.ok).toBe(false);
+    })
+);
