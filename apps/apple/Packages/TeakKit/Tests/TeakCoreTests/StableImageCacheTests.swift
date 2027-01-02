@@ -21,14 +21,22 @@ private final class ImageServer: URLProtocol, @unchecked Sendable {
 }
 
 @Suite(.english, .serialized) struct StableImageCacheTests {
-    private func cache() -> StableImageCache { cacheAndDisk().0 }
+    private static let suite = "StableImageCacheTests"
 
-    private func cacheAndDisk() -> (StableImageCache, URLCache) {
+    private func cache() -> StableImageCache {
+        UserDefaults().removePersistentDomain(forName: Self.suite)
+        return cache(on: disk())
+    }
+
+    private func disk() -> URLCache {
+        URLCache(memoryCapacity: 1_000_000, diskCapacity: 10_000_000, directory: Fixture.tempDirectory())
+    }
+
+    private func cache(on disk: URLCache) -> StableImageCache {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ImageServer.self]
         configuration.urlCache = nil
-        let disk = URLCache(memoryCapacity: 1_000_000, diskCapacity: 10_000_000, directory: Fixture.tempDirectory())
-        return (StableImageCache(disk: disk, session: URLSession(configuration: configuration)), disk)
+        return StableImageCache(disk: disk, session: URLSession(configuration: configuration), defaultsSuite: Self.suite)
     }
 
     private func link(_ path: String, _ day: Int) -> URL {
@@ -53,12 +61,14 @@ private final class ImageServer: URLProtocol, @unchecked Sendable {
     }
 
     @Test func anImageStoredLateIsStillForgotten() async throws {
-        let (cache, disk) = cacheAndDisk()
-        cache.clear()
+        UserDefaults().removePersistentDomain(forName: Self.suite)
+        let disk = disk()
+        cache(on: disk).clear()
         let address = StableImageCache.stableAddress(link("photo", 1))
         let response = HTTPURLResponse(url: address, statusCode: 200, httpVersion: nil, headerFields: nil)!
         disk.storeCachedResponse(CachedURLResponse(response: response, data: Data("old".utf8)), for: URLRequest(url: address))
-        #expect(try await cache.data(for: link("photo", 1)) == Data("image".utf8))
+        // A cache of its own, as after a relaunch.
+        #expect(try await cache(on: disk).data(for: link("photo", 1)) == Data("image".utf8))
     }
 
     @Test func imagesAreKeptAgainAfterClearing() async throws {
