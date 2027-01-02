@@ -6,6 +6,12 @@ describe("vault sync", () => {
     expect(
       syncCallerOf(JSON.stringify({ cardSource: "web", teakUserId: "u1" }))
     ).toEqual({ cardSource: "web", teakUserId: "u1" });
+    const signedIn = {
+      cardSource: "web",
+      session: { id: "s", issuedAt: 1000 },
+      teakUserId: "u1",
+    } as const;
+    expect(syncCallerOf(JSON.stringify(signedIn))).toEqual(signedIn);
     expect(syncCallerOf(null)).toBeNull();
     expect(syncCallerOf("not json")).toBeNull();
     expect(syncCallerOf(JSON.stringify({ teakUserId: "u1" }))).toBeNull();

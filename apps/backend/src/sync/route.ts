@@ -5,6 +5,7 @@ import type { KeySet } from "../backend/auth/jwksCache";
 import { invalidAuthLimit } from "../backend/auth/rateLimits";
 import { authorizedCaller } from "../backend/auth/v1Caller";
 import type { Env } from "../backend/env";
+import { liveSessionOf } from "../backend/vault/liveSessions";
 import { answerJson } from "../boundary/route";
 import { Vaults } from "../services";
 import type { SyncCaller } from "./vaultSync";
@@ -52,6 +53,7 @@ export const syncSocket = Effect.fn("sync.socket")(function* (
   }
   const handed: SyncCaller = {
     cardSource: caller.cardSource,
+    ...(caller.session ? { session: liveSessionOf(caller.session) } : {}),
     teakUserId: caller.teakUserId,
   };
   const headers = new Headers(request.headers);

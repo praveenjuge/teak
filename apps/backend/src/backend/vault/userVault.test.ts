@@ -4,9 +4,12 @@ import { Effect } from "effect";
 import {
   fakeD1,
   migratedGlobalDb,
+  testVault,
   wakeVault,
   wakeVaultWithState,
 } from "../test/storage";
+import { testSession } from "../test/writeCalls";
+import { noteSignOut } from "./liveSessions";
 import { VAULT_MIGRATIONS } from "./userVault";
 
 const createdAt = (db: Database) =>
@@ -80,6 +83,63 @@ describe("UserVault", () => {
           (c) => c.content
         )
       ).toEqual(["From the vault"]);
+    })
+  );
+
+  it.live("refuses a signed-out device's reads and writes", () =>
+    Effect.gen(function* () {
+      const db = new Database(":memory:");
+      const vault = yield* wakeVault(db, {
+        GLOBAL_DB: fakeD1(migratedGlobalDb()),
+        WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+      });
+      const session = (sessionId: string, age: number) => {
+        const signedIn = testSession("teak_reader");
+        const iat = Math.floor(Date.now() / 1000) - age;
+        return { ...signedIn, claims: { ...signedIn.claims, iat }, sessionId };
+      };
+      const call = {
+        kind: "v1",
+        teakUserId: "teak_reader",
+        url: "https://teak-api.test/v1/cards",
+      } as const;
+      const read = (caller: ReturnType<typeof session>) =>
+        Effect.promise(() =>
+          vault.serveRead({
+            ...call,
+            input: { body: undefined, params: {}, query: {} },
+            operationId: "listCards",
+            session: caller,
+          })
+        );
+      const save = (caller: ReturnType<typeof session>) =>
+        Effect.promise(() =>
+          vault.serveWrite({
+            ...call,
+            cardSource: "web",
+            idempotencyKey: null,
+            input: { body: { content: "A note" }, params: {}, query: {} },
+            operationId: "createCard",
+            session: caller,
+          })
+        );
+      const phone = session("phone", 60);
+      expect((yield* read(phone)).status).toBe(200);
+
+      yield* noteSignOut(testVault(db), { id: "phone", others: false });
+      const refused = yield* read(phone);
+      // An expired token's answer, which sends apps back to sign-in.
+      expect(refused.status).toBe(401);
+      expect(JSON.parse(refused.body).code).toBe("UNAUTHORIZED");
+      expect((yield* save(phone)).status).toBe(401);
+      expect(db.query("SELECT id FROM cards").all()).toEqual([]);
+      expect((yield* read(session("laptop", 60))).status).toBe(200);
+      expect((yield* save(session("laptop", 60))).status).toBeLessThan(300);
+
+      // A device that could still get a new token wasn't really signed out.
+      yield* noteSignOut(testVault(db), { id: "laptop", others: true });
+      expect((yield* read(session("tablet", 60))).status).toBe(401);
+      expect((yield* read(session("tablet", 0))).status).toBe(200);
     })
   );
 

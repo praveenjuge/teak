@@ -1,15 +1,18 @@
 import { LIVE_SESSION_HEADER } from "@teak/api/live";
 import { Clock, Effect, Option, Schema } from "effect";
+import type { ReadResponse } from "../reads/appApi";
 import type { SessionCaller, VaultDb } from "../reads/context";
+import type { ReadCall } from "../reads/serve";
+import { respond, v1Json } from "../reads/v1/envelope";
 import type { WriteCall } from "../writes/serve";
 import { readMeta, writeMeta } from "./meta";
 
-// Which app sessions may hold a live socket (`./live.ts`). A socket's
-// credential is only checked when it opens, and an access token outlives its
-// session a little, so the vault keeps the last sign-outs from Settings'
-// devices: they end the sockets open now and refuse older tokens' new ones.
+// Which app sessions may still use the vault. An access token outlives its
+// session a little, and a socket's is only checked when it opens, so the vault
+// keeps the last sign-outs from Settings' devices: they end the live and sync
+// sockets open now, and refuse older tokens' requests and new sockets.
 
-const LiveSession = Schema.Struct({
+export const LiveSession = Schema.Struct({
   id: Schema.String,
   /** When its access token was made, ms. */
   issuedAt: Schema.Number,
@@ -96,3 +99,29 @@ export const isSignedOut = (
         session.issuedAt + 1000 <= signOut.at
     )
   );
+
+/**
+ * `work`, unless the call's session has signed out. The refusal is an expired
+ * token's, so an app tries a new token, which a signed-out device can't get.
+ */
+export const signedInOnly = <E, R>(
+  vault: Pick<VaultDb, "sql">,
+  call: ReadCall | WriteCall,
+  work: Effect.Effect<ReadResponse, E, R>
+) =>
+  call.kind !== "v1" || call.session === null
+    ? work
+    : Effect.flatMap(
+        isSignedOut(vault, liveSessionOf(call.session)),
+        (signedOut) =>
+          signedOut
+            ? Effect.succeed(
+                respond(
+                  v1Json(401, {
+                    code: "UNAUTHORIZED",
+                    error: "Invalid or expired access token",
+                  })
+                )
+              )
+            : work
+      );

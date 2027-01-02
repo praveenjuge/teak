@@ -62,6 +62,7 @@ Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key name
 - Key, device and app actions run only on their dialog's confirm; "Revoke all keys" kills other recipes' keys too.
 - Screenshots after "Create key" show the full key: keep them out of PRs or revoke first.
 - "Sign out other devices" does 20 per press; "Sign out <device> (this device)" ends this session.
+- A signed-out device's token gets 401 from `/v1` at once and its sockets close. Wait 2 s between its sign-in and sign-out: tokens carry whole seconds.
 
 ## Language
 

@@ -6,7 +6,7 @@ import {
   syncOnce,
 } from "@teak/api/syncClient";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
-import { Effect, Layer, Queue } from "effect";
+import { Deferred, Effect, Layer, Queue } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";
 import type { Env } from "../backend/env";
@@ -16,6 +16,7 @@ import { vaultLayer } from "../backend/vault/vaultStorage";
 import {
   acceptedOnceRead,
   type ApplyWrite,
+  type SyncSocket,
   syncServerLayer,
 } from "./vaultSync";
 
@@ -86,9 +87,11 @@ const SAVES = 15;
 /** Saves `SAVES` notes on a device, then runs `sync` until all are sent. */
 const syncingNotes = Effect.fnUntraced(function* (options: {
   readonly apply: ApplyWrite<never>;
+  /** What ends the nth socket from the vault's side; nothing unless given. */
+  readonly ended?: (count: number) => Effect.Effect<void>;
   readonly onSocket?: (socket: Wire, count: number) => Effect.Effect<void>;
 }) {
-  const sockets = yield* Queue.unbounded<Socket.Socket>();
+  const sockets = yield* Queue.unbounded<SyncSocket>();
   yield* Layer.build(
     syncServerLayer({
       apply: options.apply,
@@ -109,8 +112,11 @@ const syncingNotes = Effect.fnUntraced(function* (options: {
     const [client, server] = [new Wire(), new Wire()];
     client.peer = server;
     server.peer = client;
-    Queue.offerUnsafe(sockets, Effect.runSync(acceptedOnceRead(server)));
     opened += 1;
+    Queue.offerUnsafe(sockets, {
+      ended: options.ended?.(opened) ?? Effect.never,
+      socket: Effect.runSync(acceptedOnceRead(server)),
+    });
     Effect.runFork(options.onSocket?.(client, opened) ?? Effect.void);
     return client;
   });
@@ -188,6 +194,35 @@ describe("offline saves reaching the vault", () => {
               ),
       });
       expect(saved).toEqual(everyNote);
+    }).pipe(Effect.scoped)
+  );
+
+  it.live("stop at once when the device is signed out while they sync", () =>
+    Effect.gen(function* () {
+      const signedOut = yield* Deferred.make<void>();
+      let saves = 0;
+      let savesAtReconnect = 0;
+      yield* syncingNotes({
+        apply: () =>
+          Effect.gen(function* () {
+            saves += 1;
+            if (saves === 3) {
+              yield* Deferred.succeed(signedOut, undefined);
+            }
+            yield* Effect.sleep("20 millis");
+            return respond(v1Json(200, {}));
+          }),
+        ended: (count) =>
+          count === 1 ? Deferred.await(signedOut) : Effect.never,
+        onSocket: (_, count) =>
+          Effect.sync(() => {
+            if (count === 2) {
+              savesAtReconnect = saves;
+            }
+          }),
+      });
+      // The save under way finishes; the rest wait for the next connection.
+      expect(savesAtReconnect).toBe(3);
     }).pipe(Effect.scoped)
   );
 

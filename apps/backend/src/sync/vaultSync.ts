@@ -8,6 +8,7 @@ import {
   TeakSync,
 } from "@teak/api/sync";
 import {
+  Deferred,
   Effect,
   Exit,
   Fiber,
@@ -29,6 +30,7 @@ import { Socket, SocketServer } from "effect/socket";
 import { SqlClient } from "effect/sql";
 import type { ApiCardSource } from "../backend/auth/v1Caller";
 import type { ReadResponse } from "../backend/reads/appApi";
+import { LiveSession } from "../backend/vault/liveSessions";
 import {
   type VaultSqlClient,
   VaultStorage,
@@ -44,7 +46,15 @@ import type { WriteCall } from "../backend/writes/serve";
 
 export interface SyncCaller {
   readonly cardSource: ApiCardSource;
+  /** The Teak app session it opened with; none for a key or connected app. */
+  readonly session?: LiveSession;
   readonly teakUserId: string;
+}
+
+/** An accepted socket, served until it closes or `ended` finishes. */
+export interface SyncSocket {
+  readonly ended: Effect.Effect<void>;
+  readonly socket: Socket.Socket;
 }
 
 export type ApplyWrite<R> = (
@@ -70,14 +80,15 @@ export const retriesLater = ({
   (status === 409 &&
     Option.exists(decodeRefusal(body), ({ code }) => code === "IN_PROGRESS"));
 
-const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
+const socketServer = (sockets: Queue.Dequeue<SyncSocket>) =>
   SocketServer.SocketServer.of({
     address: NetAddress.unixPathAddress("teak-sync"),
     run: (handler) =>
       Effect.forever(
-        Effect.flatMap(Queue.take(sockets), (socket) =>
+        Effect.flatMap(Queue.take(sockets), ({ ended, socket }) =>
           Effect.forkChild(
             handler(socket).pipe(
+              Effect.raceFirst(ended),
               Effect.timeout(MAX_SOCKET_MS),
               Effect.ignore({ log: "Debug" })
             )
@@ -90,15 +101,21 @@ const socketServer = (sockets: Queue.Dequeue<Socket.Socket>) =>
  * `server`, accepted only as its reader starts to listen. Messages wait until
  * then. Accepted before, while the vault's first sync sets itself up, it would
  * lose the app's opening message, and the app would wait for an answer.
+ * Closed once its reader is done, which Effect leaves to us: an app cut off
+ * from this side hears of it at once.
  */
 export const acceptedOnceRead = (
   server: Socket.WebSocketLike & { accept: () => void }
 ) =>
   Socket.fromWebSocket(
-    Effect.sync(() => {
-      server.accept();
-      return server;
-    }),
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        server.accept();
+        return server;
+      }),
+      // One the app closed may refuse to close again.
+      () => Effect.ignore(Effect.try(() => server.close(1000, "Closed")))
+    ),
     { disableReconnects: true }
   );
 
@@ -209,7 +226,7 @@ const handlersFor = <R>(
 export const syncServerLayer = <R>(options: {
   readonly apply: ApplyWrite<R>;
   readonly caller: Effect.Effect<SyncCaller>;
-  readonly sockets: Queue.Dequeue<Socket.Socket>;
+  readonly sockets: Queue.Dequeue<SyncSocket>;
 }) =>
   EventLogServerUnencrypted.layer(
     TeakSync,
@@ -246,7 +263,9 @@ export interface VaultSyncOptions<R> {
 
 export class VaultSync<R> {
   private caller: SyncCaller | null = null;
-  private readonly sockets = Effect.runSync(Queue.unbounded<Socket.Socket>());
+  /** The open sockets of app sessions, by what ends each. */
+  private readonly sessions = new Map<Deferred.Deferred<void>, string>();
+  private readonly sockets = Effect.runSync(Queue.unbounded<SyncSocket>());
   private server: Fiber.Fiber<never, unknown> | null = null;
 
   private readonly options: VaultSyncOptions<R>;
@@ -262,12 +281,30 @@ export class VaultSync<R> {
       WebSocket,
       WebSocket,
     ];
-    Queue.offerUnsafe(this.sockets, Effect.runSync(acceptedOnceRead(server)));
+    const end = Deferred.makeUnsafe<void>();
+    if (caller.session) {
+      this.sessions.set(end, caller.session.id);
+    }
+    Queue.offerUnsafe(this.sockets, {
+      ended: Deferred.await(end).pipe(
+        Effect.ensuring(Effect.sync(() => this.sessions.delete(end)))
+      ),
+      socket: Effect.runSync(acceptedOnceRead(server)),
+    });
     return new Response(null, {
       status: 101,
       webSocket: client,
       headers: { "Sec-WebSocket-Protocol": SYNC_PROTOCOL },
     });
+  }
+
+  /** Ends the sockets of signed-out sessions: `signedOut` picks them. */
+  endSessions(signedOut: (session: string) => boolean): Effect.Effect<void> {
+    return Effect.forEach(
+      [...this.sessions].filter(([, session]) => signedOut(session)),
+      ([end]) => Deferred.succeed(end, undefined),
+      { discard: true }
+    );
   }
 
   private start(): void {
@@ -310,7 +347,11 @@ export class VaultSync<R> {
 
 const decodeSyncCaller = Schema.decodeUnknownOption(
   Schema.fromJsonString(
-    Schema.Struct({ cardSource: Schema.String, teakUserId: Schema.String })
+    Schema.Struct({
+      cardSource: Schema.String,
+      session: Schema.optionalKey(LiveSession),
+      teakUserId: Schema.String,
+    })
   )
 );
 
@@ -318,9 +359,9 @@ export const syncCallerOf = (header: string | null): SyncCaller | null =>
   header
     ? Option.match(decodeSyncCaller(header), {
         onNone: () => null,
-        onSome: ({ cardSource, teakUserId }) => ({
+        onSome: ({ cardSource, ...caller }) => ({
+          ...caller,
           cardSource: cardSource as ApiCardSource,
-          teakUserId,
         }),
       })
     : null;

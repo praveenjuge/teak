@@ -57,6 +57,7 @@ import {
   handedSession,
   isSignedOut,
   noteSignOut,
+  signedInOnly,
   signOutOf,
 } from "./liveSessions";
 import {
@@ -131,9 +132,17 @@ export class UserVault extends DurableObject<Env> {
     }
     if (new URL(request.url).pathname.endsWith(SYNC_PATH)) {
       const caller = syncCallerOf(request.headers.get(SYNC_CALLER_HEADER));
-      return caller
-        ? this.sync.accept(caller)
-        : new Response("Missing sync caller", { status: 400 });
+      if (!caller) {
+        return new Response("Missing sync caller", { status: 400 });
+      }
+      return this.runSync(
+        Effect.gen({ self: this }, function* () {
+          const { vault: db } = (yield* VaultStorage).stores();
+          return caller.session && (yield* isSignedOut(db, caller.session))
+            ? new Response("Signed out", { status: 403 })
+            : this.sync.accept(caller);
+        })
+      );
     }
     return this.runSync(
       Effect.gen({ self: this }, function* () {
@@ -213,14 +222,18 @@ export class UserVault extends DurableObject<Env> {
           if (call.kind === "v1" && call.chargeTo !== undefined) {
             yield* vault.rememberOwner(call.teakUserId);
           }
-          return yield* metered(
-            stores,
-            env,
+          return yield* signedInOnly(
+            stores.vault,
             call,
-            readAnswer(
-              { global: stores.global, vault: stores.vault },
+            metered(
+              stores,
               env,
-              call
+              call,
+              readAnswer(
+                { global: stores.global, vault: stores.vault },
+                env,
+                call
+              )
             )
           );
         })
@@ -237,7 +250,11 @@ export class UserVault extends DurableObject<Env> {
         vault.asOwner(
           call.teakUserId,
           this.withStores((stores, env) =>
-            metered(stores, env, call, writeAnswer(stores, env, call))
+            signedInOnly(
+              stores.vault,
+              call,
+              metered(stores, env, call, writeAnswer(stores, env, call))
+            )
           )
         )
       ).pipe(
@@ -257,7 +274,7 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /** Signing a device out ends its live sockets, which would get cards. */
+  /** Signing a device out ends its open sockets, which would get cards. */
   private endSignedOut(call: WriteCall, answer: ReadResponse) {
     return Effect.gen({ self: this }, function* () {
       const signedOut =
@@ -265,7 +282,9 @@ export class UserVault extends DurableObject<Env> {
       if (signedOut) {
         const { vault: db } = (yield* VaultStorage).stores();
         yield* noteSignOut(db, signedOut);
-        yield* closeLiveSessions(this.ctx, (id) => endsSession(signedOut, id));
+        const ends = (id: string) => endsSession(signedOut, id);
+        yield* closeLiveSessions(this.ctx, ends);
+        yield* this.sync.endSessions(ends);
       }
     });
   }
