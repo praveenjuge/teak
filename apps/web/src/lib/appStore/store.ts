@@ -460,6 +460,20 @@ export class AppStore {
     return next;
   }
 
+  /** Puts back what a key held before a change, which may be nothing. */
+  restoreQueryData(queryKey: QueryKey, held: unknown) {
+    if (held !== undefined) {
+      this.setQueryData(queryKey, held);
+      return;
+    }
+    const entry = this.entry(queryKey);
+    entry.updatedAt = 0;
+    entry.state = {
+      ...entry.state,
+      result: AsyncResult.initial(AsyncResult.isWaiting(entry.state.result)),
+    };
+  }
+
   observe(entry: Entry): () => void {
     entry.observers += 1;
     this.parts.later.cancel(`drop ${entry.hash}`);

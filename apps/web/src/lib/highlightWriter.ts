@@ -48,27 +48,24 @@ const createHighlightMutation = v1Mutation("createHighlight", {
     if (articleKey === undefined || end === undefined || start === undefined) {
       return;
     }
-    client.setQueryData(queryKey, (answer) =>
-      answer
-        ? {
-            ...answer,
-            items: withNewHighlight(
-              answer.items,
-              {
-                ...body,
-                articleKey,
-                end,
-                start,
-              },
-              {
-                cardId: params.cardId,
-                id: optimisticHighlightId({ end, start }),
-                now: client.now(),
-              }
-            ).list,
-          }
-        : answer
-    );
+    // The list may not be here yet, soon after the card opens.
+    client.setQueryData(queryKey, (answer) => ({
+      ...answer,
+      items: withNewHighlight(
+        answer?.items ?? [],
+        {
+          ...body,
+          articleKey,
+          end,
+          start,
+        },
+        {
+          cardId: params.cardId,
+          id: optimisticHighlightId({ end, start }),
+          now: client.now(),
+        }
+      ).list,
+    }));
   },
 });
 

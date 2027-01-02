@@ -256,7 +256,7 @@ const undoable =
     return () => {
       for (const [key, after] of changed) {
         if (client.getQueryData(key) === after) {
-          client.setQueryData(key, before.get(hashKey(key)));
+          client.restoreQueryData(key, before.get(hashKey(key)));
         }
       }
     };
