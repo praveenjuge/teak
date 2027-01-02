@@ -127,6 +127,10 @@ describe("articleReaderState", () => {
     [{ article: null }, "none"],
     [{ processingStatus: { article: { status: "completed" } } }, "none"],
     [{}, "none"],
+    // A grid tile, which leaves the article out, before the whole card comes.
+    [{ linkCategory: "research" }, "loading"],
+    [{ linkCategory: "product" }, "none"],
+    [{ article: null, linkCategory: "research" }, "none"],
   ])("%o is %s", (fields, kind) => {
     expect(articleReaderState({ type: "link", ...fields } as never).kind).toBe(
       kind as never

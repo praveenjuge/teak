@@ -333,6 +333,7 @@ export const ArticleReader = Html.component({
     }
     if (
       state.kind === "preparing" ||
+      state.kind === "loading" ||
       (state.kind === "ready" && model.text._tag === "Loading")
     ) {
       const note = state.kind === "preparing" ? t("preparing") : null;

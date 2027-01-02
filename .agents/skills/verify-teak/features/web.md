@@ -571,7 +571,7 @@ Preconditions: seed `reader-mix` ("Before driving" in [the skill](../SKILL.md#be
 
 Steps:
 
-- **States.** In `#scenario-reader`: "The patient garden: a long read" opens on Read with images, a table that scrolls inside itself at 390 px, code and a quote; "Garden hose, 25 m" has no toggle; "An article still being prepared" shows "Preparing the article…"; "An article that couldn't be prepared" shows "Couldn't prepare this article." with **Try again**; "A page too long to keep whole" ends "Article shortened to fit."; the Arabic article reads right to left.
+- **States.** In `#scenario-reader`: "The patient garden: a long read" opens on Read with images, a table that scrolls inside itself at 390 px, code and a quote; it shows Read with "Loading the article" lines from the first draw, never the preview first; "Garden hose, 25 m" has no toggle; "An article still being prepared" shows "Preparing the article…"; "An article that couldn't be prepared" shows "Couldn't prepare this article." with **Try again**; "A page too long to keep whole" ends "Article shortened to fit."; the Arabic article reads right to left.
 - **No page controls.** With the link fetcher, save `https://en.wikipedia.org/wiki/Bauhaus`: no "[edit]" in Read or `?kind=article`.
 - **Search.** `lantern137` matches article text only.
 - **API.** `GET /v1/cards/<id>/content?kind=article` returns `kind: "article"` with `https://…/article-image/…` URLs; without `kind` an article card answers `404 NO_CONTENT`; `?kind=video` is `400 INVALID_INPUT`. `bun apps/cli/src/index.ts cards content <id> --kind article` prints it.
