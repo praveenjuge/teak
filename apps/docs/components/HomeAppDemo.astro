@@ -532,11 +532,13 @@ const chipClass =
     top: 0;
     z-index: 11;
     display: grid;
-    height: 3.25rem;
+    height: calc(3.25rem + 1px);
     grid-template-columns: minmax(4rem, 1fr) minmax(0, 36rem) minmax(auto, 1fr);
     align-items: center;
     gap: 1rem;
-    margin-bottom: 0.75rem;
+    margin: 0 -1rem 0.75rem;
+    padding: 0 1rem;
+    border-bottom: 1px solid transparent;
   }
 
   @container (max-width: 32.49rem) {
@@ -729,7 +731,7 @@ const chipClass =
 
   .demo-panel {
     position: absolute;
-    inset: 0 0 0 auto;
+    inset: calc(3.25rem + 1px) 0 0 auto;
     z-index: 20;
     display: flex;
     width: 25rem;
@@ -748,16 +750,29 @@ const chipClass =
     display: none;
   }
 
-  /* Room for both: the library gives way, as it does in the app. */
-  @container (min-width: 68rem) {
-    .demo-panel {
-      position: relative;
-      box-shadow: none;
+  /* The panel starts under the header's line. */
+  @container demo-viewport (min-width: 40rem) {
+    .demo-main:has([data-beside]) .demo-header {
+      border-color: var(--border);
     }
   }
 
-  /* Three columns, the others below them, so most tiles stay where they were. */
+  /* Room for both: the library gives way under its header, as it does in the
+     app. Three columns, the others below them, so most tiles stay where they
+     were. */
   @container demo-viewport (min-width: 68rem) {
+    .demo-panel {
+      box-shadow: none;
+    }
+
+    .demo-main:has([data-beside]) > :not(.demo-header) {
+      margin-right: 25rem;
+    }
+
+    .demo-grid[data-beside][data-filtered] {
+      columns: 3;
+    }
+
     .demo-grid[data-beside]:not([data-filtered]) {
       display: flex;
       flex-wrap: wrap;
