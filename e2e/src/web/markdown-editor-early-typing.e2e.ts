@@ -1,5 +1,5 @@
 import type { WebRoute } from "@e2e-dev/web";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import {
   appPath,
@@ -14,14 +14,15 @@ import { describe } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: typing before the page is live", () => {
-  const slowScripts = (delay: number) => (route: WebRoute) =>
+  const scriptsAfter = (wait: Effect.Effect<void>) => (route: WebRoute) =>
     Effect.runPromise(
-      Effect.sleep(delay).pipe(
+      wait.pipe(
         Effect.andThen(Effect.tryPromise(() => route.continue())),
         // The page left before its script came.
         Effect.ignore
       )
     );
+  const slowScripts = (delay: number) => scriptsAfter(Effect.sleep(delay));
 
   test("text typed before a slow page is live joins the stored draft", ({
     browser,
@@ -33,14 +34,20 @@ describe("Markdown editor: typing before the page is live", () => {
         yield* gotoApp(browser, "/");
         const editor = yield* newNote({ browser, screen });
         yield* Effect.promise(() => editor.fill("kept from before"));
+        // Held, not slowed: an app that starts first draws this box too, for
+        // a moment, when a busy server sent its page without one.
+        const typed = yield* Deferred.make<void>();
         yield* Effect.promise(() =>
-          browser.route(/\/assets\/[^?]+\.js/, slowScripts(1500))
+          browser.route(
+            /\/assets\/[^?]+\.js/,
+            scriptsAfter(Deferred.await(typed))
+          )
         );
         const drawn = browser.locator("[data-editor-fallback]");
         const { loaded } = yield* gotoServerDrawn(browser, "/", drawn);
         yield* Effect.promise(() => drawn.click());
-        // Done typing well before any script arrives.
         yield* Effect.promise(() => browser.keyboard.type("typed early"));
+        yield* Deferred.succeed(typed, undefined);
         yield* Effect.promise(() => loaded);
         const both = /^kept from before\s*typed early$/;
         yield* Effect.promise(() => expect(editor).toHaveText(both));
