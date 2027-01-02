@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 import { appActionKey } from "../appCommands";
@@ -141,4 +141,15 @@ test("Escape, or typing somewhere else, lets the early note go", () => {
 test("other keys on a page without a note box are left alone", () => {
   expect(press("e")).toBe(true);
   expect(earlyNote()).toBeUndefined();
+});
+
+test("a page that never goes live gets its keys back, and keeps the text", () => {
+  const start = Date.now();
+  setSystemTime(start);
+  press("n");
+  press("a");
+  setSystemTime(start + 15_001);
+  expect(press("b")).toBe(true);
+  expect(earlyNote()).toBe("a");
+  setSystemTime();
 });
