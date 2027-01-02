@@ -155,8 +155,11 @@ const navigationEntry = (): PerformanceNavigationTiming | undefined =>
   performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
 
-/** The URL this document loaded at: an in-app navigation is not a reload. */
-const loadedAt = window.location.href;
+/**
+ * The URL this document loaded at: an in-app navigation is not a reload. Read
+ * once, at module load, because the router changes the URL after that.
+ */
+const loadedAt = typeof window === "undefined" ? "" : window.location.href;
 
 /**
  * Scrolls a reloaded page back. The router does so too, but only once the app
