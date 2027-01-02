@@ -124,7 +124,9 @@ test("a page without a note box keeps what follows N for the app", () => {
   expect(press("n", { repeat: true })).toBe(false);
   expect(press("r", { ctrlKey: true })).toBe(true);
   expect(press("Shift")).toBe(true);
-  expect(earlyNote()).toBe("Egg\n/n");
+  // Option and a letter write a character on a Mac.
+  expect(press("é", { altKey: true })).toBe(false);
+  expect(earlyNote()).toBe("Egg\n/né");
 });
 
 test("Escape, or typing somewhere else, lets the early note go", () => {
