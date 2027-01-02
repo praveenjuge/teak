@@ -142,6 +142,30 @@ struct AnimatedImage: View {
     }
 }
 
+#if os(macOS)
+/// SwiftUI's `VideoPlayer` crashes the released Mac app. It matches a known Apple bug: a release build that names no
+/// AVKit class itself isn't linked to AVKit, where `VideoPlayer` looks for `AVPlayerView`. Naming it here links it.
+private struct MoviePlayer: NSViewRepresentable {
+    let player: AVPlayer?
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .inline
+        view.player = player
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player { view.player = player }
+    }
+}
+#else
+private struct MoviePlayer: View {
+    let player: AVPlayer?
+    var body: some View { VideoPlayer(player: player) }
+}
+#endif
+
 struct VideoPreview: View {
     let card: Card
     @State private var player: AVPlayer?
@@ -149,7 +173,7 @@ struct VideoPreview: View {
     var body: some View {
         Group {
             if let url = SafeURL.sanitize(card.fileUrl) {
-                VideoPlayer(player: player)
+                MoviePlayer(player: player)
                     .aspectRatio(ratio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 16))
                     .frame(maxWidth: .infinity, maxHeight: 520)
