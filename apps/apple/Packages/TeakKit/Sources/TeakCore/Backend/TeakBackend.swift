@@ -181,7 +181,7 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
 
     /// Changes when a write starts and when live views are asked to read again: an answer read before then may
     /// be old.
-    var dataVersion: Int { signal.version }
+    public var dataVersion: Int { signal.version }
 
     /// Changes when the vault says something changed. A list read before then can still be shown while it's read
     /// again, but not added to.

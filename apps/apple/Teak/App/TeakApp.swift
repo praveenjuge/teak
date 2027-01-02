@@ -9,6 +9,7 @@ final class AppServices {
     let app: AppModel
     let router = AppRouter()
     let capture: CaptureModel
+    let cards: CardReads
     let home: LibraryModel
     let folderLibrary: LibraryModel
     let folders: FoldersModel
@@ -25,6 +26,7 @@ final class AppServices {
         }
         app = AppModel()
         capture = CaptureModel(backend: app.backend)
+        cards = CardReads(backend: app.backend, spotlight: app.spotlight)
         home = LibraryModel(backend: app.backend, spotlight: app.spotlight, firstPage: app.firstPage)
         folderLibrary = LibraryModel(backend: app.backend, spotlight: app.spotlight)
         folders = FoldersModel(backend: app.backend)
@@ -37,6 +39,7 @@ final class AppServices {
     private func resetForNextUser() {
         router.reset()
         capture.reset()
+        cards.reset()
         tags.reset()
         for library in [home, folderLibrary] {
             library.endSelection()

@@ -74,8 +74,10 @@ final class LibraryModel {
         static func == (lhs: StatusMessage, rhs: StatusMessage) -> Bool { lhs.id == rhs.id }
     }
 
-    var query: LibraryQuery {
-        LibraryQuery(text: debouncedText, tokens: tokens, filters: filters, sort: sort)
+    var query: LibraryQuery { query(searching: debouncedText) }
+
+    private func query(searching text: String) -> LibraryQuery {
+        LibraryQuery(text: text, tokens: tokens, filters: filters, sort: sort)
     }
 
     var title: String {
@@ -124,7 +126,11 @@ final class LibraryModel {
             return reload()
         }
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(250))
+            // A short pause starts the search out of sight; a longer one shows it, by then mostly read.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            pager.readAhead(query(searching: text).searchArgs())
+            try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             debouncedText = text
             reload()

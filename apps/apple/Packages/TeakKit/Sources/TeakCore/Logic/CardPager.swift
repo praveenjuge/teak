@@ -37,6 +37,8 @@ public final class CardPager {
     /// The newest cards of the whole library read so far, and the data version they were read at.
     @ObservationIgnored private var newest: (version: Int, cards: [CardSummary]) = (0, [])
     @ObservationIgnored private var prefetching: Task<Void, Never>?
+    /// A view being read before it's shown.
+    @ObservationIgnored private var ahead: CardListReader?
     @ObservationIgnored private var query: QueryParams = [:]
     @ObservationIgnored private var reader: CardListReader
     /// The first page of the last views, latest last.
@@ -74,6 +76,14 @@ public final class CardPager {
                 remember(query, top)
             }
         }
+    }
+
+    /// Starts reading a view that is about to be loaded, such as a search while its last letter is typed.
+    public func readAhead(_ query: QueryParams) {
+        guard query != self.query, query != ahead?.query, recalled(query) == nil else { return }
+        ahead?.dropAhead()
+        ahead = CardListReader(query: query, backend: backend)
+        ahead?.readAhead()
     }
 
     private func remember(_ query: QueryParams, _ top: CardListReader.Held) {
@@ -151,6 +161,8 @@ public final class CardPager {
         recent = []
         newest = (0, [])
         prefetching?.cancel()
+        ahead?.dropAhead()
+        ahead = nil
         reader = CardListReader(query: query, backend: backend, store: store)
         loadedIds = nil
         clear()
@@ -181,6 +193,12 @@ public final class CardPager {
         }
         queryGeneration += 1
         clear()
+        defer { ahead = nil }
+        if let ahead, !keepingCards, ahead.query == query {
+            reader = ahead
+            return start()
+        }
+        ahead?.dropAhead()
         let known = keepingCards ? nil : known()
         reader = CardListReader(query: query, backend: backend, store: store, held: known)
         if let known {
@@ -286,6 +304,8 @@ final class CardListReader: Sendable {
         /// The list as its first page left it, for coming back to this view.
         var top: Held?
         var wantsMore = false
+        /// A read that started before the view was shown, for its first read to take.
+        var ahead: (version: Int, read: Task<LiveRead<CardListing.Shown, CardListing>, any Error>)?
     }
 
     let query: QueryParams
@@ -307,7 +327,21 @@ final class CardListReader: Sendable {
     /// The next read brings one more page.
     func askForMore() { state.withLock { $0.wantsMore = true } }
 
+    func readAhead() {
+        let read = Task { try await fetch() }
+        state.withLock { $0.ahead = (backend.dataVersion, read) }
+    }
+
+    func dropAhead() { state.withLock { $0.ahead.take() }?.read.cancel() }
+
     func read() async throws -> LiveRead<CardListing.Shown, CardListing> {
+        guard let ahead = state.withLock({ $0.ahead.take() }), ahead.version == backend.dataVersion else {
+            return try await fetch()
+        }
+        return try await withTaskCancellationHandler { try await ahead.read.value } onCancel: { ahead.read.cancel() }
+    }
+
+    private func fetch() async throws -> LiveRead<CardListing.Shown, CardListing> {
         let version = backend.dataVersion
         let liveVersion = backend.liveVersion
         let storeGeneration = store?.generation

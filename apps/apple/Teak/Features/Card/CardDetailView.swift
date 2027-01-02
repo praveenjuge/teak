@@ -11,7 +11,7 @@ struct CardDetailView: View {
     // NavigationStack on iOS 26, and the page never appeared.
     @Environment(AppRouter.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var model: CardDetailModel?
+    @StateObject private var opened: OpenCard
     @State private var showsInspector = true
     @State private var width = 0.0
     @State private var showEditSheet = false
@@ -24,36 +24,35 @@ struct CardDetailView: View {
     @State private var editingLink = false
     @State private var feedback = 0
 
+    init(route: CardRoute, library: LibraryModel) {
+        self.route = route
+        self.library = library
+        _opened = StateObject(wrappedValue: OpenCard(route.id))
+    }
+
+    private var model: CardDetailModel { opened.model }
+
     var body: some View {
-        Group {
-            if let model {
-                content(model)
-            } else {
-                loading
-            }
-        }
+        content(model)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .modifier(CardTitle(title: title, editable: editsTitle) { [model] text in Task { await model?.saveTitle(text) } })
+        .modifier(CardTitle(title: title, editable: editsTitle) { [model] text in Task { await model.saveTitle(text) } })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         // Swiping back while the card is still zooming open leaves its bars on the library,
         // so the card gives them up itself once it's off the path.
         .toolbarVisibility(sizeClass == .compact && router.isOpen(route.id) ? .hidden : .automatic, for: .tabBar)
         #endif
-        .task {
-            if model == nil { model = CardDetailModel(id: route.id, backend: app.backend, spotlight: app.spotlight, reportsOpen: true) }
-            model?.start()
-        }
-        .onDisappear { model?.stop() }
+        .task { model.start() }
+        .onDisappear { model.stop() }
     }
 
     private var editsTitle: Bool {
-        guard let card = model?.card else { return false }
+        guard let card = model.card else { return false }
         return card.type == .link && !card.deleted
     }
 
     private var title: String {
-        if let card = model?.card {
+        if let card = model.card {
             return card.type == .link ? CardSheet.linkTitle(card) : CardSheet.title(card, fallback: route.summary?.title)
         }
         switch route.summary?.type {

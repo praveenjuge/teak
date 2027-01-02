@@ -65,6 +65,7 @@
 		508D98C36FB83B68B64B82D4 /* AppVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF38EFF59CB2C9C074B44AED /* AppVersion.swift */; };
 		50A9E6A40C46EC6BD15ED9E4 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 068CE95962841A9057B5472B /* SafariWebExtensionHandler.swift */; };
 		53DECB5253149EFDC6A19949 /* V1.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5800F5AB9716A118894C01D /* V1.swift */; };
+		568DB3AD0A54254D5501C2EC /* CardReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6284CDC0E7AA0F4C3D17635 /* CardReads.swift */; };
 		57C49DDCDD70A65DE27B4D3A /* CardPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF2EE5C0ADE77A699B39B686 /* CardPager.swift */; };
 		5E742233DED09246016FE5D7 /* Bundle+Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468BE9F62D9FBD95B448C8B7 /* Bundle+Module.swift */; };
 		5F124930E09FBD480DAA7D21 /* WorkInProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991548DDC9178EEABC53BFE5 /* WorkInProgress.swift */; };
@@ -402,6 +403,7 @@
 		D3F55AA03EA60EB0804EC04B /* SearchQualifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchQualifiers.swift; sourceTree = "<group>"; };
 		D4C91E3F9825B47431347263 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		D606D982DC768AADB4134838 /* AppIntents.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppIntents.xcstrings; sourceTree = "<group>"; };
+		D6284CDC0E7AA0F4C3D17635 /* CardReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardReads.swift; sourceTree = "<group>"; };
 		D7540E18BA147E28A80B9210 /* RevisitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisitView.swift; sourceTree = "<group>"; };
 		D7DCCAEFE2568D11C6C196CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D9E4A7C7369968E741E441F8 /* OpenCardIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCardIntent.swift; sourceTree = "<group>"; };
@@ -645,6 +647,7 @@
 				B7FAA81DD73D5F9027B68CD8 /* CardFiles.swift */,
 				FFB076F319391164EE3794A4 /* CardLinkPicker.swift */,
 				86D536980FFE491122D6407C /* CardPreviews.swift */,
+				D6284CDC0E7AA0F4C3D17635 /* CardReads.swift */,
 				0EE1B224975A9737F41FCAEF /* CardSections.swift */,
 				BC3EC60C8F0E88E5C6CFEFF5 /* ImageViewer.swift */,
 			);
@@ -1268,6 +1271,7 @@
 				2A7543B5D7CF619ACC795271 /* CardFiles.swift in Sources */,
 				26ACDCCE13BC4CC10CFEF958 /* CardLinkPicker.swift in Sources */,
 				AF55BC39EBC04C40378BB4FD /* CardPreviews.swift in Sources */,
+				568DB3AD0A54254D5501C2EC /* CardReads.swift in Sources */,
 				00396219B50278C661B770E7 /* CardSections.swift in Sources */,
 				A468F94175235B9899B77BA3 /* CardTile.swift in Sources */,
 				6A88FE9041AEDA00A396B868 /* FavoritesWidgetWriter.swift in Sources */,

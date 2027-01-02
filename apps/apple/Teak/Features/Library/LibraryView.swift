@@ -325,6 +325,7 @@ struct LibraryView: View {
             .contextMenu { CardContextMenu(card: card, library: library, actions: menuActions) }
             .modifier(CardSwipeActions(card: card, library: library, actions: menuActions))
             #if os(macOS)
+            .onHover { AppServices.shared.cards.hover(card.id, $0) }
             // Mac only: on iOS a drag interaction beside the context menu kept the
             // app from settling for a minute after the menu opened.
             .draggable(card.url.flatMap(SafeURL.sanitize) ?? CardSheet.webURL(cardId: card.id, base: app.config.webURL))

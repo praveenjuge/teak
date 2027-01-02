@@ -29,12 +29,17 @@ final class CardDetailModel {
     @ObservationIgnored private var taskSaves = 0
     @ObservationIgnored private var keepSaves = 0
     @ObservationIgnored private var reportsOpen: Bool
+    @ObservationIgnored var onRead: ((Card) -> Void)?
 
-    init(id: String, backend: TeakBackend, spotlight: SpotlightIndexer? = nil, reportsOpen: Bool = false) {
+    /// With a `known` card, shows that one until it has been read.
+    init(id: String, backend: TeakBackend, spotlight: SpotlightIndexer? = nil, reportsOpen: Bool = false,
+         known: Card? = nil) {
         self.id = id
         self.backend = backend
         self.spotlight = spotlight
         self.reportsOpen = reportsOpen
+        card = known
+        isLoading = known == nil
     }
 
     func start() {
@@ -44,8 +49,9 @@ final class CardDetailModel {
             while !Task.isCancelled {
                 do {
                     for try await value in backend.subscribe(V1.card(id)) {
-                        card = value
+                        if card != value { card = value }
                         isLoading = false
+                        if let value { onRead?(value) }
                         if reportsOpen, let value {
                             reportsOpen = false
                             PostHogReporting.capture(event: "card_opened", ["card_type": value.type.rawValue, "surface": "apple"])

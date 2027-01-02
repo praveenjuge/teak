@@ -217,6 +217,25 @@ private final class PagedCards: @unchecked Sendable {
         #expect(!pager.isLoading && pager.cards.count == CardPager.pageSize)
     }
 
+    @Test func aSearchReadAheadIsNotReadTwiceUnlessSomethingWasWritten() async throws {
+        let (pager, transport, cards, backend) = try await pager(count: 300)
+        pager.load([:])
+        await waitUntil { !pager.isLoading }
+        pager.readAhead(["q": "red"])
+        #expect(pager.cards.count == CardPager.pageSize, "the cards shown stay until the search is loaded")
+        pager.load(["q": "red"])
+        await waitUntil { !pager.isLoading }
+        #expect(transport.count == 2)
+
+        pager.readAhead(["q": "blue"])
+        await waitUntil { transport.count == 3 }
+        cards.addAtTop("card_new")
+        backend.refresh()
+        pager.load(["q": "blue"])
+        await waitUntil { pager.cards.first?.id == "card_new" }
+        #expect(pager.cards.first?.id == "card_new")
+    }
+
     /// An earlier run of the app, which read the library.
     private func opened(_ cards: PagedCards, _ store: FirstPageStore) async throws {
         let backend = try await relaunch(cards).1
