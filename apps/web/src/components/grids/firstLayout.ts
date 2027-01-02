@@ -155,6 +155,9 @@ const navigationEntry = (): PerformanceNavigationTiming | undefined =>
   performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
 
+/** The URL this document loaded at: an in-app navigation is not a reload. */
+const loadedAt = window.location.href;
+
 /**
  * Scrolls a reloaded page back. The router does so too, but only once the app
  * runs, so the page would show its top until then; a page that streamed as
@@ -167,7 +170,7 @@ export const restoreScroll = () => {
   scrolledBack = true;
   const y = keptScroll(
     () => sessionStorage.getItem(SCROLL_KEY),
-    window.location.href,
+    loadedAt,
     window.scrollY,
     navigationEntry()?.type
   );
