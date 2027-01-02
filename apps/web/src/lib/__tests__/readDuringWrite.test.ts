@@ -27,6 +27,7 @@ it.live("a list read during an edit is read again after the edit", () =>
     let archived: ClientCard[] = [];
     close = setLocalLibrary({
       answers: () => true,
+      caughtUp: Effect.void,
       changed: () => {},
       matches: () => undefined,
       page: () =>

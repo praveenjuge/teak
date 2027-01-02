@@ -16,6 +16,7 @@ it.live("a page from the browser's copy has a change made while it waits", () =>
     let items = [{ content: "Old", id: "old", type: "text" }];
     close = setLocalLibrary({
       answers: () => true,
+      caughtUp: Effect.void,
       changed: () => {},
       matches: () => undefined,
       page: () => Effect.sync(() => ({ items, pageInfo: { hasMore: false } })),

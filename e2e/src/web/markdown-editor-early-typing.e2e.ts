@@ -124,6 +124,44 @@ describe("Markdown editor: typing before the page is live", () => {
       })
     ));
 
+  test("N works before a page without the note box is live", ({
+    browser,
+    library,
+    screen,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const id = yield* library.create(
+          generateTestContent("Stays a favorite")
+        );
+        yield* Effect.promise(() => library.client.cards.setFavorite(id, true));
+        yield* Effect.promise(() =>
+          browser.route(/\/assets\/[^?]+\.js/, slowScripts(900))
+        );
+        const search = screen.getByRole("combobox");
+        const { loaded } = yield* gotoServerDrawn(
+          browser,
+          "/favorites",
+          search
+        );
+        yield* Effect.promise(() => browser.keyboard.press("n"));
+        const text = new Array(5)
+          .fill("keep every one of these keys in the note")
+          .join(", ");
+        for (const character of text) {
+          yield* Effect.promise(() => browser.keyboard.type(character));
+        }
+        yield* Effect.promise(() => loaded);
+        const editor = noteEditor(browser);
+        yield* Effect.promise(() => expect(editor).toHaveText(text));
+        yield* Effect.promise(() => expect(editor).toBeFocused());
+        const { isArchived } = yield* Effect.promise(() =>
+          library.client.cards.get(id)
+        );
+        expect(isArchived).toBe(false);
+      })
+    ));
+
   for (const delay of [100, 900]) {
     test(`typing while the page loads goes on in the note (scripts ${delay} ms late)`, ({
       browser,

@@ -16,8 +16,9 @@ export type BackendClient = TeakClient;
 
 export const backendOptions = (token: string) => ({
   baseUrl: env.apiUrl,
-  // A spec's own writes come in bursts; give a busy local Worker time.
-  timeoutMs: 30_000,
+  // A spec's own writes come in bursts; give a busy local Worker time. Wrangler
+  // has been seen to hold one up for 40 seconds while it prints errors.
+  timeoutMs: 60_000,
   tokenProvider: staticTokenProvider(token),
   userAgent: "teak-e2e",
 });

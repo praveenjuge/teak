@@ -361,12 +361,15 @@ export function pdfInfoCommand(jobDir: string, input: string): CheckedCommand {
   );
 }
 
+export type PdfPageFormat = "jpeg" | "png";
+
 export function pdfPageCommand(
   jobDir: string,
   input: string,
   max: number,
   outputPrefix: string,
-  page = 1
+  page = 1,
+  format: PdfPageFormat = "png"
 ): CheckedCommand {
   return Result.gen(function* () {
     return toolCommand([
@@ -376,7 +379,7 @@ export function pdfPageCommand(
       "-l",
       String(page),
       "-singlefile",
-      "-png",
+      ...(format === "jpeg" ? ["-jpeg", "-jpegopt", "quality=85"] : ["-png"]),
       "-scale-to",
       String(max),
       yield* jobPath(jobDir, input),

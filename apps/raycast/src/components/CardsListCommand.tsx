@@ -53,7 +53,7 @@ import {
 } from "../lib/searchFilters";
 import { newShuffleSeed } from "../lib/shuffleSeed";
 import { useHiddenCardsHint } from "../lib/useHiddenCardsHint";
-import { useSearchText } from "../lib/useSearchText";
+import { useAccountText } from "../lib/useAccountText";
 import { useTeakAuth } from "../lib/useTeakAuth";
 import { AccountActions } from "./AccountActions";
 import { CardListActions } from "./CardListActions";
@@ -103,8 +103,9 @@ const countLabel = (count: number, hasMore: boolean): string =>
   `${count}${hasMore ? "+" : ""} card${count === 1 && !hasMore ? "" : "s"}`;
 
 export function CardsListCommand(props: CardsListCommandProps) {
-  const [query, setQuery] = useSearchText();
+  const [query, setQuery] = useAccountText();
   const {
+    account,
     isAuthenticated,
     error: authError,
     isLoading: isCheckingAuth,
@@ -130,6 +131,9 @@ export function CardsListCommand(props: CardsListCommandProps) {
   return (
     <CardsList
       {...props}
+      // Another account's list is a new one: what the last one's cards are
+      // still waiting for can't reach it.
+      key={account}
       query={query}
       refreshAuth={refreshAuth}
       setQuery={setQuery}

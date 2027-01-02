@@ -40,6 +40,7 @@ describe("query params", () => {
     ["peaks=45,45", audioParams],
     ["maxPages=501", pdfTextParams],
     ["page=4", pdfPageParams],
+    ["format=webp", pdfPageParams],
   ])("reject %s with bad_request", (search, parse) => {
     const error = Effect.runSync(
       Effect.flip<unknown, JobError, never>(parse(query(search)))

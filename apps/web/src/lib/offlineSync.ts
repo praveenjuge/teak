@@ -1,6 +1,7 @@
 import type { SyncEvent } from "@teak/api/sync";
-import { Effect } from "effect";
+import { Clock, Effect, Predicate } from "effect";
 import { V1Failed } from "./v1Errors";
+import { addWaitingEdit, type CardsEdit, waitsToSync } from "./waitingEdits";
 
 // Offline saves and edits: a card write that can't reach Teak goes to the
 // journal on this device, and syncs once the app is back online. This part is
@@ -51,24 +52,26 @@ export const fullOffline = (
       : Effect.succeed(false);
   });
 
-/**
- * Whether a write never reached Teak: the network failed before any answer.
- * A timeout isn't one: the write may have landed.
- */
-export const neverReached = (error: unknown): boolean =>
-  error instanceof V1Failed && error.status === undefined;
+/** Whether no answer came to a write. It may have landed all the same. */
+export const unanswered = (error: unknown): boolean =>
+  (error instanceof V1Failed && error.status === undefined) ||
+  Predicate.isTagged(error, "V1WriteTimedOut");
 
 /**
  * `send`, or, when Teak can't be reached, `event` journaled to sync later,
  * answering `queued`. Without a journal (signed out, storage blocked) the write
- * fails. `whenUnreachable` is false for a write that may have landed, such as a
- * save: it is journaled only when the browser is offline before sending.
+ * fails. The write may have landed without its answer, so the vault must take
+ * `event` after it as the same write once more, not as another.
+ *
+ * `edit` is what the write does to cards that are there already: reads show it
+ * while it waits, and a later edit of the same card waits behind it, since the
+ * older one would land last.
  */
 export const offlineCapable = <A, E>(
   event: SyncEvent | readonly SyncEvent[] | null,
   send: Effect.Effect<A, E>,
   queued: A,
-  { whenUnreachable = true }: { whenUnreachable?: boolean } = {}
+  { edit }: { edit?: CardsEdit } = {}
 ): Effect.Effect<A, unknown> =>
   Effect.suspend((): Effect.Effect<A, unknown> => {
     const open = journal;
@@ -76,18 +79,23 @@ export const offlineCapable = <A, E>(
       return send;
     }
     const events = Array.isArray(event) ? event : [event as SyncEvent];
-    const journaled = Effect.as(
-      Effect.forEach(events, (each) => open.write(each), { discard: true }),
-      queued
+    const journaled = Effect.forEach(events, (each) => open.write(each), {
+      discard: true,
+    }).pipe(
+      Effect.andThen(Clock.currentTimeMillis),
+      Effect.map((now) => {
+        if (edit) {
+          addWaitingEdit(edit, now);
+        }
+        return queued;
+      })
     );
-    if (browserOffline()) {
+    if (browserOffline() || (edit && waitsToSync(edit.cardIds))) {
       return journaled;
     }
-    return whenUnreachable
-      ? send.pipe(
-          Effect.catchIf(neverReached, (error) =>
-            journaled.pipe(Effect.catch(() => Effect.fail(error)))
-          )
-        )
-      : send;
+    return send.pipe(
+      Effect.catchIf(unanswered, (error) =>
+        journaled.pipe(Effect.catch(() => Effect.fail(error)))
+      )
+    );
   });

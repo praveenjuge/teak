@@ -59,6 +59,29 @@ jobs:
         working-directory: apps/backend
         run: bun run test:browser
 
+  # The Raycast Store builds the extension without this repository, where a
+  # package or type that only the repository installs is missing.
+  raycast-alone:
+    name: Raycast extension outside the repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+      - name: Build, lint and test a copy
+        run: |
+          cp -R apps/raycast "$RUNNER_TEMP/raycast"
+          cd "$RUNNER_TEMP/raycast"
+          rm bunfig.toml
+          npm ci
+          npx --no-install ray build -e dist
+          npx --no-install ray lint
+          bun test src/__tests__ --isolate --dots
+
   # A test that needs this machine's clock or English
   # passes on every push until the day it doesn't.
   elsewhere:

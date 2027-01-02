@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { openNewNote, openNewNoteWith } from "@/components/forms/composerState";
 import {
   type AppActionId,
   appActionKey,
@@ -76,9 +77,16 @@ export const libraryShortcuts = Effect.flatMap(
         listen(document, "keydown", paletteKey),
         // End-to-end tests wait for this before they press a key.
         resource(() => {
-          document.documentElement.dataset.shortcutsReady = "";
+          const { dataset } = document.documentElement;
+          dataset.shortcutsReady = "";
+          // N, and what was typed after it, before the app was here to listen.
+          const early = dataset.earlyNote;
+          if (early !== undefined) {
+            delete dataset.earlyNote;
+            run(early ? openNewNoteWith(early) : openNewNote);
+          }
           return () => {
-            delete document.documentElement.dataset.shortcutsReady;
+            delete dataset.shortcutsReady;
           };
         }),
       ],

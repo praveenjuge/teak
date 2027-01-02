@@ -270,6 +270,14 @@ jobs:
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
             artifact: e2e-repeat-journeys
             timeout: 60
+          # Ten sequences nobody has tried, for each random spec. A failure
+          # names its seed: add it to the spec's own once it is fixed.
+          - name: Random use, somewhere new each day
+            args: --config e2e.config.ts src/web/random-notes.e2e.ts src/web/random-uploads.e2e.ts src/web/random-use.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            random: "1"
+            artifact: e2e-random-results
+            timeout: 30
           - name: Docs and production
             filter: "@teak/e2e"
             script: e2e:docs
@@ -286,6 +294,7 @@ jobs:
           filter: ${{ matrix.filter }}
       - uses: ./.github/actions/e2e-suite
         env:
+          E2E_FIRST_SEED: ${{ matrix.random && format('{0}0', github.run_number) || '' }}
           E2E_SLOW_ANSWERS: ${{ matrix.slow }}
         with:
           browsers: ${{ matrix.browsers || 'chromium-headless-shell' }}

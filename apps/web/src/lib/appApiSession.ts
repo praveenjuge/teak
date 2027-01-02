@@ -81,6 +81,12 @@ export const setWorkerTransport = (transport: WorkerTransport | null) => {
   workerTransport = transport;
 };
 
+/** The same for every try of one write, so a repeated one is done once. */
+export const IdempotencyKey = Context.Reference<string | undefined>(
+  "@teak/web/IdempotencyKey",
+  { defaultValue: () => undefined }
+);
+
 export class AppApi extends Context.Service<
   AppApi,
   {

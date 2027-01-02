@@ -5,6 +5,7 @@ import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import { Effect } from "effect";
 import { isOptimisticCard } from "@/components/cards/types";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
+import { IdempotencyKey } from "@/lib/appApiSession";
 import type { AppStore } from "@/lib/appStore";
 import { writeTo } from "@/lib/appStore/ui";
 import {
@@ -28,6 +29,7 @@ import { offlineCapable } from "@/lib/offlineSync";
 import { inPinOrder, withPinnedFirst } from "@/lib/pinnedCards";
 import { cardQueries } from "@/lib/queries/cards";
 import { ReadKey } from "@/lib/readKeys";
+import type { CardsEdit } from "@/lib/waitingEdits";
 import { addWaitingNote } from "@/lib/waitingNotes";
 
 /**
@@ -88,6 +90,8 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
   };
 };
 
+const MAYBE_LINK = /^\s*\S+\.\S+\s*$/u;
+
 /** The placeholder each note shows while it saves. */
 const notePlaceholders = new WeakMap<NoteToSave, ClientCard>();
 
@@ -95,24 +99,24 @@ export const createNote = v1Write(
   "createCard",
   (note: NoteToSave) => {
     const { content, trashedDuplicate, type } = note;
-    const body = {
-      content,
-      ...(type ? { cardType: type } : {}),
-      ...(trashedDuplicate ? { trashedDuplicate } : {}),
-    };
+    const text = { content, ...(type ? { cardType: type } : {}) };
     const saveId = crypto.randomUUID();
-    // No one is there to answer "it's in Trash" when an offline save syncs, so
-    // it restores that card; reporting it would save nothing.
-    const card = trashedDuplicate
-      ? { ...body, trashedDuplicate: "restore" }
-      : body;
+    // A link is one card however often it is saved, so only a link can be in
+    // Trash already. No one is there to answer that when an offline save
+    // syncs, so it restores the card; reporting it would save nothing.
+    const isLink = trashedDuplicate !== undefined && MAYBE_LINK.test(content);
+    const online = isLink ? { ...text, trashedDuplicate } : text;
+    const offline = isLink ? { ...text, trashedDuplicate: "restore" } : text;
     return offlineCapable(
-      { event: "CardSaved", payload: { card, saveId } },
-      sendV1Write("createCard", { body } as V1Input<"createCard">).pipe(
+      { event: "CardSaved", payload: { card: offline, saveId } },
+      sendV1Write("createCard", {
+        body: online,
+      } as V1Input<"createCard">).pipe(
+        // A note that saved without an answer is then the one that syncs.
+        Effect.provideService(IdempotencyKey, isLink ? undefined : saveId),
         Effect.map(savedNote)
       ),
-      { cardId: saveId, outcome: "created" } satisfies SavedNote,
-      { whenUnreachable: false }
+      { cardId: saveId, outcome: "created" } satisfies SavedNote
     ).pipe(
       Effect.tap(({ cardId }) =>
         Effect.sync(() => {
@@ -293,7 +297,12 @@ const fieldWrite = cardWrite((update: CardFieldUpdate, result?: unknown) => ({
 const sendCardField = (
   update: CardFieldUpdate
 ): Effect.Effect<unknown, unknown> =>
-  offlineCapable(cardFieldEvent(update), cardFieldWrite(update), undefined);
+  offlineCapable(cardFieldEvent(update), cardFieldWrite(update), undefined, {
+    edit: {
+      cardIds: [update.cardId],
+      edit: (card, now) => cardAfterFieldUpdate(card, update, now),
+    },
+  });
 
 export const updateCardField = v1Write("updateCard", sendCardField, {
   invalidates: fieldWrite,
@@ -405,13 +414,33 @@ const sendBulkNow = (
     }))
   );
 
+const bulkEdit = ({
+  action,
+  cardIds,
+  folderId,
+  fromFolderId,
+  tags,
+}: BulkUpdate): CardsEdit => ({
+  cardIds,
+  edit: (card, now) =>
+    applyBulkActionToCard(
+      card,
+      action,
+      tags,
+      now,
+      folderId ? { folderId, fromFolderId } : undefined
+    ),
+});
+
 const sendBulk = (
   update: BulkUpdate
 ): Effect.Effect<BulkUpdateResult, unknown> =>
-  offlineCapable(bulkEvents(update), sendBulkNow(update), {
-    failedIds: [],
-    updatedIds: [...update.cardIds],
-  });
+  offlineCapable(
+    bulkEvents(update),
+    sendBulkNow(update),
+    { failedIds: [], updatedIds: [...update.cardIds] },
+    { edit: bulkEdit(update) }
+  );
 
 const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
   addTags: TAG_READS,
@@ -429,17 +458,7 @@ const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
 
 export const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
   invalidates: cardWrite((update: BulkUpdate) => ({
-    cardIds: update.cardIds,
-    edit: (card, now) =>
-      applyBulkActionToCard(
-        card,
-        update.action,
-        update.tags,
-        now,
-        update.folderId
-          ? { folderId: update.folderId, fromFolderId: update.fromFolderId }
-          : undefined
-      ),
+    ...bulkEdit(update),
     keys: BULK_READS[update.action],
   })),
   optimistic: applyBulkUpdate,
@@ -514,7 +533,13 @@ export const setCardPinned = v1Write(
         params: { cardId },
         body: { isPinned: pinned },
       }),
-      undefined
+      undefined,
+      {
+        edit: {
+          cardIds: [cardId],
+          edit: (card) => ({ ...card, isPinned: pinned }),
+        },
+      }
     ),
   {
     invalidates: cardWrite(
