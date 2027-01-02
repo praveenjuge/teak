@@ -84,10 +84,27 @@ export const pdfPageJob = Effect.fn("pdfPageJob")(function* (
     );
   }
   const prefix = join(ctx.dir, "page");
+  const { format, max, page } = params;
   const result = yield* run(
-    pdfPageCommand(ctx.dir, ctx.input, params.max, prefix, params.page),
-    { deadlineEpochMs: ctx.deadlineEpochMs }
+    pdfPageCommand(ctx.dir, ctx.input, max, prefix, page, format),
+    {
+      deadlineEpochMs: ctx.deadlineEpochMs,
+    }
   );
+  if (format === "jpeg") {
+    const jpeg =
+      result.exitCode === 0 ? yield* readOutput(`${prefix}.jpg`) : null;
+    if (!jpeg) {
+      return yield* Effect.fail(
+        toolFailure(result, "Could not render the PDF")
+      );
+    }
+    return {
+      facts: null,
+      parts: [{ name: "page", type: "image/jpeg", bytes: jpeg }],
+      extra: { pageNumber: page, pages },
+    };
+  }
   const bytes =
     result.exitCode === 0 ? yield* readOutput(`${prefix}.png`) : null;
   const size = bytes ? pngSize(bytes) : null;
@@ -97,7 +114,7 @@ export const pdfPageJob = Effect.fn("pdfPageJob")(function* (
   return {
     facts: null,
     parts: [{ name: "page", type: "image/png", bytes }],
-    extra: { page: size, pageNumber: params.page, pages },
+    extra: { page: size, pageNumber: page, pages },
   };
 });
 
