@@ -1,3 +1,4 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { LIVE_SESSION_HEADER } from "@teak/api/live";
 import { Clock, Effect, Option, Schema } from "effect";
 import type { ReadResponse } from "../reads/appApi";
@@ -65,6 +66,31 @@ export const signOutOf = (
   return call.operationId === "revokeOtherSessions" && call.session
     ? { id: call.session.sessionId, others: true }
     : null;
+};
+
+const REVOKES_ACCESS: ReadonlySet<PublicApiOperationId> = new Set([
+  "disconnectConnection",
+  "revokeAllApiKeys",
+  "revokeApiKey",
+  "rotateApiKey",
+]);
+
+/**
+ * The sockets a write ends, by their session; null when it ends none. A revoked
+ * key or connected app ends every socket without a session: the others
+ * reconnect, and the revoked one is refused.
+ */
+export const socketsEndedBy = (
+  call: WriteCall
+): ((session: string | undefined) => boolean) | null => {
+  if (call.kind === "oauthDisconnect" || REVOKES_ACCESS.has(call.operationId)) {
+    return (session) => session === undefined;
+  }
+  const signOut = signOutOf(call);
+  return (
+    signOut &&
+    ((session) => session !== undefined && endsSession(signOut, session))
+  );
 };
 
 const signOuts = (vault: Pick<VaultDb, "sql">) =>

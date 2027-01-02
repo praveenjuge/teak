@@ -1,11 +1,14 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
+import { testSession } from "../test/writeCalls";
+import type { WriteCall } from "../writes/serve";
 import {
-  closeLiveSessions,
+  closeLiveSockets,
   type LiveReads,
   liveFeed,
   liveMessage,
 } from "./live";
+import { socketsEndedBy } from "./liveSessions";
 
 class FakeSocket {
   sent: unknown[] = [];
@@ -225,11 +228,44 @@ describe("live library socket", () => {
   it("signing out a session closes its sockets alone", () => {
     const [out, kept, key] = [appSocket("out"), appSocket("kept"), socket()];
     Effect.runSync(
-      closeLiveSessions(stateWith([out, kept, key]), (id) => id === "out")
+      closeLiveSockets(stateWith([out, kept, key]), (id) => id === "out")
     );
     expect(out.closed?.[0]).toBe(4003);
     expect(kept.closed).toBeNull();
     expect(key.closed).toBeNull();
+  });
+
+  it("revoking a key or app makes those sockets reconnect, not devices", () => {
+    const ended = (call: Partial<WriteCall>) => {
+      const ends = socketsEndedBy({
+        input: { body: undefined, params: {}, query: {} },
+        kind: "v1",
+        session: testSession("owner"),
+        ...call,
+      } as WriteCall);
+      const [device, key] = [appSocket("other_device"), socket()];
+      if (ends) {
+        Effect.runSync(closeLiveSockets(stateWith([device, key]), ends));
+      }
+      return [device.closed?.[0], key.closed?.[0]];
+    };
+    for (const operationId of [
+      "revokeApiKey",
+      "revokeAllApiKeys",
+      "rotateApiKey",
+      "disconnectConnection",
+    ] as const) {
+      expect(ended({ operationId })).toEqual([undefined, 4001]);
+    }
+    expect(ended({ kind: "oauthDisconnect" })).toEqual([undefined, 4001]);
+    expect(ended({ operationId: "revokeOtherSessions" })).toEqual([
+      4003,
+      undefined,
+    ]);
+    expect(ended({ operationId: "createApiKey" })).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it.live("writes only to internal tables push nothing", () =>

@@ -263,8 +263,11 @@ export interface VaultSyncOptions<R> {
 
 export class VaultSync<R> {
   private caller: SyncCaller | null = null;
-  /** The open sockets of app sessions, by what ends each. */
-  private readonly sessions = new Map<Deferred.Deferred<void>, string>();
+  /** The open sockets' sessions, if they have one, by what ends each. */
+  private readonly open = new Map<
+    Deferred.Deferred<void>,
+    string | undefined
+  >();
   private readonly sockets = Effect.runSync(Queue.unbounded<SyncSocket>());
   private server: Fiber.Fiber<never, unknown> | null = null;
 
@@ -282,12 +285,10 @@ export class VaultSync<R> {
       WebSocket,
     ];
     const end = Deferred.makeUnsafe<void>();
-    if (caller.session) {
-      this.sessions.set(end, caller.session.id);
-    }
+    this.open.set(end, caller.session?.id);
     Queue.offerUnsafe(this.sockets, {
       ended: Deferred.await(end).pipe(
-        Effect.ensuring(Effect.sync(() => this.sessions.delete(end)))
+        Effect.ensuring(Effect.sync(() => this.open.delete(end)))
       ),
       socket: Effect.runSync(acceptedOnceRead(server)),
     });
@@ -298,10 +299,12 @@ export class VaultSync<R> {
     });
   }
 
-  /** Ends the sockets of signed-out sessions: `signedOut` picks them. */
-  endSessions(signedOut: (session: string) => boolean): Effect.Effect<void> {
+  /** Ends the sockets `ends` picks by their session, as `closeLiveSockets`. */
+  endSockets(
+    ends: (session: string | undefined) => boolean
+  ): Effect.Effect<void> {
     return Effect.forEach(
-      [...this.sessions].filter(([, session]) => signedOut(session)),
+      [...this.open].filter(([, session]) => ends(session)),
       ([end]) => Deferred.succeed(end, undefined),
       { discard: true }
     );

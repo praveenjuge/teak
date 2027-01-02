@@ -238,18 +238,24 @@ export interface LiveReads {
   readonly counts: ReadLiveCounts;
 }
 
-/** Closes the sockets of signed-out sessions: `signedOut` picks them. */
-export const closeLiveSessions = (
+/**
+ * Closes the sockets `ends` picks by their session, which a key's or connected
+ * app's socket doesn't have.
+ */
+export const closeLiveSockets = (
   state: DurableObjectState,
-  signedOut: (session: string) => boolean
+  ends: (session: string | undefined) => boolean
 ) =>
   Effect.forEach(
     state.getWebSockets(LIVE_TAG),
     (ws) => {
       const { session } = attachmentOf(ws);
-      return session !== undefined && signedOut(session)
-        ? close(ws, 4003, "Signed out")
-        : Effect.void;
+      if (!ends(session)) {
+        return Effect.void;
+      }
+      return session === undefined
+        ? close(ws, 4001, "Reconnect with a fresh credential")
+        : close(ws, 4003, "Signed out");
     },
     { discard: true }
   );

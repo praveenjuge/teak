@@ -49,16 +49,16 @@ import { BackupBucketFailed } from "./backupBucket";
 import {
   acceptLive,
   answerLivePings,
-  closeLiveSessions,
+  closeLiveSockets,
   liveMessage,
 } from "./live";
 import {
-  endsSession,
   handedSession,
   isSignedOut,
   noteSignOut,
   signedInOnly,
   signOutOf,
+  socketsEndedBy,
 } from "./liveSessions";
 import {
   type DrillStep,
@@ -258,7 +258,7 @@ export class UserVault extends DurableObject<Env> {
           )
         )
       ).pipe(
-        Effect.tap((answer) => this.endSignedOut(call, answer)),
+        Effect.tap((answer) => this.endAccess(call, answer)),
         Effect.map(this.marked)
       )
     );
@@ -274,18 +274,23 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /** Signing a device out ends its open sockets, which would get cards. */
-  private endSignedOut(call: WriteCall, answer: ReadResponse) {
+  /**
+   * Signing a device out, or revoking a key or connected app, ends its open
+   * sockets, whose credential was only checked when they opened.
+   */
+  private endAccess(call: WriteCall, answer: ReadResponse) {
     return Effect.gen({ self: this }, function* () {
-      const signedOut =
-        answer.status < 300 && call.kind === "v1" ? signOutOf(call) : null;
+      const ends = answer.status < 300 ? socketsEndedBy(call) : null;
+      if (!ends) {
+        return;
+      }
+      const signedOut = call.kind === "v1" ? signOutOf(call) : null;
       if (signedOut) {
         const { vault: db } = (yield* VaultStorage).stores();
         yield* noteSignOut(db, signedOut);
-        const ends = (id: string) => endsSession(signedOut, id);
-        yield* closeLiveSessions(this.ctx, ends);
-        yield* this.sync.endSessions(ends);
       }
+      yield* closeLiveSockets(this.ctx, ends);
+      yield* this.sync.endSockets(ends);
     });
   }
 
