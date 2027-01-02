@@ -36,21 +36,8 @@ public enum V1Wire {
         public init() {}
     }
 
-    /// What every `/v1` operation has, whatever its body and answer.
-    public protocol AnyOperation: Sendable {
-        /// The OpenAPI `operationId`.
-        var id: String { get }
-        var method: String { get }
-        /// With `{name}` for each path parameter.
-        var path: String { get }
-        /// Reads JSON as the answer and writes it back.
-        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data
-        /// Reads JSON as the body and writes it back.
-        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data
-    }
-
     /// A `/v1` operation: its method and path, and the types its body and answer read as.
-    public struct Operation<Body: Codable & Sendable, Answer: Codable & Sendable>: AnyOperation, Hashable {
+    public struct Operation<Body: Encodable & Sendable, Answer: Decodable & Sendable>: Sendable, Hashable {
         public let id: String
         public let method: String
         public let path: String
@@ -63,42 +50,23 @@ public enum V1Wire {
                 return path.replacingOccurrences(of: "{\(parameter.key)}", with: value)
             }
         }
-
-        public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {
-            try encoder.encode(decoder.decode(Answer.self, from: data))
-        }
-
-        public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {
-            try encoder.encode(decoder.decode(Body.self, from: data))
-        }
     }
 
     /// Every `/v1` operation, by `operationId`.
     public enum Operations {
-        public static let disconnectOAuthConsent = Operation<V1Wire.Empty, V1Wire.Empty>(id: "disconnectOAuthConsent", method: "POST", path: "/v1/oauth/disconnect")
         public static let getMe = Operation<V1Wire.Empty, V1Wire.GetMeAnswer>(id: "getMe", method: "GET", path: "/v1/me")
-        public static let getHealth = Operation<V1Wire.Empty, V1Wire.HealthResponse>(id: "getHealth", method: "GET", path: "/healthz")
-        public static let getApiDiscovery = Operation<V1Wire.Empty, V1Wire.DiscoveryResponse>(id: "getApiDiscovery", method: "GET", path: "/v1")
         public static let listCards = Operation<V1Wire.Empty, V1Wire.CardsPageResponse>(id: "listCards", method: "GET", path: "/v1/cards")
         public static let createCard = Operation<V1Wire.CreateCardRequest, V1Wire.CreateCardResponse>(id: "createCard", method: "POST", path: "/v1/cards")
         public static let createUpload = Operation<V1Wire.CreateUploadRequest, V1Wire.CreateUploadResponse>(id: "createUpload", method: "POST", path: "/v1/uploads")
-        public static let createPageSnapshotUpload = Operation<V1Wire.CreatePageSnapshotUploadRequest, V1Wire.CreateUploadResponse>(id: "createPageSnapshotUpload", method: "POST", path: "/v1/page-snapshots/upload")
         public static let bulkCards = Operation<V1Wire.BulkCardsRequest, V1Wire.BulkCardsResponse>(id: "bulkCards", method: "POST", path: "/v1/cards/bulk")
-        public static let listCardChanges = Operation<V1Wire.Empty, V1Wire.CardChangesResponse>(id: "listCardChanges", method: "GET", path: "/v1/cards/changes")
-        public static let reorderPinnedCards = Operation<V1Wire.PinOrderRequest, V1Wire.PinnedCardsResponse>(id: "reorderPinnedCards", method: "PUT", path: "/v1/cards/pinned/order")
         public static let findDuplicateCard = Operation<V1Wire.Empty, V1Wire.FindDuplicateCardAnswer>(id: "findDuplicateCard", method: "GET", path: "/v1/cards/duplicate")
         public static let getCard = Operation<V1Wire.Empty, V1Wire.Card>(id: "getCard", method: "GET", path: "/v1/cards/{cardId}")
         public static let updateCard = Operation<V1Wire.UpdateCardRequest, V1Wire.Card>(id: "updateCard", method: "PATCH", path: "/v1/cards/{cardId}")
         public static let deleteCard = Operation<V1Wire.Empty, V1Wire.Empty>(id: "deleteCard", method: "DELETE", path: "/v1/cards/{cardId}")
         public static let restoreCard = Operation<V1Wire.Empty, V1Wire.Empty>(id: "restoreCard", method: "POST", path: "/v1/cards/{cardId}/restore")
-        public static let getCardContent = Operation<V1Wire.Empty, V1Wire.GetCardContentAnswer>(id: "getCardContent", method: "GET", path: "/v1/cards/{cardId}/content")
         public static let refreshCard = Operation<V1Wire.Empty, V1Wire.RefreshCardAnswer>(id: "refreshCard", method: "POST", path: "/v1/cards/{cardId}/refresh")
-        public static let createThumbnailUpload = Operation<V1Wire.CreateThumbnailUploadBody, V1Wire.CreateUploadResponse>(id: "createThumbnailUpload", method: "POST", path: "/v1/cards/{cardId}/thumbnail/upload")
-        public static let setCardThumbnail = Operation<V1Wire.SetCardThumbnailBody, V1Wire.ThumbnailChanged>(id: "setCardThumbnail", method: "PUT", path: "/v1/cards/{cardId}/thumbnail")
-        public static let resetCardThumbnail = Operation<V1Wire.Empty, V1Wire.ThumbnailChanged>(id: "resetCardThumbnail", method: "DELETE", path: "/v1/cards/{cardId}/thumbnail")
         public static let markCardDone = Operation<V1Wire.Empty, V1Wire.Card>(id: "markCardDone", method: "POST", path: "/v1/cards/{cardId}/done")
         public static let unmarkCardDone = Operation<V1Wire.Empty, V1Wire.Card>(id: "unmarkCardDone", method: "DELETE", path: "/v1/cards/{cardId}/done")
-        public static let saveCardPdf = Operation<V1Wire.Empty, V1Wire.SavedPdf>(id: "saveCardPdf", method: "POST", path: "/v1/cards/{cardId}/save-pdf")
         public static let setCardFavorite = Operation<V1Wire.FavoriteRequest, V1Wire.Card>(id: "setCardFavorite", method: "PATCH", path: "/v1/cards/{cardId}/favorite")
         public static let setCardPinned = Operation<V1Wire.PinRequest, V1Wire.Card>(id: "setCardPinned", method: "PATCH", path: "/v1/cards/{cardId}/pin")
         public static let listTags = Operation<V1Wire.Empty, V1Wire.TagsResponse>(id: "listTags", method: "GET", path: "/v1/tags")
@@ -108,11 +76,44 @@ public enum V1Wire {
         public static let getTagOperation = Operation<V1Wire.Empty, V1Wire.TagOperation>(id: "getTagOperation", method: "GET", path: "/v1/tags/operations/{operationId}")
         public static let listFolders = Operation<V1Wire.Empty, V1Wire.ListFoldersAnswer>(id: "listFolders", method: "GET", path: "/v1/folders")
         public static let createFolder = Operation<V1Wire.FolderCreateRequest, V1Wire.Folder>(id: "createFolder", method: "POST", path: "/v1/folders")
-        public static let getFolder = Operation<V1Wire.Empty, V1Wire.Folder>(id: "getFolder", method: "GET", path: "/v1/folders/{folderId}")
         public static let updateFolder = Operation<V1Wire.FolderUpdateRequest, V1Wire.Folder>(id: "updateFolder", method: "PATCH", path: "/v1/folders/{folderId}")
         public static let deleteFolder = Operation<V1Wire.Empty, V1Wire.Empty>(id: "deleteFolder", method: "DELETE", path: "/v1/folders/{folderId}")
         public static let addCardsToFolder = Operation<V1Wire.FolderCardsRequest, V1Wire.FolderCardsResult>(id: "addCardsToFolder", method: "POST", path: "/v1/folders/{folderId}/cards")
         public static let removeCardsFromFolder = Operation<V1Wire.FolderCardsRequest, V1Wire.FolderCardsResult>(id: "removeCardsFromFolder", method: "DELETE", path: "/v1/folders/{folderId}/cards")
+        public static let getAuthConfig = Operation<V1Wire.Empty, V1Wire.GetAuthConfigAnswer>(id: "getAuthConfig", method: "GET", path: "/v1/auth/config")
+        public static let bootstrapAccount = Operation<V1Wire.BootstrapAccountBody, V1Wire.BootstrapAccountAnswer>(id: "bootstrapAccount", method: "POST", path: "/v1/me/bootstrap")
+        public static let updateMe = Operation<V1Wire.UpdateMeBody, V1Wire.UpdateMeAnswer>(id: "updateMe", method: "PATCH", path: "/v1/me")
+        public static let deleteMe = Operation<V1Wire.Empty, V1Wire.Empty>(id: "deleteMe", method: "DELETE", path: "/v1/me")
+        public static let revokeSession = Operation<V1Wire.Empty, V1Wire.Empty>(id: "revokeSession", method: "DELETE", path: "/v1/sessions/{sessionId}")
+        public static let recordCardOpened = Operation<V1Wire.Empty, V1Wire.Empty>(id: "recordCardOpened", method: "POST", path: "/v1/cards/{cardId}/opened")
+        public static let getTrashCount = Operation<V1Wire.Empty, V1Wire.GetTrashCountAnswer>(id: "getTrashCount", method: "GET", path: "/v1/trash/count")
+        public static let emptyTrash = Operation<V1Wire.Empty, V1Wire.EmptyTrashAnswer>(id: "emptyTrash", method: "DELETE", path: "/v1/trash")
+        public static let getHiddenCards = Operation<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer>(id: "getHiddenCards", method: "GET", path: "/v1/cards/hidden")
+        public static let recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, V1Wire.Empty>(id: "recordCardRevisited", method: "POST", path: "/v1/cards/{cardId}/revisited")
+        public static let dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>(id: "dealRevisitDeck", method: "POST", path: "/v1/cards/revisit")
+        public static let listCardLinkSuggestions = Operation<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer>(id: "listCardLinkSuggestions", method: "GET", path: "/v1/cards/link-suggestions")
+        public static let listCardLinkTargets = Operation<V1Wire.Empty, V1Wire.ListCardLinkTargetsAnswer>(id: "listCardLinkTargets", method: "GET", path: "/v1/cards/link-targets")
+        public static let listCardBacklinks = Operation<V1Wire.Empty, V1Wire.ListCardBacklinksAnswer>(id: "listCardBacklinks", method: "GET", path: "/v1/cards/{cardId}/backlinks")
+        public static let prepareMultipartUpload = Operation<V1Wire.PrepareMultipartUploadBody, V1Wire.PrepareMultipartUploadAnswer>(id: "prepareMultipartUpload", method: "POST", path: "/v1/uploads/multipart")
+        public static let recordMultipartPart = Operation<V1Wire.RecordMultipartPartBody, V1Wire.Empty>(id: "recordMultipartPart", method: "POST", path: "/v1/uploads/multipart/{sessionId}/parts")
+        public static let completeMultipartUpload = Operation<V1Wire.Empty, V1Wire.CompleteMultipartUploadAnswer>(id: "completeMultipartUpload", method: "POST", path: "/v1/uploads/multipart/{sessionId}/complete")
+        public static let restoreFolder = Operation<V1Wire.Empty, V1Wire.Folder>(id: "restoreFolder", method: "POST", path: "/v1/folders/{folderId}/restore")
+        public static let setCardFolders = Operation<V1Wire.SetCardFoldersBody, V1Wire.SetCardFoldersAnswer>(id: "setCardFolders", method: "PUT", path: "/v1/cards/{cardId}/folders")
+        public static let getTagSummary = Operation<V1Wire.Empty, V1Wire.GetTagSummaryAnswer>(id: "getTagSummary", method: "GET", path: "/v1/tags/summary")
+
+#if DEBUG
+        public static let disconnectOAuthConsent = Operation<V1Wire.Empty, V1Wire.Empty>(id: "disconnectOAuthConsent", method: "POST", path: "/v1/oauth/disconnect")
+        public static let getHealth = Operation<V1Wire.Empty, V1Wire.HealthResponse>(id: "getHealth", method: "GET", path: "/healthz")
+        public static let getApiDiscovery = Operation<V1Wire.Empty, V1Wire.DiscoveryResponse>(id: "getApiDiscovery", method: "GET", path: "/v1")
+        public static let createPageSnapshotUpload = Operation<V1Wire.CreatePageSnapshotUploadRequest, V1Wire.CreateUploadResponse>(id: "createPageSnapshotUpload", method: "POST", path: "/v1/page-snapshots/upload")
+        public static let listCardChanges = Operation<V1Wire.Empty, V1Wire.CardChangesResponse>(id: "listCardChanges", method: "GET", path: "/v1/cards/changes")
+        public static let reorderPinnedCards = Operation<V1Wire.PinOrderRequest, V1Wire.PinnedCardsResponse>(id: "reorderPinnedCards", method: "PUT", path: "/v1/cards/pinned/order")
+        public static let getCardContent = Operation<V1Wire.Empty, V1Wire.GetCardContentAnswer>(id: "getCardContent", method: "GET", path: "/v1/cards/{cardId}/content")
+        public static let createThumbnailUpload = Operation<V1Wire.CreateThumbnailUploadBody, V1Wire.CreateUploadResponse>(id: "createThumbnailUpload", method: "POST", path: "/v1/cards/{cardId}/thumbnail/upload")
+        public static let setCardThumbnail = Operation<V1Wire.SetCardThumbnailBody, V1Wire.ThumbnailChanged>(id: "setCardThumbnail", method: "PUT", path: "/v1/cards/{cardId}/thumbnail")
+        public static let resetCardThumbnail = Operation<V1Wire.Empty, V1Wire.ThumbnailChanged>(id: "resetCardThumbnail", method: "DELETE", path: "/v1/cards/{cardId}/thumbnail")
+        public static let saveCardPdf = Operation<V1Wire.Empty, V1Wire.SavedPdf>(id: "saveCardPdf", method: "POST", path: "/v1/cards/{cardId}/save-pdf")
+        public static let getFolder = Operation<V1Wire.Empty, V1Wire.Folder>(id: "getFolder", method: "GET", path: "/v1/folders/{folderId}")
         public static let getFolderRuleRun = Operation<V1Wire.Empty, V1Wire.FolderRuleRun>(id: "getFolderRuleRun", method: "GET", path: "/v1/folders/{folderId}/rule-runs/{runId}")
         public static let undoFolderRuleRun = Operation<V1Wire.Empty, V1Wire.FolderRuleRun>(id: "undoFolderRuleRun", method: "POST", path: "/v1/folders/{folderId}/rule-runs/{runId}/undo")
         public static let listHighlights = Operation<V1Wire.Empty, V1Wire.ListHighlightsAnswer>(id: "listHighlights", method: "GET", path: "/v1/cards/{cardId}/highlights")
@@ -121,10 +122,6 @@ public enum V1Wire {
         public static let deleteHighlight = Operation<V1Wire.Empty, V1Wire.Empty>(id: "deleteHighlight", method: "DELETE", path: "/v1/highlights/{highlightId}")
         public static let startExport = Operation<V1Wire.Empty, V1Wire.StartExportAnswer>(id: "startExport", method: "POST", path: "/v1/exports")
         public static let getLatestExport = Operation<V1Wire.Empty, V1Wire.GetLatestExportAnswer>(id: "getLatestExport", method: "GET", path: "/v1/exports/latest")
-        public static let getAuthConfig = Operation<V1Wire.Empty, V1Wire.GetAuthConfigAnswer>(id: "getAuthConfig", method: "GET", path: "/v1/auth/config")
-        public static let bootstrapAccount = Operation<V1Wire.BootstrapAccountBody, V1Wire.BootstrapAccountAnswer>(id: "bootstrapAccount", method: "POST", path: "/v1/me/bootstrap")
-        public static let updateMe = Operation<V1Wire.UpdateMeBody, V1Wire.UpdateMeAnswer>(id: "updateMe", method: "PATCH", path: "/v1/me")
-        public static let deleteMe = Operation<V1Wire.Empty, V1Wire.Empty>(id: "deleteMe", method: "DELETE", path: "/v1/me")
         public static let listApiKeys = Operation<V1Wire.Empty, V1Wire.ListApiKeysAnswer>(id: "listApiKeys", method: "GET", path: "/v1/api-keys")
         public static let createApiKey = Operation<V1Wire.CreateApiKeyBody, V1Wire.CreateApiKeyAnswer>(id: "createApiKey", method: "POST", path: "/v1/api-keys")
         public static let revokeAllApiKeys = Operation<V1Wire.Empty, V1Wire.RevokeAllApiKeysAnswer>(id: "revokeAllApiKeys", method: "DELETE", path: "/v1/api-keys")
@@ -132,7 +129,6 @@ public enum V1Wire {
         public static let revokeApiKey = Operation<V1Wire.Empty, V1Wire.Empty>(id: "revokeApiKey", method: "DELETE", path: "/v1/api-keys/{keyId}")
         public static let listSessions = Operation<V1Wire.Empty, V1Wire.ListSessionsAnswer>(id: "listSessions", method: "GET", path: "/v1/sessions")
         public static let revokeOtherSessions = Operation<V1Wire.Empty, V1Wire.RevokeOtherSessionsAnswer>(id: "revokeOtherSessions", method: "DELETE", path: "/v1/sessions")
-        public static let revokeSession = Operation<V1Wire.Empty, V1Wire.Empty>(id: "revokeSession", method: "DELETE", path: "/v1/sessions/{sessionId}")
         public static let listConnections = Operation<V1Wire.Empty, V1Wire.ListConnectionsAnswer>(id: "listConnections", method: "GET", path: "/v1/connections")
         public static let disconnectConnection = Operation<V1Wire.Empty, V1Wire.Empty>(id: "disconnectConnection", method: "DELETE", path: "/v1/connections/{consentId}")
         public static let getBilling = Operation<V1Wire.Empty, V1Wire.GetBillingAnswer>(id: "getBilling", method: "GET", path: "/v1/billing")
@@ -141,30 +137,18 @@ public enum V1Wire {
         public static let getEmailSaving = Operation<V1Wire.Empty, V1Wire.GetEmailSavingAnswer>(id: "getEmailSaving", method: "GET", path: "/v1/email-saving")
         public static let setEmailSaving = Operation<V1Wire.SetEmailSavingBody, V1Wire.SetEmailSavingAnswer>(id: "setEmailSaving", method: "PUT", path: "/v1/email-saving")
         public static let getVaultSetup = Operation<V1Wire.Empty, V1Wire.GetVaultSetupAnswer>(id: "getVaultSetup", method: "GET", path: "/v1/vault-setup")
-        public static let recordCardOpened = Operation<V1Wire.Empty, V1Wire.Empty>(id: "recordCardOpened", method: "POST", path: "/v1/cards/{cardId}/opened")
-        public static let getTrashCount = Operation<V1Wire.Empty, V1Wire.GetTrashCountAnswer>(id: "getTrashCount", method: "GET", path: "/v1/trash/count")
-        public static let emptyTrash = Operation<V1Wire.Empty, V1Wire.EmptyTrashAnswer>(id: "emptyTrash", method: "DELETE", path: "/v1/trash")
         public static let listTopSites = Operation<V1Wire.Empty, V1Wire.ListTopSitesAnswer>(id: "listTopSites", method: "GET", path: "/v1/cards/top-sites")
-        public static let getHiddenCards = Operation<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer>(id: "getHiddenCards", method: "GET", path: "/v1/cards/hidden")
         public static let listLibraryCards = Operation<V1Wire.Empty, V1Wire.CardsPageResponse>(id: "listLibraryCards", method: "GET", path: "/v1/cards/library")
-        public static let recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, V1Wire.Empty>(id: "recordCardRevisited", method: "POST", path: "/v1/cards/{cardId}/revisited")
-        public static let dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>(id: "dealRevisitDeck", method: "POST", path: "/v1/cards/revisit")
         public static let requestLibraryMeaning = Operation<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer>(id: "requestLibraryMeaning", method: "POST", path: "/v1/cards/library/meaning")
         public static let requestLibraryRelevance = Operation<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer>(id: "requestLibraryRelevance", method: "POST", path: "/v1/cards/library/relevance")
-        public static let listCardLinkSuggestions = Operation<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer>(id: "listCardLinkSuggestions", method: "GET", path: "/v1/cards/link-suggestions")
-        public static let listCardLinkTargets = Operation<V1Wire.Empty, V1Wire.ListCardLinkTargetsAnswer>(id: "listCardLinkTargets", method: "GET", path: "/v1/cards/link-targets")
         public static let getCardFileUrl = Operation<V1Wire.Empty, V1Wire.GetCardFileUrlAnswer>(id: "getCardFileUrl", method: "GET", path: "/v1/cards/{cardId}/file-url")
         public static let refreshCardMediaUrl = Operation<V1Wire.RefreshCardMediaUrlBody, V1Wire.RefreshCardMediaUrlAnswer>(id: "refreshCardMediaUrl", method: "POST", path: "/v1/cards/{cardId}/media-url")
         public static let getCardSimilarSummary = Operation<V1Wire.Empty, V1Wire.GetCardSimilarSummaryAnswer>(id: "getCardSimilarSummary", method: "GET", path: "/v1/cards/{cardId}/similar-summary")
-        public static let listCardBacklinks = Operation<V1Wire.Empty, V1Wire.ListCardBacklinksAnswer>(id: "listCardBacklinks", method: "GET", path: "/v1/cards/{cardId}/backlinks")
         public static let undoCardThumbnail = Operation<V1Wire.UndoCardThumbnailBody, V1Wire.UndoCardThumbnailAnswer>(id: "undoCardThumbnail", method: "POST", path: "/v1/cards/{cardId}/thumbnail/undo")
         public static let getCardLinkCheck = Operation<V1Wire.Empty, V1Wire.GetCardLinkCheckAnswer>(id: "getCardLinkCheck", method: "GET", path: "/v1/cards/{cardId}/link-check")
         public static let checkCardLink = Operation<V1Wire.Empty, V1Wire.CheckCardLinkAnswer>(id: "checkCardLink", method: "POST", path: "/v1/cards/{cardId}/link-check")
         public static let startLinkPaste = Operation<V1Wire.StartLinkPasteBody, V1Wire.StartLinkPasteAnswer>(id: "startLinkPaste", method: "POST", path: "/v1/link-pastes")
         public static let getLinkPaste = Operation<V1Wire.Empty, V1Wire.GetLinkPasteAnswer>(id: "getLinkPaste", method: "GET", path: "/v1/link-pastes/{pasteId}")
-        public static let prepareMultipartUpload = Operation<V1Wire.PrepareMultipartUploadBody, V1Wire.PrepareMultipartUploadAnswer>(id: "prepareMultipartUpload", method: "POST", path: "/v1/uploads/multipart")
-        public static let recordMultipartPart = Operation<V1Wire.RecordMultipartPartBody, V1Wire.Empty>(id: "recordMultipartPart", method: "POST", path: "/v1/uploads/multipart/{sessionId}/parts")
-        public static let completeMultipartUpload = Operation<V1Wire.Empty, V1Wire.CompleteMultipartUploadAnswer>(id: "completeMultipartUpload", method: "POST", path: "/v1/uploads/multipart/{sessionId}/complete")
         public static let getLatestImport = Operation<V1Wire.Empty, V1Wire.GetLatestImportAnswer>(id: "getLatestImport", method: "GET", path: "/v1/imports/latest")
         public static let createImport = Operation<V1Wire.CreateImportBody, V1Wire.CreateImportAnswer>(id: "createImport", method: "POST", path: "/v1/imports")
         public static let resumeImport = Operation<V1Wire.ResumeImportBody, V1Wire.ResumeImportAnswer>(id: "resumeImport", method: "POST", path: "/v1/imports/resume")
@@ -176,9 +160,6 @@ public enum V1Wire {
         public static let cancelExport = Operation<V1Wire.Empty, V1Wire.CancelExportAnswer>(id: "cancelExport", method: "POST", path: "/v1/exports/{exportId}/cancel")
         public static let getExportDownloadUrl = Operation<V1Wire.Empty, V1Wire.GetExportDownloadUrlAnswer>(id: "getExportDownloadUrl", method: "GET", path: "/v1/exports/{exportId}/download")
         public static let previewFolderRule = Operation<V1Wire.Empty, V1Wire.PreviewFolderRuleAnswer>(id: "previewFolderRule", method: "GET", path: "/v1/folders/rule-preview")
-        public static let restoreFolder = Operation<V1Wire.Empty, V1Wire.Folder>(id: "restoreFolder", method: "POST", path: "/v1/folders/{folderId}/restore")
-        public static let setCardFolders = Operation<V1Wire.SetCardFoldersBody, V1Wire.SetCardFoldersAnswer>(id: "setCardFolders", method: "PUT", path: "/v1/cards/{cardId}/folders")
-        public static let getTagSummary = Operation<V1Wire.Empty, V1Wire.GetTagSummaryAnswer>(id: "getTagSummary", method: "GET", path: "/v1/tags/summary")
         public static let requestTagSummary = Operation<V1Wire.Empty, V1Wire.Empty>(id: "requestTagSummary", method: "POST", path: "/v1/tags/summary")
         public static let getLatestTagOperation = Operation<V1Wire.Empty, V1Wire.LatestTagOperation>(id: "getLatestTagOperation", method: "GET", path: "/v1/tags/operations/latest")
 
@@ -291,6 +272,7 @@ public enum V1Wire {
             requestTagSummary,
             getLatestTagOperation,
         ]
+#endif
     }
 
     /// One query parameter and its value.
@@ -310,6 +292,7 @@ public enum V1Wire {
         var items: [QueryItem] { get }
     }
 
+#if DEBUG
     /// Each operation's query struct, by `operationId`.
     public static let queries: [String: any (Query & Decodable).Type] = [
         "listCards": V1Wire.ListCardsQuery.self,
@@ -327,6 +310,7 @@ public enum V1Wire {
         "listCardLinkTargets": V1Wire.ListCardLinkTargetsQuery.self,
         "previewFolderRule": V1Wire.PreviewFolderRuleQuery.self,
     ]
+#endif
 
     /// A number as JavaScript's `String(number)` writes it, as the API reads it.
     public static func queryNumber(_ value: Double) -> String {
@@ -337,7 +321,7 @@ public enum V1Wire {
     }
 
     /// One `/v1` request: the operation, the values for its path parameters, its query and its body.
-    public struct Request<Body: Codable & Sendable, Answer: Codable & Sendable>: Sendable {
+    public struct Request<Body: Encodable & Sendable, Answer: Decodable & Sendable>: Sendable {
         public let operation: Operation<Body, Answer>
         /// Each path parameter's value, by name.
         public let parameters: [String: String]
@@ -357,20 +341,8 @@ public enum V1Wire {
 
     /// Each operation as a function of its path parameters, its query and its body, so a call can't leave one out or misspell one.
     public enum Requests {
-        public static func disconnectOAuthConsent() -> Request<V1Wire.Empty, V1Wire.Empty> {
-            Request(operation: Operations.disconnectOAuthConsent, parameters: [:], query: [], body: nil)
-        }
-
         public static func getMe() -> Request<V1Wire.Empty, V1Wire.GetMeAnswer> {
             Request(operation: Operations.getMe, parameters: [:], query: [], body: nil)
-        }
-
-        public static func getHealth() -> Request<V1Wire.Empty, V1Wire.HealthResponse> {
-            Request(operation: Operations.getHealth, parameters: [:], query: [], body: nil)
-        }
-
-        public static func getApiDiscovery() -> Request<V1Wire.Empty, V1Wire.DiscoveryResponse> {
-            Request(operation: Operations.getApiDiscovery, parameters: [:], query: [], body: nil)
         }
 
         public static func listCards(query: V1Wire.ListCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.CardsPageResponse> {
@@ -385,20 +357,8 @@ public enum V1Wire {
             Request(operation: Operations.createUpload, parameters: [:], query: [], body: body)
         }
 
-        public static func createPageSnapshotUpload(body: V1Wire.CreatePageSnapshotUploadRequest) -> Request<V1Wire.CreatePageSnapshotUploadRequest, V1Wire.CreateUploadResponse> {
-            Request(operation: Operations.createPageSnapshotUpload, parameters: [:], query: [], body: body)
-        }
-
         public static func bulkCards(body: V1Wire.BulkCardsRequest) -> Request<V1Wire.BulkCardsRequest, V1Wire.BulkCardsResponse> {
             Request(operation: Operations.bulkCards, parameters: [:], query: [], body: body)
-        }
-
-        public static func listCardChanges(query: V1Wire.ListCardChangesQuery) -> Request<V1Wire.Empty, V1Wire.CardChangesResponse> {
-            Request(operation: Operations.listCardChanges, parameters: [:], query: query.items, body: nil)
-        }
-
-        public static func reorderPinnedCards(body: V1Wire.PinOrderRequest) -> Request<V1Wire.PinOrderRequest, V1Wire.PinnedCardsResponse> {
-            Request(operation: Operations.reorderPinnedCards, parameters: [:], query: [], body: body)
         }
 
         public static func findDuplicateCard(query: V1Wire.FindDuplicateCardQuery) -> Request<V1Wire.Empty, V1Wire.FindDuplicateCardAnswer> {
@@ -421,24 +381,8 @@ public enum V1Wire {
             Request(operation: Operations.restoreCard, parameters: ["cardId": cardId], query: [], body: nil)
         }
 
-        public static func getCardContent(cardId: String, query: V1Wire.GetCardContentQuery = .init()) -> Request<V1Wire.Empty, V1Wire.GetCardContentAnswer> {
-            Request(operation: Operations.getCardContent, parameters: ["cardId": cardId], query: query.items, body: nil)
-        }
-
         public static func refreshCard(cardId: String) -> Request<V1Wire.Empty, V1Wire.RefreshCardAnswer> {
             Request(operation: Operations.refreshCard, parameters: ["cardId": cardId], query: [], body: nil)
-        }
-
-        public static func createThumbnailUpload(cardId: String, body: V1Wire.CreateThumbnailUploadBody) -> Request<V1Wire.CreateThumbnailUploadBody, V1Wire.CreateUploadResponse> {
-            Request(operation: Operations.createThumbnailUpload, parameters: ["cardId": cardId], query: [], body: body)
-        }
-
-        public static func setCardThumbnail(cardId: String, body: V1Wire.SetCardThumbnailBody) -> Request<V1Wire.SetCardThumbnailBody, V1Wire.ThumbnailChanged> {
-            Request(operation: Operations.setCardThumbnail, parameters: ["cardId": cardId], query: [], body: body)
-        }
-
-        public static func resetCardThumbnail(cardId: String) -> Request<V1Wire.Empty, V1Wire.ThumbnailChanged> {
-            Request(operation: Operations.resetCardThumbnail, parameters: ["cardId": cardId], query: [], body: nil)
         }
 
         public static func markCardDone(cardId: String) -> Request<V1Wire.Empty, V1Wire.Card> {
@@ -447,10 +391,6 @@ public enum V1Wire {
 
         public static func unmarkCardDone(cardId: String) -> Request<V1Wire.Empty, V1Wire.Card> {
             Request(operation: Operations.unmarkCardDone, parameters: ["cardId": cardId], query: [], body: nil)
-        }
-
-        public static func saveCardPdf(cardId: String) -> Request<V1Wire.Empty, V1Wire.SavedPdf> {
-            Request(operation: Operations.saveCardPdf, parameters: ["cardId": cardId], query: [], body: nil)
         }
 
         public static func setCardFavorite(cardId: String, body: V1Wire.FavoriteRequest) -> Request<V1Wire.FavoriteRequest, V1Wire.Card> {
@@ -489,10 +429,6 @@ public enum V1Wire {
             Request(operation: Operations.createFolder, parameters: [:], query: [], body: body)
         }
 
-        public static func getFolder(folderId: String) -> Request<V1Wire.Empty, V1Wire.Folder> {
-            Request(operation: Operations.getFolder, parameters: ["folderId": folderId], query: [], body: nil)
-        }
-
         public static func updateFolder(folderId: String, body: V1Wire.FolderUpdateRequest) -> Request<V1Wire.FolderUpdateRequest, V1Wire.Folder> {
             Request(operation: Operations.updateFolder, parameters: ["folderId": folderId], query: [], body: body)
         }
@@ -507,6 +443,135 @@ public enum V1Wire {
 
         public static func removeCardsFromFolder(folderId: String, body: V1Wire.FolderCardsRequest) -> Request<V1Wire.FolderCardsRequest, V1Wire.FolderCardsResult> {
             Request(operation: Operations.removeCardsFromFolder, parameters: ["folderId": folderId], query: [], body: body)
+        }
+
+        public static func getAuthConfig() -> Request<V1Wire.Empty, V1Wire.GetAuthConfigAnswer> {
+            Request(operation: Operations.getAuthConfig, parameters: [:], query: [], body: nil)
+        }
+
+        public static func bootstrapAccount(body: V1Wire.BootstrapAccountBody) -> Request<V1Wire.BootstrapAccountBody, V1Wire.BootstrapAccountAnswer> {
+            Request(operation: Operations.bootstrapAccount, parameters: [:], query: [], body: body)
+        }
+
+        public static func updateMe(body: V1Wire.UpdateMeBody) -> Request<V1Wire.UpdateMeBody, V1Wire.UpdateMeAnswer> {
+            Request(operation: Operations.updateMe, parameters: [:], query: [], body: body)
+        }
+
+        public static func deleteMe() -> Request<V1Wire.Empty, V1Wire.Empty> {
+            Request(operation: Operations.deleteMe, parameters: [:], query: [], body: nil)
+        }
+
+        public static func revokeSession(sessionId: String) -> Request<V1Wire.Empty, V1Wire.Empty> {
+            Request(operation: Operations.revokeSession, parameters: ["sessionId": sessionId], query: [], body: nil)
+        }
+
+        public static func recordCardOpened(cardId: String) -> Request<V1Wire.Empty, V1Wire.Empty> {
+            Request(operation: Operations.recordCardOpened, parameters: ["cardId": cardId], query: [], body: nil)
+        }
+
+        public static func getTrashCount() -> Request<V1Wire.Empty, V1Wire.GetTrashCountAnswer> {
+            Request(operation: Operations.getTrashCount, parameters: [:], query: [], body: nil)
+        }
+
+        public static func emptyTrash() -> Request<V1Wire.Empty, V1Wire.EmptyTrashAnswer> {
+            Request(operation: Operations.emptyTrash, parameters: [:], query: [], body: nil)
+        }
+
+        public static func getHiddenCards(query: V1Wire.GetHiddenCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer> {
+            Request(operation: Operations.getHiddenCards, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody) -> Request<V1Wire.RecordCardRevisitedBody, V1Wire.Empty> {
+            Request(operation: Operations.recordCardRevisited, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func dealRevisitDeck(body: V1Wire.DealRevisitDeckBody) -> Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> {
+            Request(operation: Operations.dealRevisitDeck, parameters: [:], query: [], body: body)
+        }
+
+        public static func listCardLinkSuggestions(query: V1Wire.ListCardLinkSuggestionsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer> {
+            Request(operation: Operations.listCardLinkSuggestions, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func listCardLinkTargets(query: V1Wire.ListCardLinkTargetsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListCardLinkTargetsAnswer> {
+            Request(operation: Operations.listCardLinkTargets, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func listCardBacklinks(cardId: String) -> Request<V1Wire.Empty, V1Wire.ListCardBacklinksAnswer> {
+            Request(operation: Operations.listCardBacklinks, parameters: ["cardId": cardId], query: [], body: nil)
+        }
+
+        public static func prepareMultipartUpload(body: V1Wire.PrepareMultipartUploadBody) -> Request<V1Wire.PrepareMultipartUploadBody, V1Wire.PrepareMultipartUploadAnswer> {
+            Request(operation: Operations.prepareMultipartUpload, parameters: [:], query: [], body: body)
+        }
+
+        public static func recordMultipartPart(sessionId: String, body: V1Wire.RecordMultipartPartBody) -> Request<V1Wire.RecordMultipartPartBody, V1Wire.Empty> {
+            Request(operation: Operations.recordMultipartPart, parameters: ["sessionId": sessionId], query: [], body: body)
+        }
+
+        public static func completeMultipartUpload(sessionId: String) -> Request<V1Wire.Empty, V1Wire.CompleteMultipartUploadAnswer> {
+            Request(operation: Operations.completeMultipartUpload, parameters: ["sessionId": sessionId], query: [], body: nil)
+        }
+
+        public static func restoreFolder(folderId: String) -> Request<V1Wire.Empty, V1Wire.Folder> {
+            Request(operation: Operations.restoreFolder, parameters: ["folderId": folderId], query: [], body: nil)
+        }
+
+        public static func setCardFolders(cardId: String, body: V1Wire.SetCardFoldersBody) -> Request<V1Wire.SetCardFoldersBody, V1Wire.SetCardFoldersAnswer> {
+            Request(operation: Operations.setCardFolders, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func getTagSummary() -> Request<V1Wire.Empty, V1Wire.GetTagSummaryAnswer> {
+            Request(operation: Operations.getTagSummary, parameters: [:], query: [], body: nil)
+        }
+
+#if DEBUG
+        public static func disconnectOAuthConsent() -> Request<V1Wire.Empty, V1Wire.Empty> {
+            Request(operation: Operations.disconnectOAuthConsent, parameters: [:], query: [], body: nil)
+        }
+
+        public static func getHealth() -> Request<V1Wire.Empty, V1Wire.HealthResponse> {
+            Request(operation: Operations.getHealth, parameters: [:], query: [], body: nil)
+        }
+
+        public static func getApiDiscovery() -> Request<V1Wire.Empty, V1Wire.DiscoveryResponse> {
+            Request(operation: Operations.getApiDiscovery, parameters: [:], query: [], body: nil)
+        }
+
+        public static func createPageSnapshotUpload(body: V1Wire.CreatePageSnapshotUploadRequest) -> Request<V1Wire.CreatePageSnapshotUploadRequest, V1Wire.CreateUploadResponse> {
+            Request(operation: Operations.createPageSnapshotUpload, parameters: [:], query: [], body: body)
+        }
+
+        public static func listCardChanges(query: V1Wire.ListCardChangesQuery) -> Request<V1Wire.Empty, V1Wire.CardChangesResponse> {
+            Request(operation: Operations.listCardChanges, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func reorderPinnedCards(body: V1Wire.PinOrderRequest) -> Request<V1Wire.PinOrderRequest, V1Wire.PinnedCardsResponse> {
+            Request(operation: Operations.reorderPinnedCards, parameters: [:], query: [], body: body)
+        }
+
+        public static func getCardContent(cardId: String, query: V1Wire.GetCardContentQuery = .init()) -> Request<V1Wire.Empty, V1Wire.GetCardContentAnswer> {
+            Request(operation: Operations.getCardContent, parameters: ["cardId": cardId], query: query.items, body: nil)
+        }
+
+        public static func createThumbnailUpload(cardId: String, body: V1Wire.CreateThumbnailUploadBody) -> Request<V1Wire.CreateThumbnailUploadBody, V1Wire.CreateUploadResponse> {
+            Request(operation: Operations.createThumbnailUpload, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func setCardThumbnail(cardId: String, body: V1Wire.SetCardThumbnailBody) -> Request<V1Wire.SetCardThumbnailBody, V1Wire.ThumbnailChanged> {
+            Request(operation: Operations.setCardThumbnail, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func resetCardThumbnail(cardId: String) -> Request<V1Wire.Empty, V1Wire.ThumbnailChanged> {
+            Request(operation: Operations.resetCardThumbnail, parameters: ["cardId": cardId], query: [], body: nil)
+        }
+
+        public static func saveCardPdf(cardId: String) -> Request<V1Wire.Empty, V1Wire.SavedPdf> {
+            Request(operation: Operations.saveCardPdf, parameters: ["cardId": cardId], query: [], body: nil)
+        }
+
+        public static func getFolder(folderId: String) -> Request<V1Wire.Empty, V1Wire.Folder> {
+            Request(operation: Operations.getFolder, parameters: ["folderId": folderId], query: [], body: nil)
         }
 
         public static func getFolderRuleRun(folderId: String, runId: String) -> Request<V1Wire.Empty, V1Wire.FolderRuleRun> {
@@ -541,22 +606,6 @@ public enum V1Wire {
             Request(operation: Operations.getLatestExport, parameters: [:], query: [], body: nil)
         }
 
-        public static func getAuthConfig() -> Request<V1Wire.Empty, V1Wire.GetAuthConfigAnswer> {
-            Request(operation: Operations.getAuthConfig, parameters: [:], query: [], body: nil)
-        }
-
-        public static func bootstrapAccount(body: V1Wire.BootstrapAccountBody) -> Request<V1Wire.BootstrapAccountBody, V1Wire.BootstrapAccountAnswer> {
-            Request(operation: Operations.bootstrapAccount, parameters: [:], query: [], body: body)
-        }
-
-        public static func updateMe(body: V1Wire.UpdateMeBody) -> Request<V1Wire.UpdateMeBody, V1Wire.UpdateMeAnswer> {
-            Request(operation: Operations.updateMe, parameters: [:], query: [], body: body)
-        }
-
-        public static func deleteMe() -> Request<V1Wire.Empty, V1Wire.Empty> {
-            Request(operation: Operations.deleteMe, parameters: [:], query: [], body: nil)
-        }
-
         public static func listApiKeys() -> Request<V1Wire.Empty, V1Wire.ListApiKeysAnswer> {
             Request(operation: Operations.listApiKeys, parameters: [:], query: [], body: nil)
         }
@@ -583,10 +632,6 @@ public enum V1Wire {
 
         public static func revokeOtherSessions() -> Request<V1Wire.Empty, V1Wire.RevokeOtherSessionsAnswer> {
             Request(operation: Operations.revokeOtherSessions, parameters: [:], query: [], body: nil)
-        }
-
-        public static func revokeSession(sessionId: String) -> Request<V1Wire.Empty, V1Wire.Empty> {
-            Request(operation: Operations.revokeSession, parameters: ["sessionId": sessionId], query: [], body: nil)
         }
 
         public static func listConnections(query: V1Wire.ListConnectionsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListConnectionsAnswer> {
@@ -621,36 +666,12 @@ public enum V1Wire {
             Request(operation: Operations.getVaultSetup, parameters: [:], query: [], body: nil)
         }
 
-        public static func recordCardOpened(cardId: String) -> Request<V1Wire.Empty, V1Wire.Empty> {
-            Request(operation: Operations.recordCardOpened, parameters: ["cardId": cardId], query: [], body: nil)
-        }
-
-        public static func getTrashCount() -> Request<V1Wire.Empty, V1Wire.GetTrashCountAnswer> {
-            Request(operation: Operations.getTrashCount, parameters: [:], query: [], body: nil)
-        }
-
-        public static func emptyTrash() -> Request<V1Wire.Empty, V1Wire.EmptyTrashAnswer> {
-            Request(operation: Operations.emptyTrash, parameters: [:], query: [], body: nil)
-        }
-
         public static func listTopSites(query: V1Wire.ListTopSitesQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListTopSitesAnswer> {
             Request(operation: Operations.listTopSites, parameters: [:], query: query.items, body: nil)
         }
 
-        public static func getHiddenCards(query: V1Wire.GetHiddenCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer> {
-            Request(operation: Operations.getHiddenCards, parameters: [:], query: query.items, body: nil)
-        }
-
         public static func listLibraryCards(query: V1Wire.ListLibraryCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.CardsPageResponse> {
             Request(operation: Operations.listLibraryCards, parameters: [:], query: query.items, body: nil)
-        }
-
-        public static func recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody) -> Request<V1Wire.RecordCardRevisitedBody, V1Wire.Empty> {
-            Request(operation: Operations.recordCardRevisited, parameters: ["cardId": cardId], query: [], body: body)
-        }
-
-        public static func dealRevisitDeck(body: V1Wire.DealRevisitDeckBody) -> Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> {
-            Request(operation: Operations.dealRevisitDeck, parameters: [:], query: [], body: body)
         }
 
         public static func requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody) -> Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> {
@@ -659,14 +680,6 @@ public enum V1Wire {
 
         public static func requestLibraryRelevance(body: V1Wire.RequestLibraryRelevanceBody) -> Request<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer> {
             Request(operation: Operations.requestLibraryRelevance, parameters: [:], query: [], body: body)
-        }
-
-        public static func listCardLinkSuggestions(query: V1Wire.ListCardLinkSuggestionsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer> {
-            Request(operation: Operations.listCardLinkSuggestions, parameters: [:], query: query.items, body: nil)
-        }
-
-        public static func listCardLinkTargets(query: V1Wire.ListCardLinkTargetsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.ListCardLinkTargetsAnswer> {
-            Request(operation: Operations.listCardLinkTargets, parameters: [:], query: query.items, body: nil)
         }
 
         public static func getCardFileUrl(cardId: String) -> Request<V1Wire.Empty, V1Wire.GetCardFileUrlAnswer> {
@@ -679,10 +692,6 @@ public enum V1Wire {
 
         public static func getCardSimilarSummary(cardId: String) -> Request<V1Wire.Empty, V1Wire.GetCardSimilarSummaryAnswer> {
             Request(operation: Operations.getCardSimilarSummary, parameters: ["cardId": cardId], query: [], body: nil)
-        }
-
-        public static func listCardBacklinks(cardId: String) -> Request<V1Wire.Empty, V1Wire.ListCardBacklinksAnswer> {
-            Request(operation: Operations.listCardBacklinks, parameters: ["cardId": cardId], query: [], body: nil)
         }
 
         public static func undoCardThumbnail(cardId: String, body: V1Wire.UndoCardThumbnailBody) -> Request<V1Wire.UndoCardThumbnailBody, V1Wire.UndoCardThumbnailAnswer> {
@@ -703,18 +712,6 @@ public enum V1Wire {
 
         public static func getLinkPaste(pasteId: String) -> Request<V1Wire.Empty, V1Wire.GetLinkPasteAnswer> {
             Request(operation: Operations.getLinkPaste, parameters: ["pasteId": pasteId], query: [], body: nil)
-        }
-
-        public static func prepareMultipartUpload(body: V1Wire.PrepareMultipartUploadBody) -> Request<V1Wire.PrepareMultipartUploadBody, V1Wire.PrepareMultipartUploadAnswer> {
-            Request(operation: Operations.prepareMultipartUpload, parameters: [:], query: [], body: body)
-        }
-
-        public static func recordMultipartPart(sessionId: String, body: V1Wire.RecordMultipartPartBody) -> Request<V1Wire.RecordMultipartPartBody, V1Wire.Empty> {
-            Request(operation: Operations.recordMultipartPart, parameters: ["sessionId": sessionId], query: [], body: body)
-        }
-
-        public static func completeMultipartUpload(sessionId: String) -> Request<V1Wire.Empty, V1Wire.CompleteMultipartUploadAnswer> {
-            Request(operation: Operations.completeMultipartUpload, parameters: ["sessionId": sessionId], query: [], body: nil)
         }
 
         public static func getLatestImport() -> Request<V1Wire.Empty, V1Wire.GetLatestImportAnswer> {
@@ -761,18 +758,6 @@ public enum V1Wire {
             Request(operation: Operations.previewFolderRule, parameters: [:], query: query.items, body: nil)
         }
 
-        public static func restoreFolder(folderId: String) -> Request<V1Wire.Empty, V1Wire.Folder> {
-            Request(operation: Operations.restoreFolder, parameters: ["folderId": folderId], query: [], body: nil)
-        }
-
-        public static func setCardFolders(cardId: String, body: V1Wire.SetCardFoldersBody) -> Request<V1Wire.SetCardFoldersBody, V1Wire.SetCardFoldersAnswer> {
-            Request(operation: Operations.setCardFolders, parameters: ["cardId": cardId], query: [], body: body)
-        }
-
-        public static func getTagSummary() -> Request<V1Wire.Empty, V1Wire.GetTagSummaryAnswer> {
-            Request(operation: Operations.getTagSummary, parameters: [:], query: [], body: nil)
-        }
-
         public static func requestTagSummary() -> Request<V1Wire.Empty, V1Wire.Empty> {
             Request(operation: Operations.requestTagSummary, parameters: [:], query: [], body: nil)
         }
@@ -780,25 +765,12 @@ public enum V1Wire {
         public static func getLatestTagOperation() -> Request<V1Wire.Empty, V1Wire.LatestTagOperation> {
             Request(operation: Operations.getLatestTagOperation, parameters: [:], query: [], body: nil)
         }
+#endif
     }
 }
 
 extension V1Wire {
-    public struct ApiError: Codable, Sendable, Hashable {
-        public var code: V1Wire.ErrorCode
-        public var error: String
-        public var retryAt: Double?
-
-        public init(code: V1Wire.ErrorCode, error: String, retryAt: Double? = nil) {
-            self.code = code
-            self.error = error
-            self.retryAt = retryAt
-        }
-    }
-}
-
-extension V1Wire {
-    public struct Archive: Codable, Sendable, Hashable {
+    public struct Archive: Decodable, Sendable {
         public var kind: V1Wire.ArchiveKind
         public var bytes: Double
         public var capturedAt: Double
@@ -810,6 +782,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.Archive: Encodable {}
+#endif
 
 extension V1Wire {
     public enum ArchiveKind: RawRepresentable, Codable, Sendable, Hashable {
@@ -840,7 +815,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct Article: Codable, Sendable, Hashable {
+    public struct Article: Decodable, Sendable {
         public var byline: String?
         public var extractedAt: Double?
         public var imageUrls: [String]?
@@ -866,9 +841,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.Article: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct AudioWaveform: Codable, Sendable, Hashable {
+    public struct AudioWaveform: Decodable, Sendable {
         public var grid: [Double]
         public var detail: [Double]
 
@@ -878,9 +856,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.AudioWaveform: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct BootstrapAccountAnswer: Codable, Sendable, Hashable {
+    public struct BootstrapAccountAnswer: Decodable, Sendable {
         public var status: V1Wire.BootstrapAccountAnswer.Status
         public var teakUserId: String?
         public var reason: String?
@@ -892,6 +873,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.BootstrapAccountAnswer: Encodable {}
+#endif
 
 extension V1Wire.BootstrapAccountAnswer {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -928,7 +912,7 @@ extension V1Wire.BootstrapAccountAnswer {
 }
 
 extension V1Wire {
-    public struct BootstrapAccountBody: Codable, Sendable, Hashable {
+    public struct BootstrapAccountBody: Encodable, Sendable, Hashable {
         public var authMethod: String?
         public var platform: V1Wire.BootstrapAccountBody.Platform?
 
@@ -938,6 +922,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.BootstrapAccountBody: Decodable {}
+#endif
 
 extension V1Wire.BootstrapAccountBody {
     public enum Platform: RawRepresentable, Codable, Sendable, Hashable {
@@ -1030,7 +1017,7 @@ extension V1Wire {
 
 extension V1Wire {
     /// Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true.
-    public struct BulkCardsRequest: Codable, Sendable, Hashable {
+    public struct BulkCardsRequest: Encodable, Sendable, Hashable {
         /// Up to 100 items. `create` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; `update` items take cardId plus content, url, notes or tags; `favorite` items take cardId and isFavorited. `delete`, `restore`, `archive` and `unarchive` items take cardId. `addTags` and `removeTags` items take cardId and tags (up to 20, each at most 64 characters); tags are matched ignoring case, and removeTags also clears tags Teak added. `addToFolder` and `removeFromFolder` items take cardId and folderId, a manual folder's ID; `moveToFolder` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it.
         public var items: [JSONValue]
         public var operation: V1Wire.BulkCardOperation
@@ -1041,9 +1028,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.BulkCardsRequest: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct BulkCardsResponse: Codable, Sendable, Hashable {
+    public struct BulkCardsResponse: Decodable, Sendable {
         public var operation: V1Wire.BulkCardOperation
         /// One result per item, in order: { index, status: "success", cardId } or { index, status: "error", code, error }. A `create` item whose link was already in Teak adds `resaved: true` (and `wasArchived: true` when that card was archived): no card was made, and `cardId` is the existing card, moved to the top. The same link twice in one request makes one card, and the second item re-saves it. An item that fails changes nothing.
         public var results: [JSONValue]
@@ -1059,9 +1049,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.BulkCardsResponse: Encodable {}
+#endif
 
 extension V1Wire.BulkCardsResponse {
-    public struct Summary: Codable, Sendable, Hashable {
+    public struct Summary: Decodable, Sendable {
         public var failed: Double
         public var succeeded: Double
         public var total: Double
@@ -1073,29 +1066,12 @@ extension V1Wire.BulkCardsResponse {
         }
     }
 }
+#if DEBUG
+extension V1Wire.BulkCardsResponse.Summary: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CancelExportAnswer: Codable, Sendable, Hashable {
-        public var canceled: Bool
-
-        public init(canceled: Bool) {
-            self.canceled = canceled
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CancelImportAnswer: Codable, Sendable, Hashable {
-        public var canceled: Bool
-
-        public init(canceled: Bool) {
-            self.canceled = canceled
-        }
-    }
-}
-
-extension V1Wire {
-    public struct Card: Codable, Sendable, Hashable {
+    public struct Card: Decodable, Sendable {
         public var aiSummary: String?
         public var aiTags: [String]
         /// What is said in the card: an audio or video file's transcript, a Vimeo video's captions, or a podcast episode's transcript.
@@ -1315,59 +1291,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.Card: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CardChangesResponse: Codable, Sendable, Hashable {
-        /// Cards moved to Trash or permanently deleted since `since`. Permanent deletions are reported for 90 days.
-        public var deletedIds: [String]
-        public var items: [V1Wire.Card]
-        public var pageInfo: V1Wire.CardPageInfo
-
-        public init(deletedIds: [String], items: [V1Wire.Card], pageInfo: V1Wire.CardPageInfo) {
-            self.deletedIds = deletedIds
-            self.items = items
-            self.pageInfo = pageInfo
-        }
-    }
-}
-
-extension V1Wire {
-    /// document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
-    public enum CardContentKind: RawRepresentable, Codable, Sendable, Hashable {
-        case document
-        case transcript
-        case content
-        case article
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.document, .transcript, .content, .article]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "document": self = .document
-            case "transcript": self = .transcript
-            case "content": self = .content
-            case "article": self = .article
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .document: "document"
-            case .transcript: "transcript"
-            case .content: "content"
-            case .article: "article"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CardLinkRef: Codable, Sendable, Hashable {
+    public struct CardLinkRef: Decodable, Sendable {
         public var id: String
         /// True when the linked card is in Trash, deleted or not yours.
         public var missing: Bool
@@ -1382,9 +1311,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CardLinkRef: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CardListItem: Codable, Sendable, Hashable {
+    public struct CardListItem: Decodable, Sendable {
         public var aiSummary: String?
         public var aiTags: [String]
         /// What is said in the card: an audio or video file's transcript, a Vimeo video's captions, or a podcast episode's transcript.
@@ -1595,10 +1527,13 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CardListItem: Encodable {}
+#endif
 
 extension V1Wire.CardListItem {
     /// On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched.
-    public struct HighlightMatch: Codable, Sendable, Hashable {
+    public struct HighlightMatch: Decodable, Sendable {
         public var field: V1Wire.CardListItem.HighlightMatch.Field
         public var highlightId: String
         public var matchEnd: Double
@@ -1614,6 +1549,9 @@ extension V1Wire.CardListItem {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CardListItem.HighlightMatch: Encodable {}
+#endif
 
 extension V1Wire.CardListItem.HighlightMatch {
     public enum Field: RawRepresentable, Codable, Sendable, Hashable {
@@ -1644,7 +1582,7 @@ extension V1Wire.CardListItem.HighlightMatch {
 }
 
 extension V1Wire {
-    public struct CardPageInfo: Codable, Sendable, Hashable {
+    public struct CardPageInfo: Decodable, Sendable {
         public var hasMore: Bool
         /// Opaque cursor for the next page, or null on the last page. Pages resume after the last item returned, so cards added or removed between requests never repeat or skip items. Pass it back unchanged with the same filters; an invalid cursor returns 400.
         public var nextCursor: String?
@@ -1655,6 +1593,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CardPageInfo: Encodable {}
+#endif
 
 extension V1Wire {
     /// Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
@@ -1750,7 +1691,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct CardsPageResponse: Codable, Sendable, Hashable {
+    public struct CardsPageResponse: Decodable, Sendable {
         public var items: [V1Wire.CardListItem]
         public var pageInfo: V1Wire.CardPageInfo
         /// With `similarTo`, `like:` or `mood:`: `pending` while the card is still being read (try again in a moment), `unavailable` for a card in Trash or not found.
@@ -1774,9 +1715,2193 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CardsPageResponse: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CheckCardLinkAnswer: Codable, Sendable, Hashable {
+    public struct Color: Decodable, Sendable {
+        public var hex: String
+        public var name: String?
+
+        public init(hex: String, name: String? = nil) {
+            self.hex = hex
+            self.name = name
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.Color: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct CompleteMultipartUploadAnswer: Decodable, Sendable {
+        /// The file's key, for createCard
+        public var uploadKey: String
+        public var etag: String
+        public var size: Double
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
+
+        public init(uploadKey: String, etag: String, size: Double, appUrl: String? = nil, cardId: String? = nil) {
+            self.uploadKey = uploadKey
+            self.etag = etag
+            self.size = size
+            self.appUrl = appUrl
+            self.cardId = cardId
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CompleteMultipartUploadAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct CreateCardRequest: Encodable, Sendable, Hashable {
+        public var cardType: String?
+        /// Card content. For text cards this is canonical raw Markdown, preserved exactly, with a maximum of 512 KiB measured in UTF-8 bytes.
+        public var content: String?
+        /// ETag returned by the completed upload PUT. Include it when creating an uploaded-file card so Teak can verify the exact stored object.
+        public var fileEtag: String?
+        public var fileFacts: JSONValue?
+        public var fileKey: String?
+        public var fileName: String?
+        public var fileSize: Double?
+        public var mimeType: String?
+        public var notes: V1Wire.Clearable<String>?
+        /// From POST /v1/page-snapshots/upload: the page as the browser showed it, gzipped, which becomes the link's saved copy instead of the page Teak fetches. Only for links; a key that isn't one of your snapshot uploads is ignored, and the card is still saved. Not allowed with `fileKey`.
+        public var pageSnapshotKey: String?
+        /// A free label for what saved the card, kept in its metadata. To record the page a card came from, use `sourceUrl`.
+        public var source: String?
+        /// The title of the page in `sourceUrl`. Trimmed, and cut to 300 characters. Needs `sourceUrl`.
+        public var sourceTitle: String?
+        /// The page the card was saved from, such as the page a quote was selected on: an http or https URL of at most 2048 characters. Unlike `url`, it never makes the card a link, and it isn't part of the duplicate check. Not allowed with `fileKey`.
+        public var sourceUrl: String?
+        public var tags: [String]?
+        /// For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.
+        public var trashedDuplicate: V1Wire.CreateCardRequest.TrashedDuplicate?
+        public var url: String?
+
+        public init(cardType: String? = nil, content: String? = nil, fileEtag: String? = nil, fileFacts: JSONValue? = nil, fileKey: String? = nil, fileName: String? = nil, fileSize: Double? = nil, mimeType: String? = nil, notes: V1Wire.Clearable<String>? = nil, pageSnapshotKey: String? = nil, source: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String]? = nil, trashedDuplicate: V1Wire.CreateCardRequest.TrashedDuplicate? = nil, url: String? = nil) {
+            self.cardType = cardType
+            self.content = content
+            self.fileEtag = fileEtag
+            self.fileFacts = fileFacts
+            self.fileKey = fileKey
+            self.fileName = fileName
+            self.fileSize = fileSize
+            self.mimeType = mimeType
+            self.notes = notes
+            self.pageSnapshotKey = pageSnapshotKey
+            self.source = source
+            self.sourceTitle = sourceTitle
+            self.sourceUrl = sourceUrl
+            self.tags = tags
+            self.trashedDuplicate = trashedDuplicate
+            self.url = url
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case cardType
+            case content
+            case fileEtag
+            case fileFacts
+            case fileKey
+            case fileName
+            case fileSize
+            case mimeType
+            case notes
+            case pageSnapshotKey
+            case source
+            case sourceTitle
+            case sourceUrl
+            case tags
+            case trashedDuplicate
+            case url
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CreateCardRequest: Decodable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.cardType = try container.decodeIfPresent(String.self, forKey: .cardType)
+        self.content = try container.decodeIfPresent(String.self, forKey: .content)
+        self.fileEtag = try container.decodeIfPresent(String.self, forKey: .fileEtag)
+        self.fileFacts = try container.decodeIfPresent(JSONValue.self, forKey: .fileFacts)
+        self.fileKey = try container.decodeIfPresent(String.self, forKey: .fileKey)
+        self.fileName = try container.decodeIfPresent(String.self, forKey: .fileName)
+        self.fileSize = try container.decodeIfPresent(Double.self, forKey: .fileSize)
+        self.mimeType = try container.decodeIfPresent(String.self, forKey: .mimeType)
+        self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
+        self.pageSnapshotKey = try container.decodeIfPresent(String.self, forKey: .pageSnapshotKey)
+        self.source = try container.decodeIfPresent(String.self, forKey: .source)
+        self.sourceTitle = try container.decodeIfPresent(String.self, forKey: .sourceTitle)
+        self.sourceUrl = try container.decodeIfPresent(String.self, forKey: .sourceUrl)
+        self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
+        self.trashedDuplicate = try container.decodeIfPresent(V1Wire.CreateCardRequest.TrashedDuplicate.self, forKey: .trashedDuplicate)
+        self.url = try container.decodeIfPresent(String.self, forKey: .url)
+    }
+}
+#endif
+
+extension V1Wire.CreateCardRequest {
+    /// For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.
+    public enum TrashedDuplicate: RawRepresentable, Codable, Sendable, Hashable {
+        case report
+        case restore
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.report, .restore]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "report": self = .report
+            case "restore": self = .restore
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .report: "report"
+            case .restore: "restore"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct CreateCardResponse: Decodable, Sendable {
+        public var appUrl: String
+        public var card: V1Wire.Card?
+        public var cardId: String
+        /// Present and true when the link was already in Teak: no card was made, and the card that has it moved to the top of `sort=newest` (its `savedAt` is now). `cardId` and `card` are that card. Tags, notes and content sent with the save were not applied; PATCH /v1/cards/{cardId} to add them.
+        public var resaved: Bool?
+        /// `created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.
+        public var status: V1Wire.CreateCardResponse.Status
+        /// Present and true when the re-saved card was archived; it is back in the library.
+        public var wasArchived: Bool?
+        /// Present and true with `trashedDuplicate: restore` when the link's card came back from Trash.
+        public var wasTrashed: Bool?
+
+        public init(appUrl: String, card: V1Wire.Card? = nil, cardId: String, resaved: Bool? = nil, status: V1Wire.CreateCardResponse.Status, wasArchived: Bool? = nil, wasTrashed: Bool? = nil) {
+            self.appUrl = appUrl
+            self.card = card
+            self.cardId = cardId
+            self.resaved = resaved
+            self.status = status
+            self.wasArchived = wasArchived
+            self.wasTrashed = wasTrashed
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CreateCardResponse: Encodable {}
+#endif
+
+extension V1Wire.CreateCardResponse {
+    /// `created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.
+    public enum Status: RawRepresentable, Codable, Sendable, Hashable {
+        case created
+        case inTrash
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.created, .inTrash]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "created": self = .created
+            case "inTrash": self = .inTrash
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .created: "created"
+            case .inTrash: "inTrash"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct CreateUploadRequest: Encodable, Sendable, Hashable {
+        public var fileName: String
+        public var fileSize: Double
+        public var mimeType: String
+        public var card: V1Wire.UploadCard?
+
+        public init(fileName: String, fileSize: Double, mimeType: String, card: V1Wire.UploadCard? = nil) {
+            self.fileName = fileName
+            self.fileSize = fileSize
+            self.mimeType = mimeType
+            self.card = card
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CreateUploadRequest: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct CreateUploadResponse: Decodable, Sendable {
+        public var expiresIn: Double
+        public var fileKey: String
+        public var maxFileSize: Double
+        public var method: String
+        public var uploadUrl: String
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
+
+        public init(expiresIn: Double, fileKey: String, maxFileSize: Double, method: String, uploadUrl: String, appUrl: String? = nil, cardId: String? = nil) {
+            self.expiresIn = expiresIn
+            self.fileKey = fileKey
+            self.maxFileSize = maxFileSize
+            self.method = method
+            self.uploadUrl = uploadUrl
+            self.appUrl = appUrl
+            self.cardId = cardId
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CreateUploadResponse: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct DealRevisitDeckAnswer: Decodable, Sendable {
+        public var items: [V1Wire.CardListItem]
+        /// Whether the view has cards left to deal after these
+        public var hasMore: Bool
+
+        public init(items: [V1Wire.CardListItem], hasMore: Bool) {
+            self.items = items
+            self.hasMore = hasMore
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.DealRevisitDeckAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct DealRevisitDeckBody: Encodable, Sendable, Hashable {
+        /// The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+        public var q: String?
+        /// Card types to match; any of them
+        public var type: [V1Wire.CardType]?
+        /// Only favorites when true
+        public var favorited: Bool?
+        /// Visual styles; any of them
+        public var style: [String]?
+        /// Color hues; any of them
+        public var hue: [String]?
+        /// Colors by hex; any of them
+        public var hex: [String]?
+        public var savedFrom: Double?
+        public var savedTo: Double?
+        /// A folder ID: only its cards
+        public var folder: String?
+        /// With a smart `folder`: the folder's search as the grid has it, combined with `q`
+        public var folderQuery: String?
+        /// Only cards with this tag
+        public var tag: String?
+        /// How `q` finds cards, as on `listCards`
+        public var mode: V1Wire.SearchMode?
+        /// The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
+        public var timeZone: String?
+        /// Card IDs this app has shown already, so a keep still on its way isn't dealt again
+        public var seen: [String]?
+        /// Deal the view again from the start, kept cards included
+        public var startOver: Bool?
+
+        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, timeZone: String? = nil, seen: [String]? = nil, startOver: Bool? = nil) {
+            self.q = q
+            self.type = type
+            self.favorited = favorited
+            self.style = style
+            self.hue = hue
+            self.hex = hex
+            self.savedFrom = savedFrom
+            self.savedTo = savedTo
+            self.folder = folder
+            self.folderQuery = folderQuery
+            self.tag = tag
+            self.mode = mode
+            self.timeZone = timeZone
+            self.seen = seen
+            self.startOver = startOver
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.DealRevisitDeckBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct DeleteCardQuery: Codable, Sendable, Hashable {
+        /// Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash.
+        public var permanent: Bool?
+
+        public init(permanent: Bool? = nil) {
+            self.permanent = permanent
+        }
+    }
+}
+
+extension V1Wire {
+    public struct DeleteTagBody: Encodable, Sendable, Hashable {
+        public var tag: String
+
+        public init(tag: String) {
+            self.tag = tag
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.DeleteTagBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct EmptyTrashAnswer: Decodable, Sendable {
+        public var count: Int
+        /// More trashed cards than one count reads
+        public var more: Bool
+
+        public init(count: Int, more: Bool) {
+            self.count = count
+            self.more = more
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.EmptyTrashAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct FavoriteRequest: Encodable, Sendable, Hashable {
+        public var isFavorited: Bool
+
+        public init(isFavorited: Bool) {
+            self.isFavorited = isFavorited
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FavoriteRequest: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct FindDuplicateCardAnswer: Decodable, Sendable {
+        public var cardId: String?
+
+        public init(cardId: String? = nil) {
+            self.cardId = cardId
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FindDuplicateCardAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct FindDuplicateCardQuery: Codable, Sendable, Hashable {
+        public var url: String
+
+        public init(url: String) {
+            self.url = url
+        }
+    }
+}
+
+extension V1Wire {
+    public struct Folder: Decodable, Sendable {
+        public var id: String
+        public var name: String
+        public var color: V1Wire.FolderColor?
+        /// `manual` folders hold the cards put in them; `smart` folders show the cards that match their `query` when listed.
+        public var kind: V1Wire.FolderKind
+        /// A smart folder's search (the same grammar as `q`), written the canonical way; null for a manual folder.
+        public var query: String?
+        /// Cards in a manual folder that are not archived or in Trash; null for a smart folder, whose cards are found when listed.
+        public var cardCount: Double?
+        /// A manual folder's rules; null for a smart folder.
+        public var rules: V1Wire.FolderRules?
+        /// The folder's latest rule run, which saving its rules starts. Follow it with getFolderRuleRun.
+        public var ruleRunId: String?
+        public var createdAt: Double
+        public var updatedAt: Double
+
+        public init(id: String, name: String, color: V1Wire.FolderColor? = nil, kind: V1Wire.FolderKind, query: String? = nil, cardCount: Double? = nil, rules: V1Wire.FolderRules? = nil, ruleRunId: String? = nil, createdAt: Double, updatedAt: Double) {
+            self.id = id
+            self.name = name
+            self.color = color
+            self.kind = kind
+            self.query = query
+            self.cardCount = cardCount
+            self.rules = rules
+            self.ruleRunId = ruleRunId
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.Folder: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct FolderCardsRequest: Encodable, Sendable, Hashable {
+        public var cardIds: [String]
+
+        public init(cardIds: [String]) {
+            self.cardIds = cardIds
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderCardsRequest: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct FolderCardsResult: Decodable, Sendable {
+        public var updatedIds: [String]
+        /// Cards left unchanged: missing, another account's, or (when adding) already in the most folders a card can be in.
+        public var failedIds: [String]
+        /// Failed cards that are already in 50 folders.
+        public var folderLimitIds: [String]
+
+        public init(updatedIds: [String], failedIds: [String], folderLimitIds: [String]) {
+            self.updatedIds = updatedIds
+            self.failedIds = failedIds
+            self.folderLimitIds = folderLimitIds
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderCardsResult: Encodable {}
+#endif
+
+extension V1Wire {
+    public enum FolderColor: RawRepresentable, Codable, Sendable, Hashable {
+        case gray
+        case red
+        case orange
+        case amber
+        case green
+        case teal
+        case blue
+        case violet
+        case pink
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.gray, .red, .orange, .amber, .green, .teal, .blue, .violet, .pink]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "gray": self = .gray
+            case "red": self = .red
+            case "orange": self = .orange
+            case "amber": self = .amber
+            case "green": self = .green
+            case "teal": self = .teal
+            case "blue": self = .blue
+            case "violet": self = .violet
+            case "pink": self = .pink
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .gray: "gray"
+            case .red: "red"
+            case .orange: "orange"
+            case .amber: "amber"
+            case .green: "green"
+            case .teal: "teal"
+            case .blue: "blue"
+            case .violet: "violet"
+            case .pink: "pink"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct FolderCreateRequest: Encodable, Sendable, Hashable {
+        public var name: String
+        /// A palette color.
+        public var color: V1Wire.FolderColor?
+        /// `smart` saves a search as a folder and needs `query`. Defaults to `manual`.
+        public var kind: V1Wire.FolderKind?
+        public var query: String?
+        /// Tags every card that joins this manual folder gets, at most 10. An empty array clears them. Up to 50 folders per account can have rules.
+        public var autoTags: [String]?
+        /// A search, with the qualifiers `q` accepts except `like:` and `mood:`, that files matching cards into this manual folder; at most 500 characters, or null to clear it.
+        public var autoFileQuery: V1Wire.Clearable<String>?
+        /// False pauses the auto-file search without clearing it.
+        public var autoFileEnabled: Bool?
+
+        public init(name: String, color: V1Wire.FolderColor? = nil, kind: V1Wire.FolderKind? = nil, query: String? = nil, autoTags: [String]? = nil, autoFileQuery: V1Wire.Clearable<String>? = nil, autoFileEnabled: Bool? = nil) {
+            self.name = name
+            self.color = color
+            self.kind = kind
+            self.query = query
+            self.autoTags = autoTags
+            self.autoFileQuery = autoFileQuery
+            self.autoFileEnabled = autoFileEnabled
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case color
+            case kind
+            case query
+            case autoTags
+            case autoFileQuery
+            case autoFileEnabled
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderCreateRequest: Decodable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.color = try container.decodeIfPresent(V1Wire.FolderColor.self, forKey: .color)
+        self.kind = try container.decodeIfPresent(V1Wire.FolderKind.self, forKey: .kind)
+        self.query = try container.decodeIfPresent(String.self, forKey: .query)
+        self.autoTags = try container.decodeIfPresent([String].self, forKey: .autoTags)
+        self.autoFileQuery = try container.contains(.autoFileQuery) ? container.decode(V1Wire.Clearable<String>.self, forKey: .autoFileQuery) : nil
+        self.autoFileEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoFileEnabled)
+    }
+}
+#endif
+
+extension V1Wire {
+    /// `manual` folders hold the cards put in them; `smart` folders show the cards that match their `query` when listed.
+    public enum FolderKind: RawRepresentable, Codable, Sendable, Hashable {
+        case manual
+        case smart
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.manual, .smart]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "manual": self = .manual
+            case "smart": self = .smart
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .manual: "manual"
+            case .smart: "smart"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct FolderRules: Decodable, Sendable {
+        /// Tags every card that joins the folder gets, however it joins. They stay when the card leaves.
+        public var autoTags: [String]
+        /// A search that files matching cards into the folder once their AI tags are written; null when the folder has none.
+        public var autoFile: V1Wire.FolderRules.AutoFile?
+
+        public init(autoTags: [String], autoFile: V1Wire.FolderRules.AutoFile? = nil) {
+            self.autoTags = autoTags
+            self.autoFile = autoFile
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderRules: Encodable {}
+#endif
+
+extension V1Wire.FolderRules {
+    public struct AutoFile: Decodable, Sendable {
+        public var query: String
+        public var enabled: Bool
+
+        public init(query: String, enabled: Bool) {
+            self.query = query
+            self.enabled = enabled
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderRules.AutoFile: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct FolderUpdateRequest: Encodable, Sendable, Hashable {
+        public var name: String?
+        /// A palette color, or null to clear it.
+        public var color: V1Wire.Clearable<V1Wire.FolderColor>?
+        public var query: String?
+        /// Tags every card that joins this manual folder gets, at most 10. An empty array clears them. Up to 50 folders per account can have rules.
+        public var autoTags: [String]?
+        /// A search, with the qualifiers `q` accepts except `like:` and `mood:`, that files matching cards into this manual folder; at most 500 characters, or null to clear it.
+        public var autoFileQuery: V1Wire.Clearable<String>?
+        /// False pauses the auto-file search without clearing it.
+        public var autoFileEnabled: Bool?
+
+        public init(name: String? = nil, color: V1Wire.Clearable<V1Wire.FolderColor>? = nil, query: String? = nil, autoTags: [String]? = nil, autoFileQuery: V1Wire.Clearable<String>? = nil, autoFileEnabled: Bool? = nil) {
+            self.name = name
+            self.color = color
+            self.query = query
+            self.autoTags = autoTags
+            self.autoFileQuery = autoFileQuery
+            self.autoFileEnabled = autoFileEnabled
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case color
+            case query
+            case autoTags
+            case autoFileQuery
+            case autoFileEnabled
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.FolderUpdateRequest: Decodable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decodeIfPresent(String.self, forKey: .name)
+        self.color = try container.contains(.color) ? container.decode(V1Wire.Clearable<V1Wire.FolderColor>.self, forKey: .color) : nil
+        self.query = try container.decodeIfPresent(String.self, forKey: .query)
+        self.autoTags = try container.decodeIfPresent([String].self, forKey: .autoTags)
+        self.autoFileQuery = try container.contains(.autoFileQuery) ? container.decode(V1Wire.Clearable<String>.self, forKey: .autoFileQuery) : nil
+        self.autoFileEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoFileEnabled)
+    }
+}
+#endif
+
+extension V1Wire {
+    public struct GetAuthConfigAnswer: Decodable, Sendable {
+        public var primary: String
+        public var signupsDisabled: Bool
+        public var accountChangesPaused: Bool
+        public var authKitClientId: String?
+        public var minimumAppVersions: V1Wire.GetAuthConfigAnswer.MinimumAppVersions
+
+        public init(primary: String, signupsDisabled: Bool, accountChangesPaused: Bool, authKitClientId: String? = nil, minimumAppVersions: V1Wire.GetAuthConfigAnswer.MinimumAppVersions) {
+            self.primary = primary
+            self.signupsDisabled = signupsDisabled
+            self.accountChangesPaused = accountChangesPaused
+            self.authKitClientId = authKitClientId
+            self.minimumAppVersions = minimumAppVersions
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetAuthConfigAnswer: Encodable {}
+#endif
+
+extension V1Wire.GetAuthConfigAnswer {
+    public struct MinimumAppVersions: Decodable, Sendable {
+        public var android: String
+        public var apple: String
+
+        public init(android: String, apple: String) {
+            self.android = android
+            self.apple = apple
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetAuthConfigAnswer.MinimumAppVersions: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct GetCardQuery: Codable, Sendable, Hashable {
+        /// Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404.
+        public var includeTrashed: Bool?
+
+        public init(includeTrashed: Bool? = nil) {
+            self.includeTrashed = includeTrashed
+        }
+    }
+}
+
+extension V1Wire {
+    public struct GetHiddenCardsAnswer: Decodable, Sendable {
+        /// Whether the empty view hides cards, such as archived ones
+        public var hidden: Bool
+
+        public init(hidden: Bool) {
+            self.hidden = hidden
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetHiddenCardsAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct GetHiddenCardsQuery: Codable, Sendable, Hashable {
+        /// all, favorites, archive or trash
+        public var view: V1Wire.GetHiddenCardsQuery.View?
+        /// A folder ID
+        public var folder: String?
+
+        public init(view: V1Wire.GetHiddenCardsQuery.View? = nil, folder: String? = nil) {
+            self.view = view
+            self.folder = folder
+        }
+    }
+}
+
+extension V1Wire.GetHiddenCardsQuery {
+    /// all, favorites, archive or trash
+    public enum View: RawRepresentable, Codable, Sendable, Hashable {
+        case all
+        case favorites
+        case archive
+        case trash
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.all, .favorites, .archive, .trash]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "all": self = .all
+            case "favorites": self = .favorites
+            case "archive": self = .archive
+            case "trash": self = .trash
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .all: "all"
+            case .favorites: "favorites"
+            case .archive: "archive"
+            case .trash: "trash"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct GetMeAnswer: Decodable, Sendable {
+        public var data: V1Wire.GetMeAnswer.Data
+
+        public init(data: V1Wire.GetMeAnswer.Data) {
+            self.data = data
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetMeAnswer: Encodable {}
+#endif
+
+extension V1Wire.GetMeAnswer {
+    public struct Data: Decodable, Sendable {
+        /// Permanent Teak owner ID
+        public var id: String
+        public var email: String
+        public var name: String?
+        public var cardCount: Double?
+        /// Free plan card limit; null on Pro
+        public var cardLimit: Double?
+        /// Whether a new card would be saved: always on Pro, under the limit on Free
+        public var canCreateCard: Bool?
+        public var plan: V1Wire.GetMeAnswer.Data.Plan?
+        /// The account's Teak language, chosen in Settings: a BCP 47 code such as en, de or pt-BR. More languages may be added, so treat an unknown code as English.
+        public var locale: String
+        /// While a new account's sample cards are being added, when that started (Unix ms); null otherwise
+        public var setupStartedAt: Double?
+        public var settingsUrl: String?
+
+        public init(id: String, email: String, name: String? = nil, cardCount: Double? = nil, cardLimit: Double? = nil, canCreateCard: Bool? = nil, plan: V1Wire.GetMeAnswer.Data.Plan? = nil, locale: String, setupStartedAt: Double? = nil, settingsUrl: String? = nil) {
+            self.id = id
+            self.email = email
+            self.name = name
+            self.cardCount = cardCount
+            self.cardLimit = cardLimit
+            self.canCreateCard = canCreateCard
+            self.plan = plan
+            self.locale = locale
+            self.setupStartedAt = setupStartedAt
+            self.settingsUrl = settingsUrl
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetMeAnswer.Data: Encodable {}
+#endif
+
+extension V1Wire.GetMeAnswer.Data {
+    public enum Plan: RawRepresentable, Codable, Sendable, Hashable {
+        case free
+        case pro
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.free, .pro]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "free": self = .free
+            case "pro": self = .pro
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .free: "free"
+            case .pro: "pro"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct GetTagSummaryAnswer: Decodable, Sendable {
+        /// null until Teak has counted the tags once
+        public var summary: V1Wire.GetTagSummaryAnswer.Summary?
+
+        public init(summary: V1Wire.GetTagSummaryAnswer.Summary? = nil) {
+            self.summary = summary
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetTagSummaryAnswer: Encodable {}
+#endif
+
+extension V1Wire.GetTagSummaryAnswer {
+    public struct Summary: Decodable, Sendable {
+        public var items: [V1Wire.GetTagSummaryAnswer.Summary.Item]
+        public var isComplete: Bool
+        public var computedAt: Double
+        public var isRefreshing: Bool
+
+        public init(items: [V1Wire.GetTagSummaryAnswer.Summary.Item], isComplete: Bool, computedAt: Double, isRefreshing: Bool) {
+            self.items = items
+            self.isComplete = isComplete
+            self.computedAt = computedAt
+            self.isRefreshing = isRefreshing
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetTagSummaryAnswer.Summary: Encodable {}
+#endif
+
+extension V1Wire.GetTagSummaryAnswer.Summary {
+    public struct Item: Decodable, Sendable {
+        public var name: String
+        public var count: Int
+        /// How the tag was last typed, when that differs from `name`
+        public var label: String?
+
+        public init(name: String, count: Int, label: String? = nil) {
+            self.name = name
+            self.count = count
+            self.label = label
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetTagSummaryAnswer.Summary.Item: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct GetTrashCountAnswer: Decodable, Sendable {
+        public var count: Int
+        /// More trashed cards than one count reads
+        public var more: Bool
+
+        public init(count: Int, more: Bool) {
+            self.count = count
+            self.more = more
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.GetTrashCountAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct ImageExif: Decodable, Sendable {
+        public var exposureTime: Double?
+        public var fNumber: Double?
+        public var focalLength: Double?
+        public var iso: Double?
+        public var latitude: Double?
+        public var longitude: Double?
+        public var make: String?
+        public var model: String?
+        public var takenAtClock: Double?
+        public var takenAtOffset: Double?
+
+        public init(exposureTime: Double? = nil, fNumber: Double? = nil, focalLength: Double? = nil, iso: Double? = nil, latitude: Double? = nil, longitude: Double? = nil, make: String? = nil, model: String? = nil, takenAtClock: Double? = nil, takenAtOffset: Double? = nil) {
+            self.exposureTime = exposureTime
+            self.fNumber = fNumber
+            self.focalLength = focalLength
+            self.iso = iso
+            self.latitude = latitude
+            self.longitude = longitude
+            self.make = make
+            self.model = model
+            self.takenAtClock = takenAtClock
+            self.takenAtOffset = takenAtOffset
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ImageExif: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct LinkFact: Decodable, Sendable {
+        public var label: String
+        public var value: String
+
+        public init(label: String, value: String) {
+            self.label = label
+            self.value = value
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.LinkFact: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct LinkPreviewMedia: Decodable, Sendable {
+        public var type: V1Wire.LinkPreviewMediaType
+        public var url: String
+        public var contentType: String?
+        public var width: Double?
+        public var height: Double?
+        public var posterUrl: String?
+        public var posterContentType: String?
+        public var posterWidth: Double?
+        public var posterHeight: Double?
+
+        public init(type: V1Wire.LinkPreviewMediaType, url: String, contentType: String? = nil, width: Double? = nil, height: Double? = nil, posterUrl: String? = nil, posterContentType: String? = nil, posterWidth: Double? = nil, posterHeight: Double? = nil) {
+            self.type = type
+            self.url = url
+            self.contentType = contentType
+            self.width = width
+            self.height = height
+            self.posterUrl = posterUrl
+            self.posterContentType = posterContentType
+            self.posterWidth = posterWidth
+            self.posterHeight = posterHeight
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.LinkPreviewMedia: Encodable {}
+#endif
+
+extension V1Wire {
+    public enum LinkPreviewMediaType: RawRepresentable, Codable, Sendable, Hashable {
+        case image
+        case video
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.image, .video]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "image": self = .image
+            case "video": self = .video
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .image: "image"
+            case .video: "video"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct LinkPrice: Decodable, Sendable {
+        public var amount: Double
+        public var currency: String?
+
+        public init(amount: Double, currency: String? = nil) {
+            self.amount = amount
+            self.currency = currency
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.LinkPrice: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct ListCardBacklinksAnswer: Decodable, Sendable {
+        public var items: [V1Wire.ListCardBacklinksAnswer.Item]
+        public var hasMore: Bool
+
+        public init(items: [V1Wire.ListCardBacklinksAnswer.Item], hasMore: Bool) {
+            self.items = items
+            self.hasMore = hasMore
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardBacklinksAnswer: Encodable {}
+#endif
+
+extension V1Wire.ListCardBacklinksAnswer {
+    public struct Item: Decodable, Sendable {
+        public var id: String
+        public var title: String?
+        public var type: V1Wire.CardType
+
+        public init(id: String, title: String? = nil, type: V1Wire.CardType) {
+            self.id = id
+            self.title = title
+            self.type = type
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardBacklinksAnswer.Item: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct ListCardLinkSuggestionsAnswer: Decodable, Sendable {
+        public var items: [V1Wire.ListCardLinkSuggestionsAnswer.Item]
+
+        public init(items: [V1Wire.ListCardLinkSuggestionsAnswer.Item]) {
+            self.items = items
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardLinkSuggestionsAnswer: Encodable {}
+#endif
+
+extension V1Wire.ListCardLinkSuggestionsAnswer {
+    public struct Item: Decodable, Sendable {
+        public var id: String
+        public var title: String
+        public var type: V1Wire.CardType
+
+        public init(id: String, title: String, type: V1Wire.CardType) {
+            self.id = id
+            self.title = title
+            self.type = type
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardLinkSuggestionsAnswer.Item: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct ListCardLinkSuggestionsQuery: Codable, Sendable, Hashable {
+        /// What they typed
+        public var q: String?
+        /// A card ID to leave out, such as the one being edited
+        public var exclude: String?
+
+        public init(q: String? = nil, exclude: String? = nil) {
+            self.q = q
+            self.exclude = exclude
+        }
+    }
+}
+
+extension V1Wire {
+    public struct ListCardLinkTargetsAnswer: Decodable, Sendable {
+        public var items: [V1Wire.ListCardLinkTargetsAnswer.Item]
+
+        public init(items: [V1Wire.ListCardLinkTargetsAnswer.Item]) {
+            self.items = items
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardLinkTargetsAnswer: Encodable {}
+#endif
+
+extension V1Wire.ListCardLinkTargetsAnswer {
+    public struct Item: Decodable, Sendable {
+        public var id: String
+        public var missing: Bool
+        public var title: String?
+        public var type: V1Wire.CardType?
+
+        public init(id: String, missing: Bool, title: String? = nil, type: V1Wire.CardType? = nil) {
+            self.id = id
+            self.missing = missing
+            self.title = title
+            self.type = type
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListCardLinkTargetsAnswer.Item: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct ListCardLinkTargetsQuery: Codable, Sendable, Hashable {
+        /// A card ID; repeat for several
+        public var id: [String]?
+
+        public init(id: [String]? = nil) {
+            self.id = id
+        }
+    }
+}
+
+extension V1Wire {
+    public struct ListCardsQuery: Codable, Sendable, Hashable {
+        /// Search text with optional qualifiers: tag:name or #name, type:link, is:fav, is:pinned (cards pinned to the top), is:archived, is:done (links marked done), is:todo (links to read, watch or buy that are not done yet), is:gone (links whose page is gone from the web), site:github.com, folder:"Reading list", like:<cardId> (the cards closest in meaning to that card), mood:"moody brutalist" (images by mood), price:<100 (also >, <=, >= and =; only links with a price match), text:"total due" (only the words Teak read in images, video thumbnails, link previews and scanned PDFs) and "quoted phrases". A - before a word, phrase or qualifier leaves those cards out (design -figma, -tag:old; not like: or mood:), uppercase OR matches either side (tag:fonts OR tag:type), and parentheses group: (site:github.com OR site:gitlab.com) -is:archived. Qualifiers combine with the other filters. A `-` binds tightest, then a space, then `OR`; lowercase `or` and a `-` inside a word (`to-do`) are plain text. Several `price:` bounds make a range. Cards tagged `secret` or `hidden` (`isHidden`) are left out of every list unless the search names one of those tags: `q=#secret`, `q=tag:hidden` or `tag=secret` (`-tag:hidden` never shows them, and `tag:hidden OR tag:x` shows them only through the `tag:hidden` side). The plain word `secret` does not show them.
+        public var q: String?
+        /// A card id: only the cards closest to it in meaning, of any type, never the card itself (the same as `like:<id>` in `q`). Other parameters narrow them and `sort` orders them. A malformed id returns `400 INVALID_INPUT`; a card in Trash or not found returns no items with `similarity: "unavailable"`.
+        public var similarTo: String?
+        public var mode: V1Wire.SearchMode?
+        /// A card id; repeat for up to 100. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with `include`: any other parameter returns `400 INVALID_INPUT`.
+        public var id: [String]?
+        public var limit: Int?
+        public var cursor: String?
+        /// Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
+        public var sort: V1Wire.CardSort?
+        public var shuffleSeed: Int?
+        /// Repeat to match any selected card type, for example type=image&type=link.
+        public var type: [V1Wire.CardType]?
+        public var tag: String?
+        public var favorited: Bool?
+        /// Only cards pinned to the top of the library, like `q=is:pinned`. Without a search, the pinned cards come back in their pinned order as one page.
+        public var pinned: Bool?
+        /// List only cards in Trash when true.
+        public var trashed: Bool?
+        /// Only cards in this folder; for a smart folder, the cards its search matches (combined with `q`). An unknown folder returns 404.
+        public var folder: String?
+        /// Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
+        public var archived: V1Wire.ListCardsQuery.Archived?
+        /// Repeat to match any selected value within this filter.
+        public var style: [String]?
+        /// Repeat to match any selected value within this filter.
+        public var hue: [String]?
+        /// Repeat to match any selected value within this filter.
+        public var hex: [String]?
+        public var createdAfter: Double?
+        public var createdBefore: Double?
+        /// When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
+        public var date: String?
+        /// The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
+        public var timeZone: String?
+        /// Comma-separated values: content, metadata, processing
+        public var include: String?
+
+        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, date: String? = nil, timeZone: String? = nil, include: String? = nil) {
+            self.q = q
+            self.similarTo = similarTo
+            self.mode = mode
+            self.id = id
+            self.limit = limit
+            self.cursor = cursor
+            self.sort = sort
+            self.shuffleSeed = shuffleSeed
+            self.type = type
+            self.tag = tag
+            self.favorited = favorited
+            self.pinned = pinned
+            self.trashed = trashed
+            self.folder = folder
+            self.archived = archived
+            self.style = style
+            self.hue = hue
+            self.hex = hex
+            self.createdAfter = createdAfter
+            self.createdBefore = createdBefore
+            self.date = date
+            self.timeZone = timeZone
+            self.include = include
+        }
+    }
+}
+
+extension V1Wire.ListCardsQuery {
+    /// Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
+    public enum Archived: RawRepresentable, Codable, Sendable, Hashable {
+        case exclude
+        case only
+        case include
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.exclude, .only, .include]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "exclude": self = .exclude
+            case "only": self = .only
+            case "include": self = .include
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .exclude: "exclude"
+            case .only: "only"
+            case .include: "include"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct ListFoldersAnswer: Decodable, Sendable {
+        public var items: [V1Wire.Folder]
+
+        public init(items: [V1Wire.Folder]) {
+            self.items = items
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.ListFoldersAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct MergeTagsBody: Encodable, Sendable, Hashable {
+        public var from: String
+        public var into: String
+
+        public init(from: String, into: String) {
+            self.from = from
+            self.into = into
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.MergeTagsBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct PinRequest: Encodable, Sendable, Hashable {
+        public var isPinned: Bool
+
+        public init(isPinned: Bool) {
+            self.isPinned = isPinned
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.PinRequest: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct PrepareMultipartUploadAnswer: Decodable, Sendable {
+        public var sessionId: String
+        public var uploadKey: String
+        public var partSize: Int
+        public var partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl]
+        public var uploadedParts: [Int]
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
+
+        public init(sessionId: String, uploadKey: String, partSize: Int, partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl], uploadedParts: [Int], appUrl: String? = nil, cardId: String? = nil) {
+            self.sessionId = sessionId
+            self.uploadKey = uploadKey
+            self.partSize = partSize
+            self.partUrls = partUrls
+            self.uploadedParts = uploadedParts
+            self.appUrl = appUrl
+            self.cardId = cardId
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.PrepareMultipartUploadAnswer: Encodable {}
+#endif
+
+extension V1Wire.PrepareMultipartUploadAnswer {
+    public struct PartUrl: Decodable, Sendable {
+        public var partNumber: Int
+        public var uploadUrl: String
+
+        public init(partNumber: Int, uploadUrl: String) {
+            self.partNumber = partNumber
+            self.uploadUrl = uploadUrl
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.PrepareMultipartUploadAnswer.PartUrl: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct PrepareMultipartUploadBody: Encodable, Sendable, Hashable {
+        public var fileName: String
+        public var fileSize: Double
+        public var fileLastModified: Double
+        public var fileType: String
+        public var card: V1Wire.UploadCard?
+
+        public init(fileName: String, fileSize: Double, fileLastModified: Double, fileType: String, card: V1Wire.UploadCard? = nil) {
+            self.fileName = fileName
+            self.fileSize = fileSize
+            self.fileLastModified = fileLastModified
+            self.fileType = fileType
+            self.card = card
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.PrepareMultipartUploadBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct RecordCardRevisitedBody: Encodable, Sendable, Hashable {
+        /// False takes back a keep, for Undo
+        public var kept: Bool
+
+        public init(kept: Bool) {
+            self.kept = kept
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.RecordCardRevisitedBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct RecordMultipartPartBody: Encodable, Sendable, Hashable {
+        public var partNumber: Int
+        public var etag: String
+        public var size: Double
+
+        public init(partNumber: Int, etag: String, size: Double) {
+            self.partNumber = partNumber
+            self.etag = etag
+            self.size = size
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.RecordMultipartPartBody: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct RefreshCardAnswer: Decodable, Sendable {
+        public var cardId: String
+        public var requestedAt: Double
+        public var status: String
+
+        public init(cardId: String, requestedAt: Double, status: String) {
+            self.cardId = cardId
+            self.requestedAt = requestedAt
+            self.status = status
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.RefreshCardAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct RenameTagBody: Encodable, Sendable, Hashable {
+        public var from: String
+        public var to: String
+
+        public init(from: String, to: String) {
+            self.from = from
+            self.to = to
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.RenameTagBody: Decodable {}
+#endif
+
+extension V1Wire {
+    /// With `q`: how the search found cards. `keyword` when meaning search was not used: `mode=keyword`, no words to search by meaning, or the meaning service was slow, down or rate-limited.
+    public enum SearchMode: RawRepresentable, Codable, Sendable, Hashable {
+        case hybrid
+        case keyword
+        case semantic
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.hybrid, .keyword, .semantic]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "hybrid": self = .hybrid
+            case "keyword": self = .keyword
+            case "semantic": self = .semantic
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .hybrid: "hybrid"
+            case .keyword: "keyword"
+            case .semantic: "semantic"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    /// With `q` or `date`: how Teak read the search, ready to show as filters.
+    public struct SearchUnderstood: Decodable, Sendable {
+        /// The words left to search for
+        public var words: [String]
+        /// The quoted phrases, without their quotes
+        public var phrases: [String]
+        public var filters: [V1Wire.SearchUnderstood.Filter]
+        public var date: V1Wire.SearchUnderstood.Date?
+
+        public init(words: [String], phrases: [String], filters: [V1Wire.SearchUnderstood.Filter], date: V1Wire.SearchUnderstood.Date? = nil) {
+            self.words = words
+            self.phrases = phrases
+            self.filters = filters
+            self.date = date
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.SearchUnderstood: Encodable {}
+#endif
+
+extension V1Wire.SearchUnderstood {
+    public struct Date: Decodable, Sendable {
+        /// The words it was read from, such as `last week`
+        public var words: String
+        /// The date in English, such as `Last Week` or `Jun 2024`
+        public var label: String
+        public var start: Double
+        public var end: Double
+
+        public init(words: String, label: String, start: Double, end: Double) {
+            self.words = words
+            self.label = label
+            self.start = start
+            self.end = end
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.SearchUnderstood.Date: Encodable {}
+#endif
+
+extension V1Wire.SearchUnderstood {
+    public struct Filter: Decodable, Sendable {
+        /// What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
+        public var key: String
+        public var value: String
+        /// The filter as `q` writes it, such as `-tag:old`
+        public var query: String
+        /// The filter leaves these cards out
+        public var excluded: Bool?
+
+        public init(key: String, value: String, query: String, excluded: Bool? = nil) {
+            self.key = key
+            self.value = value
+            self.query = query
+            self.excluded = excluded
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.SearchUnderstood.Filter: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct SetCardFoldersAnswer: Decodable, Sendable {
+        public var folderIds: [String]
+
+        public init(folderIds: [String]) {
+            self.folderIds = folderIds
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.SetCardFoldersAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct SetCardFoldersBody: Encodable, Sendable, Hashable {
+        public var folderIds: [String]
+
+        public init(folderIds: [String]) {
+            self.folderIds = folderIds
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.SetCardFoldersBody: Decodable {}
+#endif
+
+extension V1Wire {
+    /// With `similarTo`, `like:` or `mood:`: `pending` while the card is still being read (try again in a moment), `unavailable` for a card in Trash or not found.
+    public enum SimilarityStatus: RawRepresentable, Codable, Sendable, Hashable {
+        case ok
+        case pending
+        case unavailable
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.ok, .pending, .unavailable]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "ok": self = .ok
+            case "pending": self = .pending
+            case "unavailable": self = .unavailable
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .ok: "ok"
+            case .pending: "pending"
+            case .unavailable: "unavailable"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct Size: Decodable, Sendable {
+        public var width: Double
+        public var height: Double
+
+        public init(width: Double, height: Double) {
+            self.width = width
+            self.height = height
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.Size: Encodable {}
+#endif
+
+extension V1Wire {
+    /// A library-wide tag change. It rewrites user and AI tags on every card, including cards in Trash and Archive, matching the tag ignoring case.
+    public struct TagOperation: Decodable, Sendable {
+        public var id: String
+        public var kind: V1Wire.TagOperationKind
+        /// The tag being changed, lowercased.
+        public var from: String
+        /// The new name (rename) or the tag merged into (merge).
+        public var to: String?
+        public var status: V1Wire.TagOperationStatus
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
+        public var total: Double
+        public var processed: Double
+        public var changed: Double
+        public var error: String?
+        public var createdAt: Double
+        public var updatedAt: Double
+        public var completedAt: Double?
+
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
+            self.id = id
+            self.kind = kind
+            self.from = from
+            self.to = to
+            self.status = status
+            self.isProcessing = isProcessing
+            self.total = total
+            self.processed = processed
+            self.changed = changed
+            self.error = error
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.completedAt = completedAt
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.TagOperation: Encodable {}
+#endif
+
+extension V1Wire {
+    public enum TagOperationKind: RawRepresentable, Codable, Sendable, Hashable {
+        case rename
+        case merge
+        case delete
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.rename, .merge, .delete]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "rename": self = .rename
+            case "merge": self = .merge
+            case "delete": self = .delete
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .rename: "rename"
+            case .merge: "merge"
+            case .delete: "delete"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct TagOperationStarted: Decodable, Sendable {
+        public var id: String
+        public var kind: V1Wire.TagOperationKind
+        /// The tag being changed, lowercased.
+        public var from: String
+        /// The new name (rename) or the tag merged into (merge).
+        public var to: String?
+        public var status: V1Wire.TagOperationStatus
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
+        public var total: Double
+        public var processed: Double
+        public var changed: Double
+        public var error: String?
+        public var createdAt: Double
+        public var updatedAt: Double
+        public var completedAt: Double?
+        /// Poll GET /v1/tags/operations/{operationId}.
+        public var operationId: String
+
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
+            self.id = id
+            self.kind = kind
+            self.from = from
+            self.to = to
+            self.status = status
+            self.isProcessing = isProcessing
+            self.total = total
+            self.processed = processed
+            self.changed = changed
+            self.error = error
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.completedAt = completedAt
+            self.operationId = operationId
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.TagOperationStarted: Encodable {}
+#endif
+
+extension V1Wire {
+    public enum TagOperationStatus: RawRepresentable, Codable, Sendable, Hashable {
+        case running
+        case completed
+        case failed
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.running, .completed, .failed]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "running": self = .running
+            case "completed": self = .completed
+            case "failed": self = .failed
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .running: "running"
+            case .completed: "completed"
+            case .failed: "failed"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct TagSummary: Decodable, Sendable {
+        public var count: Double
+        public var name: String
+
+        public init(count: Double, name: String) {
+            self.count = count
+            self.name = name
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.TagSummary: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct TagsResponse: Decodable, Sendable {
+        /// False when a very large library reached the listing's read limit and some tags or counts are missing.
+        public var isComplete: Bool
+        /// Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.
+        public var items: [V1Wire.TagSummary]
+        /// The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them.
+        public var recent: [String]?
+
+        public init(isComplete: Bool, items: [V1Wire.TagSummary], recent: [String]? = nil) {
+            self.isComplete = isComplete
+            self.items = items
+            self.recent = recent
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.TagsResponse: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct UpdateCardRequest: Encodable, Sendable, Hashable {
+        /// Replacement card content. Text-card Markdown is preserved exactly and is limited to 512 KiB measured in UTF-8 bytes.
+        public var content: String?
+        /// Replacement title. Whitespace is trimmed and a longer title is cut to 512 characters. Null or a blank string clears it.
+        public var metadataTitle: V1Wire.Clearable<String>?
+        /// True archives the card (hides it from the library without deleting it); false returns it to the library.
+        public var isArchived: Bool?
+        /// Replaces the card's folders with these folder ids (at most 50). An empty list takes it out of every folder.
+        public var folderIds: [String]?
+        public var notes: V1Wire.Clearable<String>?
+        /// AI tags to remove from the card. Tags Teak didn't add are ignored.
+        public var removeAiTags: [String]?
+        /// Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to 12 colors.
+        public var addColors: [String]?
+        /// Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.
+        public var removeColors: [String]?
+        /// Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.
+        public var tasks: [V1Wire.UpdateCardRequest.Task]?
+        /// Replaces the card's own tags.
+        public var tags: [String]?
+        public var url: String?
+
+        public init(content: String? = nil, metadataTitle: V1Wire.Clearable<String>? = nil, isArchived: Bool? = nil, folderIds: [String]? = nil, notes: V1Wire.Clearable<String>? = nil, removeAiTags: [String]? = nil, addColors: [String]? = nil, removeColors: [String]? = nil, tasks: [V1Wire.UpdateCardRequest.Task]? = nil, tags: [String]? = nil, url: String? = nil) {
+            self.content = content
+            self.metadataTitle = metadataTitle
+            self.isArchived = isArchived
+            self.folderIds = folderIds
+            self.notes = notes
+            self.removeAiTags = removeAiTags
+            self.addColors = addColors
+            self.removeColors = removeColors
+            self.tasks = tasks
+            self.tags = tags
+            self.url = url
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case content
+            case metadataTitle
+            case isArchived
+            case folderIds
+            case notes
+            case removeAiTags
+            case addColors
+            case removeColors
+            case tasks
+            case tags
+            case url
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.UpdateCardRequest: Decodable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.content = try container.decodeIfPresent(String.self, forKey: .content)
+        self.metadataTitle = try container.contains(.metadataTitle) ? container.decode(V1Wire.Clearable<String>.self, forKey: .metadataTitle) : nil
+        self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived)
+        self.folderIds = try container.decodeIfPresent([String].self, forKey: .folderIds)
+        self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
+        self.removeAiTags = try container.decodeIfPresent([String].self, forKey: .removeAiTags)
+        self.addColors = try container.decodeIfPresent([String].self, forKey: .addColors)
+        self.removeColors = try container.decodeIfPresent([String].self, forKey: .removeColors)
+        self.tasks = try container.decodeIfPresent([V1Wire.UpdateCardRequest.Task].self, forKey: .tasks)
+        self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
+        self.url = try container.decodeIfPresent(String.self, forKey: .url)
+    }
+}
+#endif
+
+extension V1Wire.UpdateCardRequest {
+    public struct Task: Encodable, Sendable, Hashable {
+        /// True ticks the task; false unticks it.
+        public var checked: Bool
+        public var line: Int?
+        /// The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared.
+        public var text: String
+
+        public init(checked: Bool, line: Int? = nil, text: String) {
+            self.checked = checked
+            self.line = line
+            self.text = text
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.UpdateCardRequest.Task: Decodable {}
+#endif
+
+extension V1Wire {
+    public struct UpdateMeAnswer: Decodable, Sendable {
+        /// A language code Teak offers, such as `de` or `pt-BR`
+        public var locale: String
+
+        public init(locale: String) {
+            self.locale = locale
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.UpdateMeAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct UpdateMeBody: Encodable, Sendable, Hashable {
+        /// A language code Teak offers, such as `de` or `pt-BR`
+        public var locale: String
+
+        public init(locale: String) {
+            self.locale = locale
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.UpdateMeBody: Decodable {}
+#endif
+
+extension V1Wire {
+    /// The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough.
+    public struct UploadCard: Encodable, Sendable, Hashable {
+        /// Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.
+        public var saveId: String?
+        public var cardType: String?
+        public var content: String?
+        public var notes: V1Wire.Clearable<String>?
+        public var tags: [String]?
+        public var fileFacts: JSONValue?
+
+        public init(saveId: String? = nil, cardType: String? = nil, content: String? = nil, notes: V1Wire.Clearable<String>? = nil, tags: [String]? = nil, fileFacts: JSONValue? = nil) {
+            self.saveId = saveId
+            self.cardType = cardType
+            self.content = content
+            self.notes = notes
+            self.tags = tags
+            self.fileFacts = fileFacts
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case saveId
+            case cardType
+            case content
+            case notes
+            case tags
+            case fileFacts
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.UploadCard: Decodable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.saveId = try container.decodeIfPresent(String.self, forKey: .saveId)
+        self.cardType = try container.decodeIfPresent(String.self, forKey: .cardType)
+        self.content = try container.decodeIfPresent(String.self, forKey: .content)
+        self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
+        self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
+        self.fileFacts = try container.decodeIfPresent(JSONValue.self, forKey: .fileFacts)
+    }
+}
+#endif
+
+extension V1Wire {
+    public struct VideoScrub: Decodable, Sendable {
+        public var url: String
+        public var frames: Double
+        public var frameWidth: Double
+        public var frameHeight: Double
+
+        public init(url: String, frames: Double, frameWidth: Double, frameHeight: Double) {
+            self.url = url
+            self.frames = frames
+            self.frameWidth = frameWidth
+            self.frameHeight = frameHeight
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.VideoScrub: Encodable {}
+#endif
+
+extension V1Wire.ListCardsQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.q { items.append(QueryItem("q", value)) }
+        if let value = self.similarTo { items.append(QueryItem("similarTo", value)) }
+        if let value = self.mode { items.append(QueryItem("mode", value.rawValue)) }
+        if let value = self.id { items += value.map { QueryItem("id", $0) } }
+        if let value = self.limit { items.append(QueryItem("limit", String(value))) }
+        if let value = self.cursor { items.append(QueryItem("cursor", value)) }
+        if let value = self.sort { items.append(QueryItem("sort", value.rawValue)) }
+        if let value = self.shuffleSeed { items.append(QueryItem("shuffleSeed", String(value))) }
+        if let value = self.type { items += value.map { QueryItem("type", $0.rawValue) } }
+        if let value = self.tag { items.append(QueryItem("tag", value)) }
+        if let value = self.favorited { items.append(QueryItem("favorited", (value ? "true" : "false"))) }
+        if let value = self.pinned { items.append(QueryItem("pinned", (value ? "true" : "false"))) }
+        if let value = self.trashed { items.append(QueryItem("trashed", (value ? "true" : "false"))) }
+        if let value = self.folder { items.append(QueryItem("folder", value)) }
+        if let value = self.archived { items.append(QueryItem("archived", value.rawValue)) }
+        if let value = self.style { items += value.map { QueryItem("style", $0) } }
+        if let value = self.hue { items += value.map { QueryItem("hue", $0) } }
+        if let value = self.hex { items += value.map { QueryItem("hex", $0) } }
+        if let value = self.createdAfter { items.append(QueryItem("createdAfter", V1Wire.queryNumber(value))) }
+        if let value = self.createdBefore { items.append(QueryItem("createdBefore", V1Wire.queryNumber(value))) }
+        if let value = self.date { items.append(QueryItem("date", value)) }
+        if let value = self.timeZone { items.append(QueryItem("timeZone", value)) }
+        if let value = self.include { items.append(QueryItem("include", value)) }
+        return items
+    }
+}
+
+extension V1Wire.FindDuplicateCardQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        items.append(QueryItem("url", self.url))
+        return items
+    }
+}
+
+extension V1Wire.GetCardQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.includeTrashed { items.append(QueryItem("includeTrashed", (value ? "true" : "false"))) }
+        return items
+    }
+}
+
+extension V1Wire.DeleteCardQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.permanent { items.append(QueryItem("permanent", (value ? "true" : "false"))) }
+        return items
+    }
+}
+
+extension V1Wire.GetHiddenCardsQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.view { items.append(QueryItem("view", value.rawValue)) }
+        if let value = self.folder { items.append(QueryItem("folder", value)) }
+        return items
+    }
+}
+
+extension V1Wire.ListCardLinkSuggestionsQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.q { items.append(QueryItem("q", value)) }
+        if let value = self.exclude { items.append(QueryItem("exclude", value)) }
+        return items
+    }
+}
+
+extension V1Wire.ListCardLinkTargetsQuery: V1Wire.Query {
+    public var items: [V1Wire.QueryItem] {
+        typealias QueryItem = V1Wire.QueryItem
+        var items: [QueryItem] = []
+        if let value = self.id { items += value.map { QueryItem("id", $0) } }
+        return items
+    }
+}
+
+#if DEBUG
+// What the app doesn't call, for the tests that read every operation's samples.
+
+extension V1Wire {
+    /// What every `/v1` operation has, whatever its body and answer.
+    public protocol AnyOperation: Sendable {
+        /// The OpenAPI `operationId`.
+        var id: String { get }
+        /// Reads JSON as the answer and writes it back.
+        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data
+        /// Reads JSON as the body and writes it back.
+        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data
+    }
+}
+
+extension V1Wire.Operation: V1Wire.AnyOperation {
+    public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {
+        try Self.rewrite(Answer.self, data, decoder, encoder)
+    }
+
+    public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {
+        try Self.rewrite(Body.self, data, decoder, encoder)
+    }
+
+    /// A release only reads answers and only writes bodies; debug builds do both with either.
+    private static func rewrite(_ type: Any.Type, _ data: Data, _ decoder: JSONDecoder, _ encoder: JSONEncoder) throws -> Data {
+        guard let type = type as? any Codable.Type else { throw CocoaError(.coderInvalidValue) }
+        return try encoder.encode(decoder.decode(type, from: data))
+    }
+}
+
+extension V1Wire {
+    public struct ApiError: Codable, Sendable, Hashable {
+        public var code: V1Wire.ErrorCode
+        public var error: String
+        public var retryAt: Double?
+
+        public init(code: V1Wire.ErrorCode, error: String, retryAt: Double? = nil) {
+            self.code = code
+            self.error = error
+            self.retryAt = retryAt
+        }
+    }
+}
+
+extension V1Wire {
+    public struct CancelExportAnswer: Decodable, Sendable {
+        public var canceled: Bool
+
+        public init(canceled: Bool) {
+            self.canceled = canceled
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CancelExportAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct CancelImportAnswer: Decodable, Sendable {
+        public var canceled: Bool
+
+        public init(canceled: Bool) {
+            self.canceled = canceled
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CancelImportAnswer: Encodable {}
+#endif
+
+extension V1Wire {
+    public struct CardChangesResponse: Decodable, Sendable {
+        /// Cards moved to Trash or permanently deleted since `since`. Permanent deletions are reported for 90 days.
+        public var deletedIds: [String]
+        public var items: [V1Wire.Card]
+        public var pageInfo: V1Wire.CardPageInfo
+
+        public init(deletedIds: [String], items: [V1Wire.Card], pageInfo: V1Wire.CardPageInfo) {
+            self.deletedIds = deletedIds
+            self.items = items
+            self.pageInfo = pageInfo
+        }
+    }
+}
+#if DEBUG
+extension V1Wire.CardChangesResponse: Encodable {}
+#endif
+
+extension V1Wire {
+    /// document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+    public enum CardContentKind: RawRepresentable, Codable, Sendable, Hashable {
+        case document
+        case transcript
+        case content
+        case article
+        /// A value this version of the app doesn't know yet.
+        case unknown(String)
+
+        /// Every value this version of the app knows, in the schema's order.
+        public static let known: [Self] = [.document, .transcript, .content, .article]
+
+        public init(rawValue: String) {
+            switch rawValue {
+            case "document": self = .document
+            case "transcript": self = .transcript
+            case "content": self = .content
+            case "article": self = .article
+            default: self = .unknown(rawValue)
+            }
+        }
+
+        public var rawValue: String {
+            switch self {
+            case .document: "document"
+            case .transcript: "transcript"
+            case .content: "content"
+            case .article: "article"
+            case let .unknown(value): value
+            }
+        }
+    }
+}
+
+extension V1Wire {
+    public struct CheckCardLinkAnswer: Decodable, Sendable {
         public var target: V1Wire.CheckCardLinkAnswer.Target
         public var url: String?
         /// What the check found; `cached_` ones reused a recent check
@@ -1801,6 +3926,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CheckCardLinkAnswer: Encodable {}
+#endif
 
 extension V1Wire.CheckCardLinkAnswer {
     /// What the check found; `cached_` ones reused a recent check
@@ -1872,39 +4000,7 @@ extension V1Wire.CheckCardLinkAnswer {
 }
 
 extension V1Wire {
-    public struct Color: Codable, Sendable, Hashable {
-        public var hex: String
-        public var name: String?
-
-        public init(hex: String, name: String? = nil) {
-            self.hex = hex
-            self.name = name
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CompleteMultipartUploadAnswer: Codable, Sendable, Hashable {
-        /// The file's key, for createCard
-        public var uploadKey: String
-        public var etag: String
-        public var size: Double
-        public var appUrl: String?
-        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
-        public var cardId: String?
-
-        public init(uploadKey: String, etag: String, size: Double, appUrl: String? = nil, cardId: String? = nil) {
-            self.uploadKey = uploadKey
-            self.etag = etag
-            self.size = size
-            self.appUrl = appUrl
-            self.cardId = cardId
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CreateApiKeyAnswer: Codable, Sendable, Hashable {
+    public struct CreateApiKeyAnswer: Decodable, Sendable {
         public var id: String
         public var name: String
         public var keyPrefix: String
@@ -1924,9 +4020,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateApiKeyAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateApiKeyBody: Codable, Sendable, Hashable {
+    public struct CreateApiKeyBody: Encodable, Sendable, Hashable {
         public var name: String?
 
         public init(name: String? = nil) {
@@ -1934,9 +4033,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateApiKeyBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateBillingPortalAnswer: Codable, Sendable, Hashable {
+    public struct CreateBillingPortalAnswer: Decodable, Sendable {
         public var url: String
 
         public init(url: String) {
@@ -1944,179 +4046,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateBillingPortalAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateCardRequest: Codable, Sendable, Hashable {
-        public var cardType: String?
-        /// Card content. For text cards this is canonical raw Markdown, preserved exactly, with a maximum of 512 KiB measured in UTF-8 bytes.
-        public var content: String?
-        /// ETag returned by the completed upload PUT. Include it when creating an uploaded-file card so Teak can verify the exact stored object.
-        public var fileEtag: String?
-        public var fileFacts: JSONValue?
-        public var fileKey: String?
-        public var fileName: String?
-        public var fileSize: Double?
-        public var mimeType: String?
-        public var notes: V1Wire.Clearable<String>?
-        /// From POST /v1/page-snapshots/upload: the page as the browser showed it, gzipped, which becomes the link's saved copy instead of the page Teak fetches. Only for links; a key that isn't one of your snapshot uploads is ignored, and the card is still saved. Not allowed with `fileKey`.
-        public var pageSnapshotKey: String?
-        /// A free label for what saved the card, kept in its metadata. To record the page a card came from, use `sourceUrl`.
-        public var source: String?
-        /// The title of the page in `sourceUrl`. Trimmed, and cut to 300 characters. Needs `sourceUrl`.
-        public var sourceTitle: String?
-        /// The page the card was saved from, such as the page a quote was selected on: an http or https URL of at most 2048 characters. Unlike `url`, it never makes the card a link, and it isn't part of the duplicate check. Not allowed with `fileKey`.
-        public var sourceUrl: String?
-        public var tags: [String]?
-        /// For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.
-        public var trashedDuplicate: V1Wire.CreateCardRequest.TrashedDuplicate?
-        public var url: String?
-
-        public init(cardType: String? = nil, content: String? = nil, fileEtag: String? = nil, fileFacts: JSONValue? = nil, fileKey: String? = nil, fileName: String? = nil, fileSize: Double? = nil, mimeType: String? = nil, notes: V1Wire.Clearable<String>? = nil, pageSnapshotKey: String? = nil, source: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String]? = nil, trashedDuplicate: V1Wire.CreateCardRequest.TrashedDuplicate? = nil, url: String? = nil) {
-            self.cardType = cardType
-            self.content = content
-            self.fileEtag = fileEtag
-            self.fileFacts = fileFacts
-            self.fileKey = fileKey
-            self.fileName = fileName
-            self.fileSize = fileSize
-            self.mimeType = mimeType
-            self.notes = notes
-            self.pageSnapshotKey = pageSnapshotKey
-            self.source = source
-            self.sourceTitle = sourceTitle
-            self.sourceUrl = sourceUrl
-            self.tags = tags
-            self.trashedDuplicate = trashedDuplicate
-            self.url = url
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case cardType
-            case content
-            case fileEtag
-            case fileFacts
-            case fileKey
-            case fileName
-            case fileSize
-            case mimeType
-            case notes
-            case pageSnapshotKey
-            case source
-            case sourceTitle
-            case sourceUrl
-            case tags
-            case trashedDuplicate
-            case url
-        }
-
-        public init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.cardType = try container.decodeIfPresent(String.self, forKey: .cardType)
-            self.content = try container.decodeIfPresent(String.self, forKey: .content)
-            self.fileEtag = try container.decodeIfPresent(String.self, forKey: .fileEtag)
-            self.fileFacts = try container.decodeIfPresent(JSONValue.self, forKey: .fileFacts)
-            self.fileKey = try container.decodeIfPresent(String.self, forKey: .fileKey)
-            self.fileName = try container.decodeIfPresent(String.self, forKey: .fileName)
-            self.fileSize = try container.decodeIfPresent(Double.self, forKey: .fileSize)
-            self.mimeType = try container.decodeIfPresent(String.self, forKey: .mimeType)
-            self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
-            self.pageSnapshotKey = try container.decodeIfPresent(String.self, forKey: .pageSnapshotKey)
-            self.source = try container.decodeIfPresent(String.self, forKey: .source)
-            self.sourceTitle = try container.decodeIfPresent(String.self, forKey: .sourceTitle)
-            self.sourceUrl = try container.decodeIfPresent(String.self, forKey: .sourceUrl)
-            self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
-            self.trashedDuplicate = try container.decodeIfPresent(V1Wire.CreateCardRequest.TrashedDuplicate.self, forKey: .trashedDuplicate)
-            self.url = try container.decodeIfPresent(String.self, forKey: .url)
-        }
-    }
-}
-
-extension V1Wire.CreateCardRequest {
-    /// For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.
-    public enum TrashedDuplicate: RawRepresentable, Codable, Sendable, Hashable {
-        case report
-        case restore
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.report, .restore]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "report": self = .report
-            case "restore": self = .restore
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .report: "report"
-            case .restore: "restore"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CreateCardResponse: Codable, Sendable, Hashable {
-        public var appUrl: String
-        public var card: V1Wire.Card?
-        public var cardId: String
-        /// Present and true when the link was already in Teak: no card was made, and the card that has it moved to the top of `sort=newest` (its `savedAt` is now). `cardId` and `card` are that card. Tags, notes and content sent with the save were not applied; PATCH /v1/cards/{cardId} to add them.
-        public var resaved: Bool?
-        /// `created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.
-        public var status: V1Wire.CreateCardResponse.Status
-        /// Present and true when the re-saved card was archived; it is back in the library.
-        public var wasArchived: Bool?
-        /// Present and true with `trashedDuplicate: restore` when the link's card came back from Trash.
-        public var wasTrashed: Bool?
-
-        public init(appUrl: String, card: V1Wire.Card? = nil, cardId: String, resaved: Bool? = nil, status: V1Wire.CreateCardResponse.Status, wasArchived: Bool? = nil, wasTrashed: Bool? = nil) {
-            self.appUrl = appUrl
-            self.card = card
-            self.cardId = cardId
-            self.resaved = resaved
-            self.status = status
-            self.wasArchived = wasArchived
-            self.wasTrashed = wasTrashed
-        }
-    }
-}
-
-extension V1Wire.CreateCardResponse {
-    /// `created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.
-    public enum Status: RawRepresentable, Codable, Sendable, Hashable {
-        case created
-        case inTrash
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.created, .inTrash]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "created": self = .created
-            case "inTrash": self = .inTrash
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .created: "created"
-            case .inTrash: "inTrash"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CreateCheckoutAnswer: Codable, Sendable, Hashable {
+    public struct CreateCheckoutAnswer: Decodable, Sendable {
         public var url: String
 
         public init(url: String) {
@@ -2124,9 +4059,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateCheckoutAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateCheckoutBody: Codable, Sendable, Hashable {
+    public struct CreateCheckoutBody: Encodable, Sendable, Hashable {
         public var productId: String
 
         public init(productId: String) {
@@ -2134,9 +4072,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateCheckoutBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateImportAnswer: Codable, Sendable, Hashable {
+    public struct CreateImportAnswer: Decodable, Sendable {
         public var id: String
         public var partSize: Int
         public var parts: [V1Wire.ImportPart]
@@ -2150,9 +4091,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateImportAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateImportBody: Codable, Sendable, Hashable {
+    public struct CreateImportBody: Encodable, Sendable, Hashable {
         public var fileName: String
         public var fileSize: Double
         public var fileLastModified: Double
@@ -2166,9 +4110,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateImportBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct CreatePageSnapshotUploadRequest: Codable, Sendable, Hashable {
+    public struct CreatePageSnapshotUploadRequest: Encodable, Sendable, Hashable {
         public var bytes: Int
 
         public init(bytes: Int) {
@@ -2176,9 +4123,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreatePageSnapshotUploadRequest: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateThumbnailUploadBody: Codable, Sendable, Hashable {
+    public struct CreateThumbnailUploadBody: Encodable, Sendable, Hashable {
         public var fileSize: Double
         /// JPEG, PNG, WebP, GIF (its first frame) or AVIF. SVG and HEIC are refused.
         public var mimeType: String
@@ -2189,133 +4139,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.CreateThumbnailUploadBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct CreateUploadRequest: Codable, Sendable, Hashable {
-        public var fileName: String
-        public var fileSize: Double
-        public var mimeType: String
-        public var card: V1Wire.UploadCard?
-
-        public init(fileName: String, fileSize: Double, mimeType: String, card: V1Wire.UploadCard? = nil) {
-            self.fileName = fileName
-            self.fileSize = fileSize
-            self.mimeType = mimeType
-            self.card = card
-        }
-    }
-}
-
-extension V1Wire {
-    public struct CreateUploadResponse: Codable, Sendable, Hashable {
-        public var expiresIn: Double
-        public var fileKey: String
-        public var maxFileSize: Double
-        public var method: String
-        public var uploadUrl: String
-        public var appUrl: String?
-        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
-        public var cardId: String?
-
-        public init(expiresIn: Double, fileKey: String, maxFileSize: Double, method: String, uploadUrl: String, appUrl: String? = nil, cardId: String? = nil) {
-            self.expiresIn = expiresIn
-            self.fileKey = fileKey
-            self.maxFileSize = maxFileSize
-            self.method = method
-            self.uploadUrl = uploadUrl
-            self.appUrl = appUrl
-            self.cardId = cardId
-        }
-    }
-}
-
-extension V1Wire {
-    public struct DealRevisitDeckAnswer: Codable, Sendable, Hashable {
-        public var items: [V1Wire.CardListItem]
-        /// Whether the view has cards left to deal after these
-        public var hasMore: Bool
-
-        public init(items: [V1Wire.CardListItem], hasMore: Bool) {
-            self.items = items
-            self.hasMore = hasMore
-        }
-    }
-}
-
-extension V1Wire {
-    public struct DealRevisitDeckBody: Codable, Sendable, Hashable {
-        /// The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
-        public var q: String?
-        /// Card types to match; any of them
-        public var type: [V1Wire.CardType]?
-        /// Only favorites when true
-        public var favorited: Bool?
-        /// Visual styles; any of them
-        public var style: [String]?
-        /// Color hues; any of them
-        public var hue: [String]?
-        /// Colors by hex; any of them
-        public var hex: [String]?
-        public var savedFrom: Double?
-        public var savedTo: Double?
-        /// A folder ID: only its cards
-        public var folder: String?
-        /// With a smart `folder`: the folder's search as the grid has it, combined with `q`
-        public var folderQuery: String?
-        /// Only cards with this tag
-        public var tag: String?
-        /// How `q` finds cards, as on `listCards`
-        public var mode: V1Wire.SearchMode?
-        /// The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
-        public var timeZone: String?
-        /// Card IDs this app has shown already, so a keep still on its way isn't dealt again
-        public var seen: [String]?
-        /// Deal the view again from the start, kept cards included
-        public var startOver: Bool?
-
-        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, timeZone: String? = nil, seen: [String]? = nil, startOver: Bool? = nil) {
-            self.q = q
-            self.type = type
-            self.favorited = favorited
-            self.style = style
-            self.hue = hue
-            self.hex = hex
-            self.savedFrom = savedFrom
-            self.savedTo = savedTo
-            self.folder = folder
-            self.folderQuery = folderQuery
-            self.tag = tag
-            self.mode = mode
-            self.timeZone = timeZone
-            self.seen = seen
-            self.startOver = startOver
-        }
-    }
-}
-
-extension V1Wire {
-    public struct DeleteCardQuery: Codable, Sendable, Hashable {
-        /// Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash.
-        public var permanent: Bool?
-
-        public init(permanent: Bool? = nil) {
-            self.permanent = permanent
-        }
-    }
-}
-
-extension V1Wire {
-    public struct DeleteTagBody: Codable, Sendable, Hashable {
-        public var tag: String
-
-        public init(tag: String) {
-            self.tag = tag
-        }
-    }
-}
-
-extension V1Wire {
-    public struct DiscoveryResponse: Codable, Sendable, Hashable {
+    public struct DiscoveryResponse: Decodable, Sendable {
         public var auth: String
         public var endpoints: [String]
         public var mcp: V1Wire.DiscoveryResponse.Mcp
@@ -2329,9 +4158,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.DiscoveryResponse: Encodable {}
+#endif
 
 extension V1Wire.DiscoveryResponse {
-    public struct Mcp: Codable, Sendable, Hashable {
+    public struct Mcp: Decodable, Sendable {
         public var auth: String
         public var endpoint: String
         public var transport: String
@@ -2343,19 +4175,9 @@ extension V1Wire.DiscoveryResponse {
         }
     }
 }
-
-extension V1Wire {
-    public struct EmptyTrashAnswer: Codable, Sendable, Hashable {
-        public var count: Int
-        /// More trashed cards than one count reads
-        public var more: Bool
-
-        public init(count: Int, more: Bool) {
-            self.count = count
-            self.more = more
-        }
-    }
-}
+#if DEBUG
+extension V1Wire.DiscoveryResponse.Mcp: Encodable {}
+#endif
 
 extension V1Wire {
     /// Why the API refused a request. A client keeps a code it doesn't know rather than fail, so new codes can be added.
@@ -2483,7 +4305,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ExportJob: Codable, Sendable, Hashable {
+    public struct ExportJob: Decodable, Sendable {
         public var id: String
         public var status: V1Wire.ExportJob.Status
         /// True while Teak is still working on this, so reading it again can bring something new.
@@ -2521,6 +4343,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ExportJob: Encodable {}
+#endif
 
 extension V1Wire.ExportJob {
     public enum Stage: RawRepresentable, Codable, Sendable, Hashable {
@@ -2591,223 +4416,8 @@ extension V1Wire.ExportJob {
 }
 
 extension V1Wire {
-    public struct FavoriteRequest: Codable, Sendable, Hashable {
-        public var isFavorited: Bool
-
-        public init(isFavorited: Bool) {
-            self.isFavorited = isFavorited
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FindDuplicateCardAnswer: Codable, Sendable, Hashable {
-        public var cardId: String?
-
-        public init(cardId: String? = nil) {
-            self.cardId = cardId
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FindDuplicateCardQuery: Codable, Sendable, Hashable {
-        public var url: String
-
-        public init(url: String) {
-            self.url = url
-        }
-    }
-}
-
-extension V1Wire {
-    public struct Folder: Codable, Sendable, Hashable {
-        public var id: String
-        public var name: String
-        public var color: V1Wire.FolderColor?
-        /// `manual` folders hold the cards put in them; `smart` folders show the cards that match their `query` when listed.
-        public var kind: V1Wire.FolderKind
-        /// A smart folder's search (the same grammar as `q`), written the canonical way; null for a manual folder.
-        public var query: String?
-        /// Cards in a manual folder that are not archived or in Trash; null for a smart folder, whose cards are found when listed.
-        public var cardCount: Double?
-        /// A manual folder's rules; null for a smart folder.
-        public var rules: V1Wire.FolderRules?
-        /// The folder's latest rule run, which saving its rules starts. Follow it with getFolderRuleRun.
-        public var ruleRunId: String?
-        public var createdAt: Double
-        public var updatedAt: Double
-
-        public init(id: String, name: String, color: V1Wire.FolderColor? = nil, kind: V1Wire.FolderKind, query: String? = nil, cardCount: Double? = nil, rules: V1Wire.FolderRules? = nil, ruleRunId: String? = nil, createdAt: Double, updatedAt: Double) {
-            self.id = id
-            self.name = name
-            self.color = color
-            self.kind = kind
-            self.query = query
-            self.cardCount = cardCount
-            self.rules = rules
-            self.ruleRunId = ruleRunId
-            self.createdAt = createdAt
-            self.updatedAt = updatedAt
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FolderCardsRequest: Codable, Sendable, Hashable {
-        public var cardIds: [String]
-
-        public init(cardIds: [String]) {
-            self.cardIds = cardIds
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FolderCardsResult: Codable, Sendable, Hashable {
-        public var updatedIds: [String]
-        /// Cards left unchanged: missing, another account's, or (when adding) already in the most folders a card can be in.
-        public var failedIds: [String]
-        /// Failed cards that are already in 50 folders.
-        public var folderLimitIds: [String]
-
-        public init(updatedIds: [String], failedIds: [String], folderLimitIds: [String]) {
-            self.updatedIds = updatedIds
-            self.failedIds = failedIds
-            self.folderLimitIds = folderLimitIds
-        }
-    }
-}
-
-extension V1Wire {
-    public enum FolderColor: RawRepresentable, Codable, Sendable, Hashable {
-        case gray
-        case red
-        case orange
-        case amber
-        case green
-        case teal
-        case blue
-        case violet
-        case pink
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.gray, .red, .orange, .amber, .green, .teal, .blue, .violet, .pink]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "gray": self = .gray
-            case "red": self = .red
-            case "orange": self = .orange
-            case "amber": self = .amber
-            case "green": self = .green
-            case "teal": self = .teal
-            case "blue": self = .blue
-            case "violet": self = .violet
-            case "pink": self = .pink
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .gray: "gray"
-            case .red: "red"
-            case .orange: "orange"
-            case .amber: "amber"
-            case .green: "green"
-            case .teal: "teal"
-            case .blue: "blue"
-            case .violet: "violet"
-            case .pink: "pink"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FolderCreateRequest: Codable, Sendable, Hashable {
-        public var name: String
-        /// A palette color.
-        public var color: V1Wire.FolderColor?
-        /// `smart` saves a search as a folder and needs `query`. Defaults to `manual`.
-        public var kind: V1Wire.FolderKind?
-        public var query: String?
-        /// Tags every card that joins this manual folder gets, at most 10. An empty array clears them. Up to 50 folders per account can have rules.
-        public var autoTags: [String]?
-        /// A search, with the qualifiers `q` accepts except `like:` and `mood:`, that files matching cards into this manual folder; at most 500 characters, or null to clear it.
-        public var autoFileQuery: V1Wire.Clearable<String>?
-        /// False pauses the auto-file search without clearing it.
-        public var autoFileEnabled: Bool?
-
-        public init(name: String, color: V1Wire.FolderColor? = nil, kind: V1Wire.FolderKind? = nil, query: String? = nil, autoTags: [String]? = nil, autoFileQuery: V1Wire.Clearable<String>? = nil, autoFileEnabled: Bool? = nil) {
-            self.name = name
-            self.color = color
-            self.kind = kind
-            self.query = query
-            self.autoTags = autoTags
-            self.autoFileQuery = autoFileQuery
-            self.autoFileEnabled = autoFileEnabled
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case name
-            case color
-            case kind
-            case query
-            case autoTags
-            case autoFileQuery
-            case autoFileEnabled
-        }
-
-        public init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.name = try container.decode(String.self, forKey: .name)
-            self.color = try container.decodeIfPresent(V1Wire.FolderColor.self, forKey: .color)
-            self.kind = try container.decodeIfPresent(V1Wire.FolderKind.self, forKey: .kind)
-            self.query = try container.decodeIfPresent(String.self, forKey: .query)
-            self.autoTags = try container.decodeIfPresent([String].self, forKey: .autoTags)
-            self.autoFileQuery = try container.contains(.autoFileQuery) ? container.decode(V1Wire.Clearable<String>.self, forKey: .autoFileQuery) : nil
-            self.autoFileEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoFileEnabled)
-        }
-    }
-}
-
-extension V1Wire {
-    /// `manual` folders hold the cards put in them; `smart` folders show the cards that match their `query` when listed.
-    public enum FolderKind: RawRepresentable, Codable, Sendable, Hashable {
-        case manual
-        case smart
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.manual, .smart]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "manual": self = .manual
-            case "smart": self = .smart
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .manual: "manual"
-            case .smart: "smart"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
     /// A pass of a folder's rules over the cards already in the library. It can be undone for 24 hours.
-    public struct FolderRuleRun: Codable, Sendable, Hashable {
+    public struct FolderRuleRun: Decodable, Sendable {
         public var id: String
         public var folderId: String
         public var status: V1Wire.FolderRuleRun.Status
@@ -2834,6 +4444,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.FolderRuleRun: Encodable {}
+#endif
 
 extension V1Wire.FolderRuleRun {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -2873,106 +4486,7 @@ extension V1Wire.FolderRuleRun {
 }
 
 extension V1Wire {
-    public struct FolderRules: Codable, Sendable, Hashable {
-        /// Tags every card that joins the folder gets, however it joins. They stay when the card leaves.
-        public var autoTags: [String]
-        /// A search that files matching cards into the folder once their AI tags are written; null when the folder has none.
-        public var autoFile: V1Wire.FolderRules.AutoFile?
-
-        public init(autoTags: [String], autoFile: V1Wire.FolderRules.AutoFile? = nil) {
-            self.autoTags = autoTags
-            self.autoFile = autoFile
-        }
-    }
-}
-
-extension V1Wire.FolderRules {
-    public struct AutoFile: Codable, Sendable, Hashable {
-        public var query: String
-        public var enabled: Bool
-
-        public init(query: String, enabled: Bool) {
-            self.query = query
-            self.enabled = enabled
-        }
-    }
-}
-
-extension V1Wire {
-    public struct FolderUpdateRequest: Codable, Sendable, Hashable {
-        public var name: String?
-        /// A palette color, or null to clear it.
-        public var color: V1Wire.Clearable<V1Wire.FolderColor>?
-        public var query: String?
-        /// Tags every card that joins this manual folder gets, at most 10. An empty array clears them. Up to 50 folders per account can have rules.
-        public var autoTags: [String]?
-        /// A search, with the qualifiers `q` accepts except `like:` and `mood:`, that files matching cards into this manual folder; at most 500 characters, or null to clear it.
-        public var autoFileQuery: V1Wire.Clearable<String>?
-        /// False pauses the auto-file search without clearing it.
-        public var autoFileEnabled: Bool?
-
-        public init(name: String? = nil, color: V1Wire.Clearable<V1Wire.FolderColor>? = nil, query: String? = nil, autoTags: [String]? = nil, autoFileQuery: V1Wire.Clearable<String>? = nil, autoFileEnabled: Bool? = nil) {
-            self.name = name
-            self.color = color
-            self.query = query
-            self.autoTags = autoTags
-            self.autoFileQuery = autoFileQuery
-            self.autoFileEnabled = autoFileEnabled
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case name
-            case color
-            case query
-            case autoTags
-            case autoFileQuery
-            case autoFileEnabled
-        }
-
-        public init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.name = try container.decodeIfPresent(String.self, forKey: .name)
-            self.color = try container.contains(.color) ? container.decode(V1Wire.Clearable<V1Wire.FolderColor>.self, forKey: .color) : nil
-            self.query = try container.decodeIfPresent(String.self, forKey: .query)
-            self.autoTags = try container.decodeIfPresent([String].self, forKey: .autoTags)
-            self.autoFileQuery = try container.contains(.autoFileQuery) ? container.decode(V1Wire.Clearable<String>.self, forKey: .autoFileQuery) : nil
-            self.autoFileEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoFileEnabled)
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetAuthConfigAnswer: Codable, Sendable, Hashable {
-        public var primary: String
-        public var signupsDisabled: Bool
-        public var accountChangesPaused: Bool
-        public var authKitClientId: String?
-        public var minimumAppVersions: V1Wire.GetAuthConfigAnswer.MinimumAppVersions
-
-        public init(primary: String, signupsDisabled: Bool, accountChangesPaused: Bool, authKitClientId: String? = nil, minimumAppVersions: V1Wire.GetAuthConfigAnswer.MinimumAppVersions) {
-            self.primary = primary
-            self.signupsDisabled = signupsDisabled
-            self.accountChangesPaused = accountChangesPaused
-            self.authKitClientId = authKitClientId
-            self.minimumAppVersions = minimumAppVersions
-        }
-    }
-}
-
-extension V1Wire.GetAuthConfigAnswer {
-    public struct MinimumAppVersions: Codable, Sendable, Hashable {
-        public var android: String
-        public var apple: String
-
-        public init(android: String, apple: String) {
-            self.android = android
-            self.apple = apple
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetBillingAnswer: Codable, Sendable, Hashable {
+    public struct GetBillingAnswer: Decodable, Sendable {
         public var enabled: Bool
         public var subscription: V1Wire.GetBillingAnswer.Subscription?
 
@@ -2982,9 +4496,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetBillingAnswer: Encodable {}
+#endif
 
 extension V1Wire.GetBillingAnswer {
-    public struct Subscription: Codable, Sendable, Hashable {
+    public struct Subscription: Decodable, Sendable {
         /// When a cancelled Pro plan stops (ISO 8601); null while it renews
         public var endsAt: String?
 
@@ -2993,9 +4510,12 @@ extension V1Wire.GetBillingAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetBillingAnswer.Subscription: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetCardContentAnswer: Codable, Sendable, Hashable {
+    public struct GetCardContentAnswer: Decodable, Sendable {
         public var cardId: String
         /// document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
         public var kind: V1Wire.CardContentKind
@@ -3013,6 +4533,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetCardContentAnswer: Encodable {}
+#endif
 
 extension V1Wire {
     public struct GetCardContentQuery: Codable, Sendable, Hashable {
@@ -3026,7 +4549,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct GetCardFileUrlAnswer: Codable, Sendable, Hashable {
+    public struct GetCardFileUrlAnswer: Decodable, Sendable {
         public var url: String?
 
         public init(url: String? = nil) {
@@ -3034,9 +4557,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetCardFileUrlAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetCardLinkCheckAnswer: Codable, Sendable, Hashable {
+    public struct GetCardLinkCheckAnswer: Decodable, Sendable {
         public var check: V1Wire.GetCardLinkCheckAnswer.Check?
 
         public init(check: V1Wire.GetCardLinkCheckAnswer.Check? = nil) {
@@ -3044,9 +4570,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetCardLinkCheckAnswer: Encodable {}
+#endif
 
 extension V1Wire.GetCardLinkCheckAnswer {
-    public struct Check: Codable, Sendable, Hashable {
+    public struct Check: Decodable, Sendable {
         public var checkedAt: Double
         public var outcome: String
 
@@ -3056,20 +4585,12 @@ extension V1Wire.GetCardLinkCheckAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetCardLinkCheckAnswer.Check: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetCardQuery: Codable, Sendable, Hashable {
-        /// Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404.
-        public var includeTrashed: Bool?
-
-        public init(includeTrashed: Bool? = nil) {
-            self.includeTrashed = includeTrashed
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetCardSimilarSummaryAnswer: Codable, Sendable, Hashable {
+    public struct GetCardSimilarSummaryAnswer: Decodable, Sendable {
         public var status: V1Wire.SimilarityStatus
         /// True while Teak is still working on this, so reading it again can bring something new.
         public var isProcessing: Bool?
@@ -3082,9 +4603,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetCardSimilarSummaryAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetEmailSavingAnswer: Codable, Sendable, Hashable {
+    public struct GetEmailSavingAnswer: Decodable, Sendable {
         public var address: String
         public var enabled: Bool
         public var lastReceivedAt: Double?
@@ -3100,9 +4624,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetEmailSavingAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetExportDownloadUrlAnswer: Codable, Sendable, Hashable {
+    public struct GetExportDownloadUrlAnswer: Decodable, Sendable {
         public var url: String
         public var expiresInSeconds: Double?
 
@@ -3112,69 +4639,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetExportDownloadUrlAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetHiddenCardsAnswer: Codable, Sendable, Hashable {
-        /// Whether the empty view hides cards, such as archived ones
-        public var hidden: Bool
-
-        public init(hidden: Bool) {
-            self.hidden = hidden
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetHiddenCardsQuery: Codable, Sendable, Hashable {
-        /// all, favorites, archive or trash
-        public var view: V1Wire.GetHiddenCardsQuery.View?
-        /// A folder ID
-        public var folder: String?
-
-        public init(view: V1Wire.GetHiddenCardsQuery.View? = nil, folder: String? = nil) {
-            self.view = view
-            self.folder = folder
-        }
-    }
-}
-
-extension V1Wire.GetHiddenCardsQuery {
-    /// all, favorites, archive or trash
-    public enum View: RawRepresentable, Codable, Sendable, Hashable {
-        case all
-        case favorites
-        case archive
-        case trash
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.all, .favorites, .archive, .trash]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "all": self = .all
-            case "favorites": self = .favorites
-            case "archive": self = .archive
-            case "trash": self = .trash
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .all: "all"
-            case .favorites: "favorites"
-            case .archive: "archive"
-            case .trash: "trash"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetImportReportUrlAnswer: Codable, Sendable, Hashable {
+    public struct GetImportReportUrlAnswer: Decodable, Sendable {
         public var url: String
         public var expiresInSeconds: Double?
 
@@ -3184,9 +4654,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetImportReportUrlAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetLatestExportAnswer: Codable, Sendable, Hashable {
+    public struct GetLatestExportAnswer: Decodable, Sendable {
         public var job: V1Wire.ExportJob?
         public var canStartNew: Bool
         /// When the next export can start, or null if one can start now
@@ -3199,9 +4672,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetLatestExportAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct GetLatestImportAnswer: Codable, Sendable, Hashable {
+    public struct GetLatestImportAnswer: Decodable, Sendable {
         public var `import`: V1Wire.GetLatestImportAnswer.Import?
 
         public init(`import`: V1Wire.GetLatestImportAnswer.Import? = nil) {
@@ -3209,9 +4685,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetLatestImportAnswer: Encodable {}
+#endif
 
 extension V1Wire.GetLatestImportAnswer {
-    public struct Import: Codable, Sendable, Hashable {
+    public struct Import: Decodable, Sendable {
         public var id: String
         public var mode: V1Wire.ImportMode
         public var status: V1Wire.GetLatestImportAnswer.Import.Status
@@ -3256,6 +4735,9 @@ extension V1Wire.GetLatestImportAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetLatestImportAnswer.Import: Encodable {}
+#endif
 
 extension V1Wire.GetLatestImportAnswer.Import {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -3301,7 +4783,7 @@ extension V1Wire.GetLatestImportAnswer.Import {
 }
 
 extension V1Wire {
-    public struct GetLinkPasteAnswer: Codable, Sendable, Hashable {
+    public struct GetLinkPasteAnswer: Decodable, Sendable {
         public var status: V1Wire.GetLinkPasteAnswer.Status
         /// True while Teak is still working on this, so reading it again can bring something new.
         public var isProcessing: Bool?
@@ -3326,6 +4808,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetLinkPasteAnswer: Encodable {}
+#endif
 
 extension V1Wire.GetLinkPasteAnswer {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -3362,133 +4847,7 @@ extension V1Wire.GetLinkPasteAnswer {
 }
 
 extension V1Wire {
-    public struct GetMeAnswer: Codable, Sendable, Hashable {
-        public var data: V1Wire.GetMeAnswer.Data
-
-        public init(data: V1Wire.GetMeAnswer.Data) {
-            self.data = data
-        }
-    }
-}
-
-extension V1Wire.GetMeAnswer {
-    public struct Data: Codable, Sendable, Hashable {
-        /// Permanent Teak owner ID
-        public var id: String
-        public var email: String
-        public var name: String?
-        public var cardCount: Double?
-        /// Free plan card limit; null on Pro
-        public var cardLimit: Double?
-        /// Whether a new card would be saved: always on Pro, under the limit on Free
-        public var canCreateCard: Bool?
-        public var plan: V1Wire.GetMeAnswer.Data.Plan?
-        /// The account's Teak language, chosen in Settings: a BCP 47 code such as en, de or pt-BR. More languages may be added, so treat an unknown code as English.
-        public var locale: String
-        /// While a new account's sample cards are being added, when that started (Unix ms); null otherwise
-        public var setupStartedAt: Double?
-        public var settingsUrl: String?
-
-        public init(id: String, email: String, name: String? = nil, cardCount: Double? = nil, cardLimit: Double? = nil, canCreateCard: Bool? = nil, plan: V1Wire.GetMeAnswer.Data.Plan? = nil, locale: String, setupStartedAt: Double? = nil, settingsUrl: String? = nil) {
-            self.id = id
-            self.email = email
-            self.name = name
-            self.cardCount = cardCount
-            self.cardLimit = cardLimit
-            self.canCreateCard = canCreateCard
-            self.plan = plan
-            self.locale = locale
-            self.setupStartedAt = setupStartedAt
-            self.settingsUrl = settingsUrl
-        }
-    }
-}
-
-extension V1Wire.GetMeAnswer.Data {
-    public enum Plan: RawRepresentable, Codable, Sendable, Hashable {
-        case free
-        case pro
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.free, .pro]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "free": self = .free
-            case "pro": self = .pro
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .free: "free"
-            case .pro: "pro"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetTagSummaryAnswer: Codable, Sendable, Hashable {
-        /// null until Teak has counted the tags once
-        public var summary: V1Wire.GetTagSummaryAnswer.Summary?
-
-        public init(summary: V1Wire.GetTagSummaryAnswer.Summary? = nil) {
-            self.summary = summary
-        }
-    }
-}
-
-extension V1Wire.GetTagSummaryAnswer {
-    public struct Summary: Codable, Sendable, Hashable {
-        public var items: [V1Wire.GetTagSummaryAnswer.Summary.Item]
-        public var isComplete: Bool
-        public var computedAt: Double
-        public var isRefreshing: Bool
-
-        public init(items: [V1Wire.GetTagSummaryAnswer.Summary.Item], isComplete: Bool, computedAt: Double, isRefreshing: Bool) {
-            self.items = items
-            self.isComplete = isComplete
-            self.computedAt = computedAt
-            self.isRefreshing = isRefreshing
-        }
-    }
-}
-
-extension V1Wire.GetTagSummaryAnswer.Summary {
-    public struct Item: Codable, Sendable, Hashable {
-        public var name: String
-        public var count: Int
-        /// How the tag was last typed, when that differs from `name`
-        public var label: String?
-
-        public init(name: String, count: Int, label: String? = nil) {
-            self.name = name
-            self.count = count
-            self.label = label
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetTrashCountAnswer: Codable, Sendable, Hashable {
-        public var count: Int
-        /// More trashed cards than one count reads
-        public var more: Bool
-
-        public init(count: Int, more: Bool) {
-            self.count = count
-            self.more = more
-        }
-    }
-}
-
-extension V1Wire {
-    public struct GetVaultSetupAnswer: Codable, Sendable, Hashable {
+    public struct GetVaultSetupAnswer: Decodable, Sendable {
         /// `running` while a new account's sample cards are added
         public var status: V1Wire.GetVaultSetupAnswer.Status
         /// True while Teak is still working on this, so reading it again can bring something new.
@@ -3503,6 +4862,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.GetVaultSetupAnswer: Encodable {}
+#endif
 
 extension V1Wire.GetVaultSetupAnswer {
     /// `running` while a new account's sample cards are added
@@ -3534,7 +4896,7 @@ extension V1Wire.GetVaultSetupAnswer {
 }
 
 extension V1Wire {
-    public struct HealthResponse: Codable, Sendable, Hashable {
+    public struct HealthResponse: Decodable, Sendable {
         public var service: String
         public var status: String
         public var version: String
@@ -3546,10 +4908,13 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.HealthResponse: Encodable {}
+#endif
 
 extension V1Wire {
     /// A passage highlighted in a link's article, with an optional note.
-    public struct Highlight: Codable, Sendable, Hashable {
+    public struct Highlight: Decodable, Sendable {
         public var id: String
         public var cardId: String
         /// The highlighted text.
@@ -3589,9 +4954,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.Highlight: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct HighlightCreateRequest: Codable, Sendable, Hashable {
+    public struct HighlightCreateRequest: Encodable, Sendable, Hashable {
         /// Text from the card's article, at most 5,000 characters. Whitespace, curly quotes, dash styles and case don't need to match.
         public var quote: String
         /// At most 2,000 characters.
@@ -3616,9 +4984,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.HighlightCreateRequest: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct HighlightCreated: Codable, Sendable, Hashable {
+    public struct HighlightCreated: Decodable, Sendable {
         public var id: String
         public var cardId: String
         /// The highlighted text.
@@ -3661,6 +5032,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.HighlightCreated: Encodable {}
+#endif
 
 extension V1Wire {
     /// Where it was made: in Teak's reader, through this API, or by an import. Clients should accept values they don't know.
@@ -3695,7 +5069,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct HighlightUpdateRequest: Codable, Sendable, Hashable {
+    public struct HighlightUpdateRequest: Encodable, Sendable, Hashable {
         /// The new note, at most 2,000 characters, or null to clear it.
         public var note: V1Wire.Clearable<String>
 
@@ -3704,34 +5078,9 @@ extension V1Wire {
         }
     }
 }
-
-extension V1Wire {
-    public struct ImageExif: Codable, Sendable, Hashable {
-        public var exposureTime: Double?
-        public var fNumber: Double?
-        public var focalLength: Double?
-        public var iso: Double?
-        public var latitude: Double?
-        public var longitude: Double?
-        public var make: String?
-        public var model: String?
-        public var takenAtClock: Double?
-        public var takenAtOffset: Double?
-
-        public init(exposureTime: Double? = nil, fNumber: Double? = nil, focalLength: Double? = nil, iso: Double? = nil, latitude: Double? = nil, longitude: Double? = nil, make: String? = nil, model: String? = nil, takenAtClock: Double? = nil, takenAtOffset: Double? = nil) {
-            self.exposureTime = exposureTime
-            self.fNumber = fNumber
-            self.focalLength = focalLength
-            self.iso = iso
-            self.latitude = latitude
-            self.longitude = longitude
-            self.make = make
-            self.model = model
-            self.takenAtClock = takenAtClock
-            self.takenAtOffset = takenAtOffset
-        }
-    }
-}
+#if DEBUG
+extension V1Wire.HighlightUpdateRequest: Decodable {}
+#endif
 
 extension V1Wire {
     public enum ImportMode: RawRepresentable, Codable, Sendable, Hashable {
@@ -3789,7 +5138,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ImportPart: Codable, Sendable, Hashable {
+    public struct ImportPart: Decodable, Sendable {
         public var partNumber: Int
         public var url: String
 
@@ -3799,9 +5148,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ImportPart: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct LatestTagOperation: Codable, Sendable, Hashable {
+    public struct LatestTagOperation: Decodable, Sendable {
         /// null before the first tag change
         public var operation: V1Wire.TagOperation?
 
@@ -3810,6 +5162,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.LatestTagOperation: Encodable {}
+#endif
 
 extension V1Wire {
     /// Archived cards: left out (default) or only them
@@ -3882,85 +5237,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct LinkFact: Codable, Sendable, Hashable {
-        public var label: String
-        public var value: String
-
-        public init(label: String, value: String) {
-            self.label = label
-            self.value = value
-        }
-    }
-}
-
-extension V1Wire {
-    public struct LinkPreviewMedia: Codable, Sendable, Hashable {
-        public var type: V1Wire.LinkPreviewMediaType
-        public var url: String
-        public var contentType: String?
-        public var width: Double?
-        public var height: Double?
-        public var posterUrl: String?
-        public var posterContentType: String?
-        public var posterWidth: Double?
-        public var posterHeight: Double?
-
-        public init(type: V1Wire.LinkPreviewMediaType, url: String, contentType: String? = nil, width: Double? = nil, height: Double? = nil, posterUrl: String? = nil, posterContentType: String? = nil, posterWidth: Double? = nil, posterHeight: Double? = nil) {
-            self.type = type
-            self.url = url
-            self.contentType = contentType
-            self.width = width
-            self.height = height
-            self.posterUrl = posterUrl
-            self.posterContentType = posterContentType
-            self.posterWidth = posterWidth
-            self.posterHeight = posterHeight
-        }
-    }
-}
-
-extension V1Wire {
-    public enum LinkPreviewMediaType: RawRepresentable, Codable, Sendable, Hashable {
-        case image
-        case video
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.image, .video]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "image": self = .image
-            case "video": self = .video
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .image: "image"
-            case .video: "video"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct LinkPrice: Codable, Sendable, Hashable {
-        public var amount: Double
-        public var currency: String?
-
-        public init(amount: Double, currency: String? = nil) {
-            self.amount = amount
-            self.currency = currency
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListApiKeysAnswer: Codable, Sendable, Hashable {
+    public struct ListApiKeysAnswer: Decodable, Sendable {
         public var items: [V1Wire.ListApiKeysAnswer.Item]
 
         public init(items: [V1Wire.ListApiKeysAnswer.Item]) {
@@ -3968,9 +5245,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListApiKeysAnswer: Encodable {}
+#endif
 
 extension V1Wire.ListApiKeysAnswer {
-    public struct Item: Codable, Sendable, Hashable {
+    public struct Item: Decodable, Sendable {
         public var id: String
         public var name: String
         public var keyPrefix: String
@@ -3994,6 +5274,9 @@ extension V1Wire.ListApiKeysAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListApiKeysAnswer.Item: Encodable {}
+#endif
 
 extension V1Wire.ListApiKeysAnswer.Item {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -4033,32 +5316,6 @@ extension V1Wire.ListApiKeysAnswer.Item {
 }
 
 extension V1Wire {
-    public struct ListCardBacklinksAnswer: Codable, Sendable, Hashable {
-        public var items: [V1Wire.ListCardBacklinksAnswer.Item]
-        public var hasMore: Bool
-
-        public init(items: [V1Wire.ListCardBacklinksAnswer.Item], hasMore: Bool) {
-            self.items = items
-            self.hasMore = hasMore
-        }
-    }
-}
-
-extension V1Wire.ListCardBacklinksAnswer {
-    public struct Item: Codable, Sendable, Hashable {
-        public var id: String
-        public var title: String?
-        public var type: V1Wire.CardType
-
-        public init(id: String, title: String? = nil, type: V1Wire.CardType) {
-            self.id = id
-            self.title = title
-            self.type = type
-        }
-    }
-}
-
-extension V1Wire {
     public struct ListCardChangesQuery: Codable, Sendable, Hashable {
         public var since: Double
         public var cursor: String?
@@ -4073,183 +5330,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ListCardLinkSuggestionsAnswer: Codable, Sendable, Hashable {
-        public var items: [V1Wire.ListCardLinkSuggestionsAnswer.Item]
-
-        public init(items: [V1Wire.ListCardLinkSuggestionsAnswer.Item]) {
-            self.items = items
-        }
-    }
-}
-
-extension V1Wire.ListCardLinkSuggestionsAnswer {
-    public struct Item: Codable, Sendable, Hashable {
-        public var id: String
-        public var title: String
-        public var type: V1Wire.CardType
-
-        public init(id: String, title: String, type: V1Wire.CardType) {
-            self.id = id
-            self.title = title
-            self.type = type
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListCardLinkSuggestionsQuery: Codable, Sendable, Hashable {
-        /// What they typed
-        public var q: String?
-        /// A card ID to leave out, such as the one being edited
-        public var exclude: String?
-
-        public init(q: String? = nil, exclude: String? = nil) {
-            self.q = q
-            self.exclude = exclude
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListCardLinkTargetsAnswer: Codable, Sendable, Hashable {
-        public var items: [V1Wire.ListCardLinkTargetsAnswer.Item]
-
-        public init(items: [V1Wire.ListCardLinkTargetsAnswer.Item]) {
-            self.items = items
-        }
-    }
-}
-
-extension V1Wire.ListCardLinkTargetsAnswer {
-    public struct Item: Codable, Sendable, Hashable {
-        public var id: String
-        public var missing: Bool
-        public var title: String?
-        public var type: V1Wire.CardType?
-
-        public init(id: String, missing: Bool, title: String? = nil, type: V1Wire.CardType? = nil) {
-            self.id = id
-            self.missing = missing
-            self.title = title
-            self.type = type
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListCardLinkTargetsQuery: Codable, Sendable, Hashable {
-        /// A card ID; repeat for several
-        public var id: [String]?
-
-        public init(id: [String]? = nil) {
-            self.id = id
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListCardsQuery: Codable, Sendable, Hashable {
-        /// Search text with optional qualifiers: tag:name or #name, type:link, is:fav, is:pinned (cards pinned to the top), is:archived, is:done (links marked done), is:todo (links to read, watch or buy that are not done yet), is:gone (links whose page is gone from the web), site:github.com, folder:"Reading list", like:<cardId> (the cards closest in meaning to that card), mood:"moody brutalist" (images by mood), price:<100 (also >, <=, >= and =; only links with a price match), text:"total due" (only the words Teak read in images, video thumbnails, link previews and scanned PDFs) and "quoted phrases". A - before a word, phrase or qualifier leaves those cards out (design -figma, -tag:old; not like: or mood:), uppercase OR matches either side (tag:fonts OR tag:type), and parentheses group: (site:github.com OR site:gitlab.com) -is:archived. Qualifiers combine with the other filters. A `-` binds tightest, then a space, then `OR`; lowercase `or` and a `-` inside a word (`to-do`) are plain text. Several `price:` bounds make a range. Cards tagged `secret` or `hidden` (`isHidden`) are left out of every list unless the search names one of those tags: `q=#secret`, `q=tag:hidden` or `tag=secret` (`-tag:hidden` never shows them, and `tag:hidden OR tag:x` shows them only through the `tag:hidden` side). The plain word `secret` does not show them.
-        public var q: String?
-        /// A card id: only the cards closest to it in meaning, of any type, never the card itself (the same as `like:<id>` in `q`). Other parameters narrow them and `sort` orders them. A malformed id returns `400 INVALID_INPUT`; a card in Trash or not found returns no items with `similarity: "unavailable"`.
-        public var similarTo: String?
-        public var mode: V1Wire.SearchMode?
-        /// A card id; repeat for up to 100. Returns exactly those cards outside Trash, archived and hidden ones included, in the order asked, as one page; ids not found are left out. Combine only with `include`: any other parameter returns `400 INVALID_INPUT`.
-        public var id: [String]?
-        public var limit: Int?
-        public var cursor: String?
-        /// Order by the date each card was last saved (`savedAt`): `newest` (default) or `oldest`. Saving a link that's already in Teak moves its card to the top of `newest`; an imported card keeps its original date. Or `shuffle`: a stable random order picked by `shuffleSeed`. A search, tag or folder shuffles its matches (a search its best 400, a tag or folder its newest 2,000). Or `relevance` (Best match), with `q`: the search's top 64 results by how well they match its words, then the rest in search order. Without `q` it is `newest`. The response's `relevanceRanked` says whether the top results were scored; the first page decides, and every later page keeps its order. Or `title` (A–Z by the title Teak shows the card under, ignoring case and accents), `site` (websites A–Z, cards without a site last), `updated` (last edited first) or `opened` (last opened in a Teak app first, never-opened cards last); ties go newest first. These four order a listing's or search's first 5,000 matches.
-        public var sort: V1Wire.CardSort?
-        public var shuffleSeed: Int?
-        /// Repeat to match any selected card type, for example type=image&type=link.
-        public var type: [V1Wire.CardType]?
-        public var tag: String?
-        public var favorited: Bool?
-        /// Only cards pinned to the top of the library, like `q=is:pinned`. Without a search, the pinned cards come back in their pinned order as one page.
-        public var pinned: Bool?
-        /// List only cards in Trash when true.
-        public var trashed: Bool?
-        /// Only cards in this folder; for a smart folder, the cards its search matches (combined with `q`). An unknown folder returns 404.
-        public var folder: String?
-        /// Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
-        public var archived: V1Wire.ListCardsQuery.Archived?
-        /// Repeat to match any selected value within this filter.
-        public var style: [String]?
-        /// Repeat to match any selected value within this filter.
-        public var hue: [String]?
-        /// Repeat to match any selected value within this filter.
-        public var hex: [String]?
-        public var createdAfter: Double?
-        public var createdBefore: Double?
-        /// When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
-        public var date: String?
-        /// The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
-        public var timeZone: String?
-        /// Comma-separated values: content, metadata, processing
-        public var include: String?
-
-        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, date: String? = nil, timeZone: String? = nil, include: String? = nil) {
-            self.q = q
-            self.similarTo = similarTo
-            self.mode = mode
-            self.id = id
-            self.limit = limit
-            self.cursor = cursor
-            self.sort = sort
-            self.shuffleSeed = shuffleSeed
-            self.type = type
-            self.tag = tag
-            self.favorited = favorited
-            self.pinned = pinned
-            self.trashed = trashed
-            self.folder = folder
-            self.archived = archived
-            self.style = style
-            self.hue = hue
-            self.hex = hex
-            self.createdAfter = createdAfter
-            self.createdBefore = createdBefore
-            self.date = date
-            self.timeZone = timeZone
-            self.include = include
-        }
-    }
-}
-
-extension V1Wire.ListCardsQuery {
-    /// Archived cards to list: `exclude` (the default) leaves them out, `only` lists just them, `include` lists them with the rest. Trash lists every trashed card whatever this says.
-    public enum Archived: RawRepresentable, Codable, Sendable, Hashable {
-        case exclude
-        case only
-        case include
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.exclude, .only, .include]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "exclude": self = .exclude
-            case "only": self = .only
-            case "include": self = .include
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .exclude: "exclude"
-            case .only: "only"
-            case .include: "include"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListConnectionsAnswer: Codable, Sendable, Hashable {
+    public struct ListConnectionsAnswer: Decodable, Sendable {
         public var items: [V1Wire.ListConnectionsAnswer.Item]
         public var pageInfo: V1Wire.CardPageInfo
 
@@ -4259,9 +5340,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListConnectionsAnswer: Encodable {}
+#endif
 
 extension V1Wire.ListConnectionsAnswer {
-    public struct Item: Codable, Sendable, Hashable {
+    public struct Item: Decodable, Sendable {
         public var consentId: String
         public var clientId: String
         public var name: String
@@ -4277,6 +5361,9 @@ extension V1Wire.ListConnectionsAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListConnectionsAnswer.Item: Encodable {}
+#endif
 
 extension V1Wire {
     public struct ListConnectionsQuery: Codable, Sendable, Hashable {
@@ -4292,17 +5379,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ListFoldersAnswer: Codable, Sendable, Hashable {
-        public var items: [V1Wire.Folder]
-
-        public init(items: [V1Wire.Folder]) {
-            self.items = items
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ListHighlightsAnswer: Codable, Sendable, Hashable {
+    public struct ListHighlightsAnswer: Decodable, Sendable {
         public var items: [V1Wire.Highlight]
 
         public init(items: [V1Wire.Highlight]) {
@@ -4310,9 +5387,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListHighlightsAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct ListImportFailuresAnswer: Codable, Sendable, Hashable {
+    public struct ListImportFailuresAnswer: Decodable, Sendable {
         public var items: [V1Wire.ListImportFailuresAnswer.Item]
 
         public init(items: [V1Wire.ListImportFailuresAnswer.Item]) {
@@ -4320,9 +5400,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListImportFailuresAnswer: Encodable {}
+#endif
 
 extension V1Wire.ListImportFailuresAnswer {
-    public struct Item: Codable, Sendable, Hashable {
+    public struct Item: Decodable, Sendable {
         public var sourceIndex: Int
         public var item: String
         public var reason: String
@@ -4334,6 +5417,9 @@ extension V1Wire.ListImportFailuresAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListImportFailuresAnswer.Item: Encodable {}
+#endif
 
 extension V1Wire {
     public struct ListLibraryCardsQuery: Codable, Sendable, Hashable {
@@ -4403,7 +5489,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ListSessionsAnswer: Codable, Sendable, Hashable {
+    public struct ListSessionsAnswer: Decodable, Sendable {
         public var items: [V1Wire.ListSessionsAnswer.Item]
         public var pageInfo: V1Wire.CardPageInfo
 
@@ -4413,9 +5499,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListSessionsAnswer: Encodable {}
+#endif
 
 extension V1Wire.ListSessionsAnswer {
-    public struct Item: Codable, Sendable, Hashable {
+    public struct Item: Decodable, Sendable {
         public var id: String
         public var name: String
         public var current: Bool
@@ -4433,9 +5522,12 @@ extension V1Wire.ListSessionsAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListSessionsAnswer.Item: Encodable {}
+#endif
 
 extension V1Wire.ListSessionsAnswer.Item {
-    public struct Agent: Codable, Sendable, Hashable {
+    public struct Agent: Decodable, Sendable {
         public var kind: V1Wire.ListSessionsAnswer.Item.Agent.Kind
         public var browser: V1Wire.ListSessionsAnswer.Item.Agent.Browser?
         public var os: V1Wire.ListSessionsAnswer.Item.Agent.Os?
@@ -4447,6 +5539,9 @@ extension V1Wire.ListSessionsAnswer.Item {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListSessionsAnswer.Item.Agent: Encodable {}
+#endif
 
 extension V1Wire.ListSessionsAnswer.Item.Agent {
     public enum Browser: RawRepresentable, Codable, Sendable, Hashable {
@@ -4567,7 +5662,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct ListTopSitesAnswer: Codable, Sendable, Hashable {
+    public struct ListTopSitesAnswer: Decodable, Sendable {
         public var items: [V1Wire.ListTopSitesAnswer.Item]
 
         public init(items: [V1Wire.ListTopSitesAnswer.Item]) {
@@ -4575,9 +5670,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListTopSitesAnswer: Encodable {}
+#endif
 
 extension V1Wire.ListTopSitesAnswer {
-    public struct Item: Codable, Sendable, Hashable {
+    public struct Item: Decodable, Sendable {
         public var host: String
         public var label: String
         public var count: Int
@@ -4589,6 +5687,9 @@ extension V1Wire.ListTopSitesAnswer {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ListTopSitesAnswer.Item: Encodable {}
+#endif
 
 extension V1Wire {
     public struct ListTopSitesQuery: Codable, Sendable, Hashable {
@@ -4601,19 +5702,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct MergeTagsBody: Codable, Sendable, Hashable {
-        public var from: String
-        public var into: String
-
-        public init(from: String, into: String) {
-            self.from = from
-            self.into = into
-        }
-    }
-}
-
-extension V1Wire {
-    public struct PinOrderRequest: Codable, Sendable, Hashable {
+    public struct PinOrderRequest: Encodable, Sendable, Hashable {
         public var cardIds: [String]
 
         public init(cardIds: [String]) {
@@ -4621,19 +5710,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.PinOrderRequest: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct PinRequest: Codable, Sendable, Hashable {
-        public var isPinned: Bool
-
-        public init(isPinned: Bool) {
-            self.isPinned = isPinned
-        }
-    }
-}
-
-extension V1Wire {
-    public struct PinnedCardsResponse: Codable, Sendable, Hashable {
+    public struct PinnedCardsResponse: Decodable, Sendable {
         public var items: [V1Wire.CardListItem]
 
         public init(items: [V1Wire.CardListItem]) {
@@ -4641,62 +5723,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.PinnedCardsResponse: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct PrepareMultipartUploadAnswer: Codable, Sendable, Hashable {
-        public var sessionId: String
-        public var uploadKey: String
-        public var partSize: Int
-        public var partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl]
-        public var uploadedParts: [Int]
-        public var appUrl: String?
-        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
-        public var cardId: String?
-
-        public init(sessionId: String, uploadKey: String, partSize: Int, partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl], uploadedParts: [Int], appUrl: String? = nil, cardId: String? = nil) {
-            self.sessionId = sessionId
-            self.uploadKey = uploadKey
-            self.partSize = partSize
-            self.partUrls = partUrls
-            self.uploadedParts = uploadedParts
-            self.appUrl = appUrl
-            self.cardId = cardId
-        }
-    }
-}
-
-extension V1Wire.PrepareMultipartUploadAnswer {
-    public struct PartUrl: Codable, Sendable, Hashable {
-        public var partNumber: Int
-        public var uploadUrl: String
-
-        public init(partNumber: Int, uploadUrl: String) {
-            self.partNumber = partNumber
-            self.uploadUrl = uploadUrl
-        }
-    }
-}
-
-extension V1Wire {
-    public struct PrepareMultipartUploadBody: Codable, Sendable, Hashable {
-        public var fileName: String
-        public var fileSize: Double
-        public var fileLastModified: Double
-        public var fileType: String
-        public var card: V1Wire.UploadCard?
-
-        public init(fileName: String, fileSize: Double, fileLastModified: Double, fileType: String, card: V1Wire.UploadCard? = nil) {
-            self.fileName = fileName
-            self.fileSize = fileSize
-            self.fileLastModified = fileLastModified
-            self.fileType = fileType
-            self.card = card
-        }
-    }
-}
-
-extension V1Wire {
-    public struct PreviewFolderRuleAnswer: Codable, Sendable, Hashable {
+    public struct PreviewFolderRuleAnswer: Decodable, Sendable {
         public var matches: Int?
         /// More cards match than were counted
         public var capped: Bool?
@@ -4709,6 +5741,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.PreviewFolderRuleAnswer: Encodable {}
+#endif
 
 extension V1Wire {
     public struct PreviewFolderRuleQuery: Codable, Sendable, Hashable {
@@ -4722,18 +5757,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    public struct RecordCardRevisitedBody: Codable, Sendable, Hashable {
-        /// False takes back a keep, for Undo
-        public var kept: Bool
-
-        public init(kept: Bool) {
-            self.kept = kept
-        }
-    }
-}
-
-extension V1Wire {
-    public struct RecordImportPartBody: Codable, Sendable, Hashable {
+    public struct RecordImportPartBody: Encodable, Sendable, Hashable {
         public var partNumber: Int
         public var etag: String
         public var size: Double
@@ -4745,37 +5769,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RecordImportPartBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct RecordMultipartPartBody: Codable, Sendable, Hashable {
-        public var partNumber: Int
-        public var etag: String
-        public var size: Double
-
-        public init(partNumber: Int, etag: String, size: Double) {
-            self.partNumber = partNumber
-            self.etag = etag
-            self.size = size
-        }
-    }
-}
-
-extension V1Wire {
-    public struct RefreshCardAnswer: Codable, Sendable, Hashable {
-        public var cardId: String
-        public var requestedAt: Double
-        public var status: String
-
-        public init(cardId: String, requestedAt: Double, status: String) {
-            self.cardId = cardId
-            self.requestedAt = requestedAt
-            self.status = status
-        }
-    }
-}
-
-extension V1Wire {
-    public struct RefreshCardMediaUrlAnswer: Codable, Sendable, Hashable {
+    public struct RefreshCardMediaUrlAnswer: Decodable, Sendable {
         public var url: String?
 
         public init(url: String? = nil) {
@@ -4783,9 +5782,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RefreshCardMediaUrlAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct RefreshCardMediaUrlBody: Codable, Sendable, Hashable {
+    public struct RefreshCardMediaUrlBody: Encodable, Sendable, Hashable {
         /// The storage key of the file
         public var key: String?
         /// Instead of `key`: the card's link that stopped working, such as an expired `thumbnailUrl`. An image link's size is kept unless `rendition` says otherwise.
@@ -4799,6 +5801,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RefreshCardMediaUrlBody: Decodable {}
+#endif
 
 extension V1Wire.RefreshCardMediaUrlBody {
     public enum Rendition: RawRepresentable, Codable, Sendable, Hashable {
@@ -4835,19 +5840,7 @@ extension V1Wire.RefreshCardMediaUrlBody {
 }
 
 extension V1Wire {
-    public struct RenameTagBody: Codable, Sendable, Hashable {
-        public var from: String
-        public var to: String
-
-        public init(from: String, to: String) {
-            self.from = from
-            self.to = to
-        }
-    }
-}
-
-extension V1Wire {
-    public struct RequestLibraryMeaningAnswer: Codable, Sendable, Hashable {
+    public struct RequestLibraryMeaningAnswer: Decodable, Sendable {
         /// `ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up
         public var outcome: V1Wire.LibraryRankOutcome
 
@@ -4856,9 +5849,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RequestLibraryMeaningAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct RequestLibraryMeaningBody: Codable, Sendable, Hashable {
+    public struct RequestLibraryMeaningBody: Encodable, Sendable, Hashable {
         /// The search box
         public var q: String
         /// A folder ID
@@ -4873,9 +5869,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RequestLibraryMeaningBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct RequestLibraryRelevanceAnswer: Codable, Sendable, Hashable {
+    public struct RequestLibraryRelevanceAnswer: Decodable, Sendable {
         /// `ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up
         public var outcome: V1Wire.LibraryRankOutcome
 
@@ -4884,9 +5883,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RequestLibraryRelevanceAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct RequestLibraryRelevanceBody: Codable, Sendable, Hashable {
+    public struct RequestLibraryRelevanceBody: Encodable, Sendable, Hashable {
         /// The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
         public var q: String?
         /// Card types to match; any of them
@@ -4940,9 +5942,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RequestLibraryRelevanceBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct ResumeImportAnswer: Codable, Sendable, Hashable {
+    public struct ResumeImportAnswer: Decodable, Sendable {
         public var id: String
         public var partSize: Int
         public var parts: [V1Wire.ImportPart]
@@ -4956,9 +5961,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ResumeImportAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct ResumeImportBody: Codable, Sendable, Hashable {
+    public struct ResumeImportBody: Encodable, Sendable, Hashable {
         public var fileName: String
         public var fileSize: Double
         public var fileLastModified: Double
@@ -4970,9 +5978,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ResumeImportBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct RevokeAllApiKeysAnswer: Codable, Sendable, Hashable {
+    public struct RevokeAllApiKeysAnswer: Decodable, Sendable {
         public var revokedCount: Int
         public var hasMore: Bool
 
@@ -4982,9 +5993,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RevokeAllApiKeysAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct RevokeOtherSessionsAnswer: Codable, Sendable, Hashable {
+    public struct RevokeOtherSessionsAnswer: Decodable, Sendable {
         public var revokedCount: Int
         public var hasMore: Bool
 
@@ -4994,9 +6008,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RevokeOtherSessionsAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct RotateApiKeyAnswer: Codable, Sendable, Hashable {
+    public struct RotateApiKeyAnswer: Decodable, Sendable {
         public var id: String
         public var name: String
         public var keyPrefix: String
@@ -5016,9 +6033,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.RotateApiKeyAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct SavedPdf: Codable, Sendable, Hashable {
+    public struct SavedPdf: Decodable, Sendable {
         /// The document card holding the PDF
         public var cardId: String
         /// False when an earlier save already made the card
@@ -5030,117 +6050,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.SavedPdf: Encodable {}
+#endif
 
 extension V1Wire {
-    /// With `q`: how the search found cards. `keyword` when meaning search was not used: `mode=keyword`, no words to search by meaning, or the meaning service was slow, down or rate-limited.
-    public enum SearchMode: RawRepresentable, Codable, Sendable, Hashable {
-        case hybrid
-        case keyword
-        case semantic
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.hybrid, .keyword, .semantic]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "hybrid": self = .hybrid
-            case "keyword": self = .keyword
-            case "semantic": self = .semantic
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .hybrid: "hybrid"
-            case .keyword: "keyword"
-            case .semantic: "semantic"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    /// With `q` or `date`: how Teak read the search, ready to show as filters.
-    public struct SearchUnderstood: Codable, Sendable, Hashable {
-        /// The words left to search for
-        public var words: [String]
-        /// The quoted phrases, without their quotes
-        public var phrases: [String]
-        public var filters: [V1Wire.SearchUnderstood.Filter]
-        public var date: V1Wire.SearchUnderstood.Date?
-
-        public init(words: [String], phrases: [String], filters: [V1Wire.SearchUnderstood.Filter], date: V1Wire.SearchUnderstood.Date? = nil) {
-            self.words = words
-            self.phrases = phrases
-            self.filters = filters
-            self.date = date
-        }
-    }
-}
-
-extension V1Wire.SearchUnderstood {
-    public struct Date: Codable, Sendable, Hashable {
-        /// The words it was read from, such as `last week`
-        public var words: String
-        /// The date in English, such as `Last Week` or `Jun 2024`
-        public var label: String
-        public var start: Double
-        public var end: Double
-
-        public init(words: String, label: String, start: Double, end: Double) {
-            self.words = words
-            self.label = label
-            self.start = start
-            self.end = end
-        }
-    }
-}
-
-extension V1Wire.SearchUnderstood {
-    public struct Filter: Codable, Sendable, Hashable {
-        /// What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
-        public var key: String
-        public var value: String
-        /// The filter as `q` writes it, such as `-tag:old`
-        public var query: String
-        /// The filter leaves these cards out
-        public var excluded: Bool?
-
-        public init(key: String, value: String, query: String, excluded: Bool? = nil) {
-            self.key = key
-            self.value = value
-            self.query = query
-            self.excluded = excluded
-        }
-    }
-}
-
-extension V1Wire {
-    public struct SetCardFoldersAnswer: Codable, Sendable, Hashable {
-        public var folderIds: [String]
-
-        public init(folderIds: [String]) {
-            self.folderIds = folderIds
-        }
-    }
-}
-
-extension V1Wire {
-    public struct SetCardFoldersBody: Codable, Sendable, Hashable {
-        public var folderIds: [String]
-
-        public init(folderIds: [String]) {
-            self.folderIds = folderIds
-        }
-    }
-}
-
-extension V1Wire {
-    public struct SetCardThumbnailBody: Codable, Sendable, Hashable {
+    public struct SetCardThumbnailBody: Encodable, Sendable, Hashable {
         /// From POST /v1/cards/{cardId}/thumbnail/upload, for this card
         public var fileKey: String
 
@@ -5149,9 +6064,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.SetCardThumbnailBody: Decodable {}
+#endif
 
 extension V1Wire {
-    public struct SetEmailSavingAnswer: Codable, Sendable, Hashable {
+    public struct SetEmailSavingAnswer: Decodable, Sendable {
         public var address: String
         public var enabled: Bool
         public var lastReceivedAt: Double?
@@ -5167,9 +6085,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.SetEmailSavingAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct SetEmailSavingBody: Codable, Sendable, Hashable {
+    public struct SetEmailSavingBody: Encodable, Sendable, Hashable {
         public var enabled: Bool
 
         public init(enabled: Bool) {
@@ -5177,53 +6098,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.SetEmailSavingBody: Decodable {}
+#endif
 
 extension V1Wire {
-    /// With `similarTo`, `like:` or `mood:`: `pending` while the card is still being read (try again in a moment), `unavailable` for a card in Trash or not found.
-    public enum SimilarityStatus: RawRepresentable, Codable, Sendable, Hashable {
-        case ok
-        case pending
-        case unavailable
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.ok, .pending, .unavailable]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "ok": self = .ok
-            case "pending": self = .pending
-            case "unavailable": self = .unavailable
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .ok: "ok"
-            case .pending: "pending"
-            case .unavailable: "unavailable"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct Size: Codable, Sendable, Hashable {
-        public var width: Double
-        public var height: Double
-
-        public init(width: Double, height: Double) {
-            self.width = width
-            self.height = height
-        }
-    }
-}
-
-extension V1Wire {
-    public struct StartExportAnswer: Codable, Sendable, Hashable {
+    public struct StartExportAnswer: Decodable, Sendable {
         public var job: V1Wire.ExportJob
 
         public init(job: V1Wire.ExportJob) {
@@ -5231,9 +6111,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.StartExportAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct StartLinkPasteAnswer: Codable, Sendable, Hashable {
+    public struct StartLinkPasteAnswer: Decodable, Sendable {
         public var id: String
 
         public init(id: String) {
@@ -5241,9 +6124,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.StartLinkPasteAnswer: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct StartLinkPasteBody: Codable, Sendable, Hashable {
+    public struct StartLinkPasteBody: Encodable, Sendable, Hashable {
         public var urls: [String]
 
         public init(urls: [String]) {
@@ -5251,178 +6137,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.StartLinkPasteBody: Decodable {}
+#endif
 
 extension V1Wire {
-    /// A library-wide tag change. It rewrites user and AI tags on every card, including cards in Trash and Archive, matching the tag ignoring case.
-    public struct TagOperation: Codable, Sendable, Hashable {
-        public var id: String
-        public var kind: V1Wire.TagOperationKind
-        /// The tag being changed, lowercased.
-        public var from: String
-        /// The new name (rename) or the tag merged into (merge).
-        public var to: String?
-        public var status: V1Wire.TagOperationStatus
-        /// True while Teak is still working on this, so reading it again can bring something new.
-        public var isProcessing: Bool?
-        public var total: Double
-        public var processed: Double
-        public var changed: Double
-        public var error: String?
-        public var createdAt: Double
-        public var updatedAt: Double
-        public var completedAt: Double?
-
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
-            self.id = id
-            self.kind = kind
-            self.from = from
-            self.to = to
-            self.status = status
-            self.isProcessing = isProcessing
-            self.total = total
-            self.processed = processed
-            self.changed = changed
-            self.error = error
-            self.createdAt = createdAt
-            self.updatedAt = updatedAt
-            self.completedAt = completedAt
-        }
-    }
-}
-
-extension V1Wire {
-    public enum TagOperationKind: RawRepresentable, Codable, Sendable, Hashable {
-        case rename
-        case merge
-        case delete
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.rename, .merge, .delete]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "rename": self = .rename
-            case "merge": self = .merge
-            case "delete": self = .delete
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .rename: "rename"
-            case .merge: "merge"
-            case .delete: "delete"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct TagOperationStarted: Codable, Sendable, Hashable {
-        public var id: String
-        public var kind: V1Wire.TagOperationKind
-        /// The tag being changed, lowercased.
-        public var from: String
-        /// The new name (rename) or the tag merged into (merge).
-        public var to: String?
-        public var status: V1Wire.TagOperationStatus
-        /// True while Teak is still working on this, so reading it again can bring something new.
-        public var isProcessing: Bool?
-        public var total: Double
-        public var processed: Double
-        public var changed: Double
-        public var error: String?
-        public var createdAt: Double
-        public var updatedAt: Double
-        public var completedAt: Double?
-        /// Poll GET /v1/tags/operations/{operationId}.
-        public var operationId: String
-
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
-            self.id = id
-            self.kind = kind
-            self.from = from
-            self.to = to
-            self.status = status
-            self.isProcessing = isProcessing
-            self.total = total
-            self.processed = processed
-            self.changed = changed
-            self.error = error
-            self.createdAt = createdAt
-            self.updatedAt = updatedAt
-            self.completedAt = completedAt
-            self.operationId = operationId
-        }
-    }
-}
-
-extension V1Wire {
-    public enum TagOperationStatus: RawRepresentable, Codable, Sendable, Hashable {
-        case running
-        case completed
-        case failed
-        /// A value this version of the app doesn't know yet.
-        case unknown(String)
-
-        /// Every value this version of the app knows, in the schema's order.
-        public static let known: [Self] = [.running, .completed, .failed]
-
-        public init(rawValue: String) {
-            switch rawValue {
-            case "running": self = .running
-            case "completed": self = .completed
-            case "failed": self = .failed
-            default: self = .unknown(rawValue)
-            }
-        }
-
-        public var rawValue: String {
-            switch self {
-            case .running: "running"
-            case .completed: "completed"
-            case .failed: "failed"
-            case let .unknown(value): value
-            }
-        }
-    }
-}
-
-extension V1Wire {
-    public struct TagSummary: Codable, Sendable, Hashable {
-        public var count: Double
-        public var name: String
-
-        public init(count: Double, name: String) {
-            self.count = count
-            self.name = name
-        }
-    }
-}
-
-extension V1Wire {
-    public struct TagsResponse: Codable, Sendable, Hashable {
-        /// False when a very large library reached the listing's read limit and some tags or counts are missing.
-        public var isComplete: Bool
-        /// Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.
-        public var items: [V1Wire.TagSummary]
-        /// The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them.
-        public var recent: [String]?
-
-        public init(isComplete: Bool, items: [V1Wire.TagSummary], recent: [String]? = nil) {
-            self.isComplete = isComplete
-            self.items = items
-            self.recent = recent
-        }
-    }
-}
-
-extension V1Wire {
-    public struct ThumbnailChanged: Codable, Sendable, Hashable {
+    public struct ThumbnailChanged: Decodable, Sendable {
         public var aiSummary: String?
         public var aiTags: [String]
         /// What is said in the card: an audio or video file's transcript, a Vimeo video's captions, or a podcast episode's transcript.
@@ -5645,9 +6365,12 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ThumbnailChanged: Encodable {}
+#endif
 
 extension V1Wire.ThumbnailChanged {
-    public struct ThumbnailChange: Codable, Sendable, Hashable {
+    public struct ThumbnailChange: Decodable, Sendable {
         public var changeId: String
         public var undoUntil: Double
 
@@ -5657,9 +6380,12 @@ extension V1Wire.ThumbnailChanged {
         }
     }
 }
+#if DEBUG
+extension V1Wire.ThumbnailChanged.ThumbnailChange: Encodable {}
+#endif
 
 extension V1Wire {
-    public struct UndoCardThumbnailAnswer: Codable, Sendable, Hashable {
+    public struct UndoCardThumbnailAnswer: Decodable, Sendable {
         public var status: V1Wire.UndoCardThumbnailAnswer.Status
 
         public init(status: V1Wire.UndoCardThumbnailAnswer.Status) {
@@ -5667,6 +6393,9 @@ extension V1Wire {
         }
     }
 }
+#if DEBUG
+extension V1Wire.UndoCardThumbnailAnswer: Encodable {}
+#endif
 
 extension V1Wire.UndoCardThumbnailAnswer {
     public enum Status: RawRepresentable, Codable, Sendable, Hashable {
@@ -5697,7 +6426,7 @@ extension V1Wire.UndoCardThumbnailAnswer {
 }
 
 extension V1Wire {
-    public struct UndoCardThumbnailBody: Codable, Sendable, Hashable {
+    public struct UndoCardThumbnailBody: Encodable, Sendable, Hashable {
         public var changeId: String
 
         public init(changeId: String) {
@@ -5705,200 +6434,9 @@ extension V1Wire {
         }
     }
 }
-
-extension V1Wire {
-    public struct UpdateCardRequest: Codable, Sendable, Hashable {
-        /// Replacement card content. Text-card Markdown is preserved exactly and is limited to 512 KiB measured in UTF-8 bytes.
-        public var content: String?
-        /// Replacement title. Whitespace is trimmed and a longer title is cut to 512 characters. Null or a blank string clears it.
-        public var metadataTitle: V1Wire.Clearable<String>?
-        /// True archives the card (hides it from the library without deleting it); false returns it to the library.
-        public var isArchived: Bool?
-        /// Replaces the card's folders with these folder ids (at most 50). An empty list takes it out of every folder.
-        public var folderIds: [String]?
-        public var notes: V1Wire.Clearable<String>?
-        /// AI tags to remove from the card. Tags Teak didn't add are ignored.
-        public var removeAiTags: [String]?
-        /// Palette cards only. Hex codes to add, such as #FF5500 or f50. A color the palette has is skipped, and a palette holds up to 12 colors.
-        public var addColors: [String]?
-        /// Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.
-        public var removeColors: [String]?
-        /// Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.
-        public var tasks: [V1Wire.UpdateCardRequest.Task]?
-        /// Replaces the card's own tags.
-        public var tags: [String]?
-        public var url: String?
-
-        public init(content: String? = nil, metadataTitle: V1Wire.Clearable<String>? = nil, isArchived: Bool? = nil, folderIds: [String]? = nil, notes: V1Wire.Clearable<String>? = nil, removeAiTags: [String]? = nil, addColors: [String]? = nil, removeColors: [String]? = nil, tasks: [V1Wire.UpdateCardRequest.Task]? = nil, tags: [String]? = nil, url: String? = nil) {
-            self.content = content
-            self.metadataTitle = metadataTitle
-            self.isArchived = isArchived
-            self.folderIds = folderIds
-            self.notes = notes
-            self.removeAiTags = removeAiTags
-            self.addColors = addColors
-            self.removeColors = removeColors
-            self.tasks = tasks
-            self.tags = tags
-            self.url = url
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case content
-            case metadataTitle
-            case isArchived
-            case folderIds
-            case notes
-            case removeAiTags
-            case addColors
-            case removeColors
-            case tasks
-            case tags
-            case url
-        }
-
-        public init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.content = try container.decodeIfPresent(String.self, forKey: .content)
-            self.metadataTitle = try container.contains(.metadataTitle) ? container.decode(V1Wire.Clearable<String>.self, forKey: .metadataTitle) : nil
-            self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived)
-            self.folderIds = try container.decodeIfPresent([String].self, forKey: .folderIds)
-            self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
-            self.removeAiTags = try container.decodeIfPresent([String].self, forKey: .removeAiTags)
-            self.addColors = try container.decodeIfPresent([String].self, forKey: .addColors)
-            self.removeColors = try container.decodeIfPresent([String].self, forKey: .removeColors)
-            self.tasks = try container.decodeIfPresent([V1Wire.UpdateCardRequest.Task].self, forKey: .tasks)
-            self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
-            self.url = try container.decodeIfPresent(String.self, forKey: .url)
-        }
-    }
-}
-
-extension V1Wire.UpdateCardRequest {
-    public struct Task: Codable, Sendable, Hashable {
-        /// True ticks the task; false unticks it.
-        public var checked: Bool
-        public var line: Int?
-        /// The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared.
-        public var text: String
-
-        public init(checked: Bool, line: Int? = nil, text: String) {
-            self.checked = checked
-            self.line = line
-            self.text = text
-        }
-    }
-}
-
-extension V1Wire {
-    public struct UpdateMeAnswer: Codable, Sendable, Hashable {
-        /// A language code Teak offers, such as `de` or `pt-BR`
-        public var locale: String
-
-        public init(locale: String) {
-            self.locale = locale
-        }
-    }
-}
-
-extension V1Wire {
-    public struct UpdateMeBody: Codable, Sendable, Hashable {
-        /// A language code Teak offers, such as `de` or `pt-BR`
-        public var locale: String
-
-        public init(locale: String) {
-            self.locale = locale
-        }
-    }
-}
-
-extension V1Wire {
-    /// The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough.
-    public struct UploadCard: Codable, Sendable, Hashable {
-        /// Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.
-        public var saveId: String?
-        public var cardType: String?
-        public var content: String?
-        public var notes: V1Wire.Clearable<String>?
-        public var tags: [String]?
-        public var fileFacts: JSONValue?
-
-        public init(saveId: String? = nil, cardType: String? = nil, content: String? = nil, notes: V1Wire.Clearable<String>? = nil, tags: [String]? = nil, fileFacts: JSONValue? = nil) {
-            self.saveId = saveId
-            self.cardType = cardType
-            self.content = content
-            self.notes = notes
-            self.tags = tags
-            self.fileFacts = fileFacts
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case saveId
-            case cardType
-            case content
-            case notes
-            case tags
-            case fileFacts
-        }
-
-        public init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.saveId = try container.decodeIfPresent(String.self, forKey: .saveId)
-            self.cardType = try container.decodeIfPresent(String.self, forKey: .cardType)
-            self.content = try container.decodeIfPresent(String.self, forKey: .content)
-            self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
-            self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
-            self.fileFacts = try container.decodeIfPresent(JSONValue.self, forKey: .fileFacts)
-        }
-    }
-}
-
-extension V1Wire {
-    public struct VideoScrub: Codable, Sendable, Hashable {
-        public var url: String
-        public var frames: Double
-        public var frameWidth: Double
-        public var frameHeight: Double
-
-        public init(url: String, frames: Double, frameWidth: Double, frameHeight: Double) {
-            self.url = url
-            self.frames = frames
-            self.frameWidth = frameWidth
-            self.frameHeight = frameHeight
-        }
-    }
-}
-
-extension V1Wire.ListCardsQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.q { items.append(QueryItem("q", value)) }
-        if let value = self.similarTo { items.append(QueryItem("similarTo", value)) }
-        if let value = self.mode { items.append(QueryItem("mode", value.rawValue)) }
-        if let value = self.id { items += value.map { QueryItem("id", $0) } }
-        if let value = self.limit { items.append(QueryItem("limit", String(value))) }
-        if let value = self.cursor { items.append(QueryItem("cursor", value)) }
-        if let value = self.sort { items.append(QueryItem("sort", value.rawValue)) }
-        if let value = self.shuffleSeed { items.append(QueryItem("shuffleSeed", String(value))) }
-        if let value = self.type { items += value.map { QueryItem("type", $0.rawValue) } }
-        if let value = self.tag { items.append(QueryItem("tag", value)) }
-        if let value = self.favorited { items.append(QueryItem("favorited", (value ? "true" : "false"))) }
-        if let value = self.pinned { items.append(QueryItem("pinned", (value ? "true" : "false"))) }
-        if let value = self.trashed { items.append(QueryItem("trashed", (value ? "true" : "false"))) }
-        if let value = self.folder { items.append(QueryItem("folder", value)) }
-        if let value = self.archived { items.append(QueryItem("archived", value.rawValue)) }
-        if let value = self.style { items += value.map { QueryItem("style", $0) } }
-        if let value = self.hue { items += value.map { QueryItem("hue", $0) } }
-        if let value = self.hex { items += value.map { QueryItem("hex", $0) } }
-        if let value = self.createdAfter { items.append(QueryItem("createdAfter", V1Wire.queryNumber(value))) }
-        if let value = self.createdBefore { items.append(QueryItem("createdBefore", V1Wire.queryNumber(value))) }
-        if let value = self.date { items.append(QueryItem("date", value)) }
-        if let value = self.timeZone { items.append(QueryItem("timeZone", value)) }
-        if let value = self.include { items.append(QueryItem("include", value)) }
-        return items
-    }
-}
+#if DEBUG
+extension V1Wire.UndoCardThumbnailBody: Decodable {}
+#endif
 
 extension V1Wire.ListCardChangesQuery: V1Wire.Query {
     public var items: [V1Wire.QueryItem] {
@@ -5907,33 +6445,6 @@ extension V1Wire.ListCardChangesQuery: V1Wire.Query {
         items.append(QueryItem("since", V1Wire.queryNumber(self.since)))
         if let value = self.cursor { items.append(QueryItem("cursor", value)) }
         if let value = self.limit { items.append(QueryItem("limit", String(value))) }
-        return items
-    }
-}
-
-extension V1Wire.FindDuplicateCardQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        items.append(QueryItem("url", self.url))
-        return items
-    }
-}
-
-extension V1Wire.GetCardQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.includeTrashed { items.append(QueryItem("includeTrashed", (value ? "true" : "false"))) }
-        return items
-    }
-}
-
-extension V1Wire.DeleteCardQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.permanent { items.append(QueryItem("permanent", (value ? "true" : "false"))) }
         return items
     }
 }
@@ -5976,16 +6487,6 @@ extension V1Wire.ListTopSitesQuery: V1Wire.Query {
     }
 }
 
-extension V1Wire.GetHiddenCardsQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.view { items.append(QueryItem("view", value.rawValue)) }
-        if let value = self.folder { items.append(QueryItem("folder", value)) }
-        return items
-    }
-}
-
 extension V1Wire.ListLibraryCardsQuery: V1Wire.Query {
     public var items: [V1Wire.QueryItem] {
         typealias QueryItem = V1Wire.QueryItem
@@ -6015,25 +6516,6 @@ extension V1Wire.ListLibraryCardsQuery: V1Wire.Query {
     }
 }
 
-extension V1Wire.ListCardLinkSuggestionsQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.q { items.append(QueryItem("q", value)) }
-        if let value = self.exclude { items.append(QueryItem("exclude", value)) }
-        return items
-    }
-}
-
-extension V1Wire.ListCardLinkTargetsQuery: V1Wire.Query {
-    public var items: [V1Wire.QueryItem] {
-        typealias QueryItem = V1Wire.QueryItem
-        var items: [QueryItem] = []
-        if let value = self.id { items += value.map { QueryItem("id", $0) } }
-        return items
-    }
-}
-
 extension V1Wire.PreviewFolderRuleQuery: V1Wire.Query {
     public var items: [V1Wire.QueryItem] {
         typealias QueryItem = V1Wire.QueryItem
@@ -6042,3 +6524,4 @@ extension V1Wire.PreviewFolderRuleQuery: V1Wire.Query {
         return items
     }
 }
+#endif

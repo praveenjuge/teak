@@ -10,6 +10,7 @@ import {
 } from "../../src/httpApi";
 import { KnownApiError } from "../../src/schemas/meta";
 import {
+  type NativeDeclaration,
   type NativeModels,
   type NativeRoot,
   type NativeType,
@@ -30,6 +31,7 @@ export interface V1OperationModel {
 }
 
 export interface V1Models extends NativeModels {
+  readonly answerStructs: ReadonlySet<string>;
   readonly bodyStructs: ReadonlySet<string>;
   readonly error: NativeType;
   readonly operations: readonly V1OperationModel[];
@@ -81,6 +83,41 @@ const identifierOf = (ast: SchemaAST.AST): string | undefined => {
   return typeof identifier === "string" ? identifier : undefined;
 };
 
+/** The declarations these types use, and those in turn, by dotted path. */
+export const declarationsIn = (
+  declarations: readonly NativeDeclaration[],
+  types: readonly (NativeType | undefined)[]
+): ReadonlySet<string> => {
+  const byPath = new Map(
+    declarations.map((declaration) => [declaration.path.join("."), declaration])
+  );
+  const found = new Set<string>();
+  const reach = (type: NativeType | undefined): void => {
+    if (type?._tag === "List") {
+      return reach(type.item);
+    }
+    if (type?._tag === "Map") {
+      return reach(type.value);
+    }
+    if (type?._tag !== "Named") {
+      return;
+    }
+    const key = type.path.join(".");
+    const declaration = byPath.get(key);
+    if (!declaration || found.has(key)) {
+      return;
+    }
+    found.add(key);
+    if (declaration._tag === "Struct") {
+      for (const field of declaration.fields) {
+        reach(field.type);
+      }
+    }
+  };
+  types.forEach(reach);
+  return found;
+};
+
 export const v1Models = (): V1Models => {
   const roots: NativeRoot[] = [{ name: ERROR_ROOT, schema: KnownApiError.ast }];
   const operations = V1_AREAS.flatMap(v1OperationsIn).map((id) => {
@@ -116,49 +153,17 @@ export const v1Models = (): V1Models => {
     sharedNames: SHARED_NAMES,
   });
   const typeOf = new Map(models.roots.map((root) => [root.name, root.type]));
-  const byPath = new Map(
-    models.declarations.map((declaration) => [
-      declaration.path.join("."),
-      declaration,
-    ])
-  );
-
-  const bodyStructs = new Set<string>();
-  const reach = (type: NativeType | undefined): void => {
-    if (!type) {
-      return;
-    }
-    if (type._tag === "List") {
-      reach(type.item);
-      return;
-    }
-    if (type._tag === "Map") {
-      reach(type.value);
-      return;
-    }
-    if (type._tag !== "Named") {
-      return;
-    }
-    const key = type.path.join(".");
-    const declaration = byPath.get(key);
-    if (declaration?._tag !== "Struct" || bodyStructs.has(key)) {
-      return;
-    }
-    bodyStructs.add(key);
-    for (const field of declaration.fields) {
-      reach(field.type);
-    }
-  };
-
   const resolved = operations.map((operation) => ({
     ...operation,
     answer: operation.answer ? typeOf.get(operation.answer) : undefined,
     body: operation.body ? typeOf.get(operation.body) : undefined,
     query: operation.query ? typeOf.get(operation.query) : undefined,
   }));
-  for (const operation of resolved) {
-    reach(operation.body);
-  }
+  const reached = (key: "answer" | "body") =>
+    declarationsIn(
+      models.declarations,
+      resolved.map((operation) => operation[key])
+    );
   const queryStructs = new Set(
     resolved.flatMap((operation) =>
       operation.query?._tag === "Named" ? [operation.query.path.join(".")] : []
@@ -168,7 +173,14 @@ export const v1Models = (): V1Models => {
   if (!error) {
     throw new Error("The error body has no native model");
   }
-  return { ...models, operations: resolved, bodyStructs, error, queryStructs };
+  return {
+    ...models,
+    operations: resolved,
+    answerStructs: reached("answer"),
+    bodyStructs: reached("body"),
+    error,
+    queryStructs,
+  };
 };
 
 export interface V1Sample {

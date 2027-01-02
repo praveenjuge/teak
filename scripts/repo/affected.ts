@@ -70,6 +70,7 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
   "apps/web": ["apps/docs/public", "scripts/lib"],
   "packages/api": [
     "apps/android/core/model/src/main/kotlin/com/praveenjuge/teak/core/model/V1Wire.kt",
+    "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1.swift",
     "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1Wire.swift",
   ],
   "packages/sdk": [

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Match, Result } from "effect";
 import type { NativeDeclaration, NativeType } from "./ir";
@@ -18,13 +19,23 @@ import {
   swiftRequestFunction,
   swiftType,
 } from "./swift";
-import { type V1Models, v1Models } from "./v1";
+import {
+  declarationsIn,
+  type V1Models,
+  type V1OperationModel,
+  v1Models,
+} from "./v1";
 
 const ROOT = join(import.meta.dir, "..", "..", "..", "..");
 
 export const SWIFT_V1_PATH = join(
   ROOT,
   "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1Wire.swift"
+);
+/** Names the operations the Apple app calls, as `Req.<operationId>(`. */
+const SWIFT_CALLS_PATH = join(
+  ROOT,
+  "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1.swift"
 );
 export const KOTLIN_V1_PATH = join(
   ROOT,
@@ -75,24 +86,77 @@ const queryShapes = (
 const REQUESTS_DOC =
   "Each operation as a function of its path parameters, its query and its body, so a call can't leave one out or misspell one.";
 
+const swiftCalls = (): ReadonlySet<string> =>
+  new Set(
+    [...readFileSync(SWIFT_CALLS_PATH, "utf8").matchAll(/\bReq\.(\w+)/g)].map(
+      ([, id]) => id as string
+    )
+  );
+
+const without = (from: ReadonlySet<string>, other: ReadonlySet<string>) =>
+  new Set([...from].filter((path) => !other.has(path)));
+
+/**
+ * The app's framework keeps every public type it's built with, so a release
+ * holds only the operations the app calls; debug builds, and so the tests,
+ * hold them all.
+ */
 export const renderSwiftV1 = (
-  models: V1Models = v1Models()
+  models: V1Models = v1Models(),
+  called: ReadonlySet<string> = swiftCalls()
 ): Result.Result<string, NativeModelRefused> =>
   Result.gen(function* () {
+    const isCalled = ({ id }: V1OperationModel) => called.has(id);
+    const shipped = models.operations.filter(isCalled);
+    const others = models.operations.filter((item) => !isCalled(item));
+    const shippedTypes = declarationsIn(
+      models.declarations,
+      shipped.flatMap(({ answer, body, query }) => [answer, body, query])
+    );
+    const isShipped = ({ path }: NativeDeclaration) =>
+      shippedTypes.has(path.join("."));
     const options = {
       namespace: "V1Wire",
       jsonType: "JSONValue",
       encodesNulls: models.bodyStructs,
+      decodedOnly: without(models.answerStructs, models.bodyStructs),
+      encodedOnly: without(models.bodyStructs, models.answerStructs),
       mutable: true,
     } as const;
     const typeOf = (type: NativeType | undefined) =>
       type ? swiftType(type, options) : "V1Wire.Empty";
     const queries = yield* queryShapes(models);
-    const conformances = yield* Result.all(
-      queries.structs.map((struct) =>
-        swiftQueryConformance(struct, options, queries.isEnum)
-      )
+    const conformances = (structs: readonly Struct[]) =>
+      Result.all(
+        structs.map((struct) =>
+          swiftQueryConformance(struct, options, queries.isEnum)
+        )
+      );
+    const shippedQueries = yield* conformances(
+      queries.structs.filter(isShipped)
     );
+    const otherQueries = yield* conformances(
+      queries.structs.filter((struct) => !isShipped(struct))
+    );
+    const operation = (item: V1OperationModel) =>
+      `        public static let ${operationName(item.id)} = Operation<${typeOf(item.body)}, ${typeOf(item.answer)}>(id: ${JSON.stringify(item.id)}, method: ${JSON.stringify(item.method)}, path: ${JSON.stringify(item.path)})`;
+    const requests = (items: readonly V1OperationModel[]) =>
+      items
+        .map((item) =>
+          swiftRequestFunction(
+            {
+              id: item.id,
+              parameters: item.parameters,
+              answer: typeOf(item.answer),
+              body: item.body ? typeOf(item.body) : undefined,
+              query: item.query
+                ? { type: typeOf(item.query), required: item.queryRequired }
+                : undefined,
+            },
+            "V1Wire"
+          )
+        )
+        .join("\n\n");
     return [
       `// ${HEADER}`,
       "import Foundation",
@@ -132,21 +196,8 @@ export const renderSwiftV1 = (
       "        public init() {}",
       "    }",
       "",
-      "    /// What every `/v1` operation has, whatever its body and answer.",
-      "    public protocol AnyOperation: Sendable {",
-      "        /// The OpenAPI `operationId`.",
-      "        var id: String { get }",
-      "        var method: String { get }",
-      "        /// With `{name}` for each path parameter.",
-      "        var path: String { get }",
-      "        /// Reads JSON as the answer and writes it back.",
-      "        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
-      "        /// Reads JSON as the body and writes it back.",
-      "        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
-      "    }",
-      "",
       "    /// A `/v1` operation: its method and path, and the types its body and answer read as.",
-      "    public struct Operation<Body: Codable & Sendable, Answer: Codable & Sendable>: AnyOperation, Hashable {",
+      "    public struct Operation<Body: Encodable & Sendable, Answer: Decodable & Sendable>: Sendable, Hashable {",
       "        public let id: String",
       "        public let method: String",
       "        public let path: String",
@@ -159,29 +210,20 @@ export const renderSwiftV1 = (
       '                return path.replacingOccurrences(of: "{\\(parameter.key)}", with: value)',
       "            }",
       "        }",
-      "",
-      "        public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
-      "            try encoder.encode(decoder.decode(Answer.self, from: data))",
-      "        }",
-      "",
-      "        public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
-      "            try encoder.encode(decoder.decode(Body.self, from: data))",
-      "        }",
       "    }",
       "",
       "    /// Every `/v1` operation, by `operationId`.",
       "    public enum Operations {",
-      ...models.operations.map(
-        (operation) =>
-          `        public static let ${operationName(operation.id)} = Operation<${typeOf(operation.body)}, ${typeOf(operation.answer)}>(id: ${JSON.stringify(operation.id)}, method: ${JSON.stringify(operation.method)}, path: ${JSON.stringify(operation.path)})`
-      ),
+      ...shipped.map(operation),
+      "",
+      "#if DEBUG",
+      ...others.map(operation),
       "",
       "        /// Every operation, in the order the API lists them.",
       "        public static let all: [any AnyOperation] = [",
-      ...models.operations.map(
-        (operation) => `            ${operationName(operation.id)},`
-      ),
+      ...models.operations.map(({ id }) => `            ${operationName(id)},`),
       "        ]",
+      "#endif",
       "    }",
       "",
       "    /// One query parameter and its value.",
@@ -201,6 +243,7 @@ export const renderSwiftV1 = (
       "        var items: [QueryItem] { get }",
       "    }",
       "",
+      "#if DEBUG",
       "    /// Each operation's query struct, by `operationId`.",
       "    public static let queries: [String: any (Query & Decodable).Type] = [",
       ...models.operations.flatMap((operation) =>
@@ -211,6 +254,7 @@ export const renderSwiftV1 = (
           : []
       ),
       "    ]",
+      "#endif",
       "",
       "    /// A number as JavaScript's `String(number)` writes it, as the API reads it.",
       "    public static func queryNumber(_ value: Double) -> String {",
@@ -221,7 +265,7 @@ export const renderSwiftV1 = (
       "    }",
       "",
       "    /// One `/v1` request: the operation, the values for its path parameters, its query and its body.",
-      "    public struct Request<Body: Codable & Sendable, Answer: Codable & Sendable>: Sendable {",
+      "    public struct Request<Body: Encodable & Sendable, Answer: Decodable & Sendable>: Sendable {",
       "        public let operation: Operation<Body, Answer>",
       "        /// Each path parameter's value, by name.",
       "        public let parameters: [String: String]",
@@ -241,31 +285,56 @@ export const renderSwiftV1 = (
       "",
       ...docLines(REQUESTS_DOC, "    "),
       "    public enum Requests {",
-      models.operations
-        .map((operation) =>
-          swiftRequestFunction(
-            {
-              id: operation.id,
-              parameters: operation.parameters,
-              answer: typeOf(operation.answer),
-              body: operation.body ? typeOf(operation.body) : undefined,
-              query: operation.query
-                ? {
-                    type: typeOf(operation.query),
-                    required: operation.queryRequired,
-                  }
-                : undefined,
-            },
-            "V1Wire"
-          )
-        )
-        .join("\n\n"),
+      requests(shipped),
+      "",
+      "#if DEBUG",
+      requests(others),
+      "#endif",
       "    }",
       "}",
       "",
-      swiftDeclarations(models.declarations, options),
+      swiftDeclarations(models.declarations.filter(isShipped), options),
       "",
-      conformances.join("\n\n"),
+      shippedQueries.join("\n\n"),
+      "",
+      "#if DEBUG",
+      "// What the app doesn't call, for the tests that read every operation's samples.",
+      "",
+      "extension V1Wire {",
+      "    /// What every `/v1` operation has, whatever its body and answer.",
+      "    public protocol AnyOperation: Sendable {",
+      "        /// The OpenAPI `operationId`.",
+      "        var id: String { get }",
+      "        /// Reads JSON as the answer and writes it back.",
+      "        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
+      "        /// Reads JSON as the body and writes it back.",
+      "        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
+      "    }",
+      "}",
+      "",
+      "extension V1Wire.Operation: V1Wire.AnyOperation {",
+      "    public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
+      "        try Self.rewrite(Answer.self, data, decoder, encoder)",
+      "    }",
+      "",
+      "    public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
+      "        try Self.rewrite(Body.self, data, decoder, encoder)",
+      "    }",
+      "",
+      "    /// A release only reads answers and only writes bodies; debug builds do both with either.",
+      "    private static func rewrite(_ type: Any.Type, _ data: Data, _ decoder: JSONDecoder, _ encoder: JSONEncoder) throws -> Data {",
+      "        guard let type = type as? any Codable.Type else { throw CocoaError(.coderInvalidValue) }",
+      "        return try encoder.encode(decoder.decode(type, from: data))",
+      "    }",
+      "}",
+      "",
+      swiftDeclarations(
+        models.declarations.filter((item) => !isShipped(item)),
+        options
+      ),
+      "",
+      otherQueries.join("\n\n"),
+      "#endif",
       "",
     ].join("\n");
   });

@@ -83,6 +83,9 @@ export const docLines = (doc: string | undefined, indent: string) =>
     : [];
 
 export interface SwiftOptions {
+  /** The structs only read from JSON, or only written as it. Debug builds do both, for the tests. */
+  readonly decodedOnly?: ReadonlySet<string>;
+  readonly encodedOnly?: ReadonlySet<string>;
   readonly encodesNulls?: ReadonlySet<string>;
   readonly jsonType: string;
   readonly mutable?: boolean;
@@ -116,12 +119,17 @@ const fieldType = (
   return field.optionalKey || field.nullable ? `${type}?` : type;
 };
 
+const debugOnly = (lines: readonly string[]) =>
+  lines.length > 0 ? ["#if DEBUG", ...lines, "#endif"] : [];
+
 const struct = (
   declaration: Extract<NativeDeclaration, { _tag: "Struct" }>,
   options: SwiftOptions
-): string[] => {
-  const writesNull =
-    options.encodesNulls?.has(declaration.path.join(".")) ?? false;
+): { readonly lines: string[]; readonly debug: string[] } => {
+  const path = declaration.path.join(".");
+  const decodedOnly = options.decodedOnly?.has(path) ?? false;
+  const encodedOnly = options.encodedOnly?.has(path) ?? false;
+  const writesNull = options.encodesNulls?.has(path) ?? false;
   const fields = declaration.fields.map((field) => ({
     field,
     name: swiftIdentifier(field.key),
@@ -139,9 +147,31 @@ const struct = (
     ({ name: fieldName, type }) =>
       `${fieldName}: ${type}${type.endsWith("?") ? " = nil" : ""}`
   );
-  return [
+  const reading =
+    clears.length > 0
+      ? [
+          "        public init(from decoder: any Decoder) throws {",
+          "            let container = try decoder.container(keyedBy: CodingKeys.self)",
+          ...fields.map(({ field, name: fieldName, type }) => {
+            const key = `.${bare(fieldName)}`;
+            const self = `self.${bare(fieldName)}`;
+            if (clears.some((clear) => clear.field === field)) {
+              return `            ${self} = try container.contains(${key}) ? container.decode(${type.slice(0, -1)}.self, forKey: ${key}) : nil`;
+            }
+            return type.endsWith("?")
+              ? `            ${self} = try container.decodeIfPresent(${type.slice(0, -1)}.self, forKey: ${key})`
+              : `            ${self} = try container.decode(${type}.self, forKey: ${key})`;
+          }),
+          "        }",
+        ]
+      : [];
+  const conformances = decodedOnly
+    ? "Decodable, Sendable"
+    : `${encodedOnly ? "Encodable" : "Codable"}, Sendable, Hashable`;
+  const full = [options.namespace, ...declaration.path].join(".");
+  const lines = [
     ...docLines(declaration.doc, "    "),
-    `    public struct ${name}: Codable, Sendable, Hashable {`,
+    `    public struct ${name}: ${conformances} {`,
     ...fields.flatMap(({ field, name: fieldName, type }) => [
       ...docLines(field.doc, "        "),
       `        public ${keyword} ${fieldName}: ${type}`,
@@ -165,26 +195,23 @@ const struct = (
           "        }",
         ]
       : []),
-    ...(clears.length > 0
-      ? [
-          "",
-          "        public init(from decoder: any Decoder) throws {",
-          "            let container = try decoder.container(keyedBy: CodingKeys.self)",
-          ...fields.map(({ field, name: fieldName, type }) => {
-            const key = `.${bare(fieldName)}`;
-            const self = `self.${bare(fieldName)}`;
-            if (clears.some((clear) => clear.field === field)) {
-              return `            ${self} = try container.contains(${key}) ? container.decode(${type.slice(0, -1)}.self, forKey: ${key}) : nil`;
-            }
-            return type.endsWith("?")
-              ? `            ${self} = try container.decodeIfPresent(${type.slice(0, -1)}.self, forKey: ${key})`
-              : `            ${self} = try container.decode(${type}.self, forKey: ${key})`;
-          }),
-          "        }",
-        ]
-      : []),
+    ...(reading.length > 0 && !encodedOnly ? ["", ...reading] : []),
     "    }",
   ];
+  const debug = [
+    ...(decodedOnly ? [`extension ${full}: Encodable {}`] : []),
+    ...(encodedOnly && reading.length === 0
+      ? [`extension ${full}: Decodable {}`]
+      : []),
+    ...(encodedOnly && reading.length > 0
+      ? [
+          `extension ${full}: Decodable {`,
+          ...reading.map((line) => line.slice(4)),
+          "}",
+        ]
+      : []),
+  ];
+  return { lines, debug };
 };
 
 const enumeration = (
@@ -236,11 +263,13 @@ export const swiftDeclaration = (
   options: SwiftOptions
 ): string => {
   const outer = [options.namespace, ...declaration.path.slice(0, -1)].join(".");
-  const body =
+  const { lines, debug } =
     declaration._tag === "Struct"
       ? struct(declaration, options)
-      : enumeration(declaration);
-  return [`extension ${outer} {`, ...body, "}"].join("\n");
+      : { lines: enumeration(declaration), debug: [] };
+  return [`extension ${outer} {`, ...lines, "}", ...debugOnly(debug)].join(
+    "\n"
+  );
 };
 
 export const swiftDeclarations = (
