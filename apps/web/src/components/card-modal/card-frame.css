@@ -1,8 +1,9 @@
 @layer components {
   .card-panel-frame {
     position: fixed;
-    inset-block: 0;
+    top: var(--teak-page-header-height);
     right: 0;
+    bottom: 0;
     display: flex;
     width: var(--teak-card-panel-width);
     flex-direction: column;
@@ -12,6 +13,11 @@
       animation: enter 150ms ease;
       transition-duration: 150ms;
       --enter-opacity: 0;
+    }
+
+    /* Over a Revisit deck, which has no page header. */
+    .card-overlay ~ & {
+      top: 0;
     }
   }
 

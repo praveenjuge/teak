@@ -37,19 +37,27 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    margin-inline: -1rem;
     margin-bottom: 0.75rem;
     border-bottom-width: 1px;
     border-color: transparent;
     background-color: color-mix(in oklab, var(--background) 85%, transparent);
-    padding-inline: 1rem;
+    padding-inline: max(1rem, (100% - 78rem) / 2);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     transition: var(--transition-colors);
 
-    &[data-scrolled] {
+    /* A card open beside the page starts right under this line. */
+    &[data-scrolled],
+    :root:has([data-card-layout="panel"][data-open]) & {
       border-color: var(--border);
     }
+  }
+
+  /* What is under a page's header. It lines up with the header, and makes room
+     on the right for an open card, which the header doesn't. */
+  .page-body {
+    padding-right: max(var(--teak-content-right) + 1rem, (100% - 78rem) / 2);
+    padding-left: max(1rem, (100% - 78rem) / 2);
   }
 
   .page-header-row {
@@ -165,7 +173,6 @@
 
   .app-main {
     position: relative;
-    margin-right: var(--teak-content-right);
     display: flex;
     width: 100%;
     min-width: 0;
@@ -176,10 +183,7 @@
   }
 
   .app-page {
-    margin-inline: auto;
     width: 100%;
-    max-width: 80rem;
-    padding-inline: 1rem;
     padding-bottom: 2.5rem;
   }
 }

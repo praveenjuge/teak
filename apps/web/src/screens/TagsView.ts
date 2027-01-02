@@ -413,7 +413,7 @@ export const TagList = Html.component({
       Placed: ($) => $.model,
     },
     view: (h, { id }) =>
-      h.div.children(
+      h.div.class("page-body").children(
         h.props.rows.length ? table(h, h.props, id) : fallback(h, h.props),
         h.props.more &&
           h.div.class("tags-more").children(

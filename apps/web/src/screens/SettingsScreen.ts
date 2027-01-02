@@ -31,30 +31,32 @@ export const SettingsScreen = Html.component({
   view: (h) =>
     h.div.class("no-box").children(
       SettingsHeader(h, { key: "header", props: {} }),
-      h.div.class(settingsColumns).children(
-        h.aside
-          .class(settingsAside)
-          .children(
-            h.div
-              .class(settingsSticky)
-              .children(SettingsNav(h, { key: "nav", props: {} }))
-          ),
-        h.div
-          .attr("data-slot", "settings-content")
-          .class(settingsContent)
-          .children(
-            SETTINGS_PAGES[h.props.section](h, {
-              key: h.props.section,
-              fallback: (result) =>
-                result._tag === "Failure"
-                  ? PageFailed(h, {
-                      key: "failed",
-                      props: { boundary: "settings", cause: result.cause },
-                    })
-                  : h.div,
-              props: {},
-            })
-          )
+      h.div.class("page-body").children(
+        h.div.class(settingsColumns).children(
+          h.aside
+            .class(settingsAside)
+            .children(
+              h.div
+                .class(settingsSticky)
+                .children(SettingsNav(h, { key: "nav", props: {} }))
+            ),
+          h.div
+            .attr("data-slot", "settings-content")
+            .class(settingsContent)
+            .children(
+              SETTINGS_PAGES[h.props.section](h, {
+                key: h.props.section,
+                fallback: (result) =>
+                  result._tag === "Failure"
+                    ? PageFailed(h, {
+                        key: "failed",
+                        props: { boundary: "settings", cause: result.cause },
+                      })
+                    : h.div,
+                props: {},
+              })
+            )
+        )
       )
     ),
 });

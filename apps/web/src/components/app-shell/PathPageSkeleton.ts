@@ -79,7 +79,9 @@ export const PathPageSkeleton = Html.component({
             ),
         title: pageTitle(h, titleFor(pathname, i18n)),
       }),
-      CardsGrid(h, { key: "cards", props: {} })
+      h.div
+        .class("page-body")
+        .children(CardsGrid(h, { key: "cards", props: {} }))
     );
   },
 });

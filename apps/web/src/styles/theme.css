@@ -225,6 +225,8 @@
   --teak-content-left: 0px;
   --teak-content-right: 0px;
   --teak-card-panel-width: 460px;
+  /* The page header's row, and the line under it. */
+  --teak-page-header-height: calc(3.25rem + 1px);
   --teak-toaster-center: calc(
     50% + (var(--teak-content-left) - var(--teak-content-right)) / 2
   );

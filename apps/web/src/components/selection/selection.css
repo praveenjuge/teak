@@ -57,7 +57,7 @@
   .bulk-bar {
     position: fixed;
     top: 0;
-    right: var(--teak-content-right);
+    right: 0;
     left: var(--teak-content-left);
     z-index: 50;
     border-bottom-width: 1px;

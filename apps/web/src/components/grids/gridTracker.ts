@@ -83,6 +83,11 @@ const widthSliding = () =>
         animation.transitionProperty === "width" &&
         animation.playState === "running"
     );
+/** The room a card open beside the library takes (theme.css). */
+const roomForCard = () =>
+  getComputedStyle(document.documentElement).getPropertyValue(
+    "--teak-content-right"
+  );
 /** Column widths whose heights are kept: closing a card goes back to one. */
 const KEPT_WIDTHS = 3;
 
@@ -220,6 +225,8 @@ export const TrackGrid = Mount.makeStream(
             (key) => key !== null && glide.topOf(key) !== null
           ) ?? glide.firstSeen();
 
+        /** The room a card had when the grid was last laid out. */
+        let cardRoom = roomForCard();
         /** The width seen a frame ago, while it isn't laid out for yet. */
         let changing: { since: number; width: number } | null = null;
         /**
@@ -245,12 +252,20 @@ export const TrackGrid = Mount.makeStream(
           if (width === 0 || width === resizing?.width) {
             return;
           }
-          if (frame && width !== frame.width && stillChanging(width)) {
+          // A card takes its room in one step. Waiting for more would show the
+          // old layout cut off at the card's edge.
+          if (
+            frame &&
+            width !== frame.width &&
+            cardRoom === roomForCard() &&
+            stillChanging(width)
+          ) {
             inFrame();
             return;
           }
           const next = frameOf(grid);
           if (width !== frame?.width) {
+            cardRoom = roomForCard();
             const columnWidth = columnWidthIn(width);
             if (columnWidth !== heights.width) {
               heightsAt(columnWidth);

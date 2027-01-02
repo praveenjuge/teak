@@ -27,7 +27,7 @@ export const PageFailed = Html.component({
     if (reloadingForStaleChunk()) {
       return h.div;
     }
-    return h.div.class("no-box").children(
+    return h.div.class(menuButton ? "page-body" : "no-box").children(
       menuButton &&
         h.div
           .class("page-failed-header")

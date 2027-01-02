@@ -29,10 +29,26 @@ test("a card opens beside the library, which stays usable", ({
         );
       });
 
+      const header = browser.locator("[data-page-header]");
+      const search = screen.getByRole("combobox");
+
       yield* gotoApp(browser, "/");
+      yield* Effect.promise(() => expect(tile(newerId)).toBeVisible());
+      const headerBox = yield* Effect.promise(() => header.boundingBox());
+      const searchBox = yield* Effect.promise(() => search.boundingBox());
       yield* Effect.promise(() => tile(newerId).click());
       yield* shows(newerId, newer);
       yield* Effect.promise(() => expect(panel).toBeFocused());
+
+      // The header keeps its place over the panel, which starts under it.
+      expect(yield* Effect.promise(() => header.boundingBox())).toEqual(
+        headerBox
+      );
+      expect(yield* Effect.promise(() => search.boundingBox())).toEqual(
+        searchBox
+      );
+      const panelBox = yield* Effect.promise(() => panel.boundingBox());
+      expect(panelBox?.y).toBe(headerBox?.height ?? 0);
 
       // Another tile, or an arrow key, swaps the card in the panel.
       yield* Effect.promise(() => tile(olderId).click());
@@ -41,7 +57,6 @@ test("a card opens beside the library, which stays usable", ({
       yield* shows(newerId, newer);
 
       // The library's search works with a card open.
-      const search = screen.getByRole("combobox");
       yield* Effect.promise(() => search.click());
       yield* Effect.promise(() => search.pressSequentially("Older"));
       yield* Effect.promise(() => expect(search).toHaveValue("Older"));

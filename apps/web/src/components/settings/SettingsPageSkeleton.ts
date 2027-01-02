@@ -44,7 +44,7 @@ export const SettingsPageSkeleton = Html.component({
   update: () => null,
   view: (h) => {
     const { i18n, pathname } = h.reads;
-    return h.div.class("settings-skeleton-page").children(
+    return h.div.class("settings-skeleton-page page-body").children(
       // The live header's button does nothing until the app is here.
       h.div.class("settings-skeleton-header").children(
         h.div.class(headerRow).children(

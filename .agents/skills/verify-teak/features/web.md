@@ -473,7 +473,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 
 Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find](./web.md#find)). Undo anything done to seeded cards.
 
-- **Side panel.** 1440×900, click a tile: the panel (520 px) at the right edge has the focus, the grid folds to fewer columns and the open tile is ringed. 1280 px: 460 px wide; 1920 px: 600 px; 1024 px: it lies over the library; below 768 px: a sheet.
+- **Side panel.** 1440×900, click a tile: the panel (520 px) at the right edge, under the page's header, has the focus, the grid folds to fewer columns and the open tile is ringed. The header spans the panel, and its title, search and buttons don't move. 1280 px: 460 px wide; 1920 px: 600 px; 1024 px: it lies over the library; below 768 px: a sheet.
 - **Card over Revisit.** `/?sort=revisit`, press the card: the panel lies over the dimmed deck, whose keys do nothing. Escape closes the card, a second one the deck.
 - **Lightbox.** Click an image in an open card: it fills the window. Escape, the picture, "Close" or the dark part closes only the lightbox. A video plays on from the same second, both ways. Once more at 390×844.
 - **Card intent.** Hovering a card briefly starts its details request; opening it within five seconds uses that answer.
