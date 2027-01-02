@@ -623,6 +623,15 @@ export const editorCases = [
       saves: "See [Teak](https://teakvault.com) now",
     },
     {
+      name: "a link ending in a backslash over selected text links it",
+      note: "See Teak now",
+      steps: [
+        { at: "See |Teak", to: "Teak| now" },
+        { paste: "https://teakvault.com/files\\" },
+      ],
+      saves: "See [Teak](<https://teakvault.com/files\\\\>) now",
+    },
+    {
       name: "HTML stays text",
       note: "",
       steps: [

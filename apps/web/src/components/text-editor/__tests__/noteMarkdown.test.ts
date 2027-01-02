@@ -30,6 +30,14 @@ const fixtures = [
   ["entities", "Fish &amp; chips &lt;3"],
   ["hard breaks", "First  \nSecond"],
   ["links", "[Teak](https://teakvault.com)"],
+  [
+    "a link whose address ends in a backslash",
+    "[Files](<https://teakvault.com/files\\\\>)",
+  ],
+  [
+    "a link whose address has a backslash before a sign",
+    "[Files](<https://teakvault.com/a\\\\*b\\\\\\<c>)",
+  ],
   ["divider", "Before\n\n---\n\nAfter"],
   ["a table", "| Name | State |\n| --- | --- |\n| Alpha | Ready |"],
   [

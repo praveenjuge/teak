@@ -461,7 +461,7 @@ const canFlank = (inner: string, outer: string) =>
   (outer.length === 1 && PUNCTUATION.test(outer));
 
 const destination = (href: string) =>
-  /[\s<>()]/u.test(href) ? `<${href.replace(/[<>]/gu, "\\$&")}>` : href;
+  /[\s<>()\\]/u.test(href) ? `<${href.replace(/[<>\\]/gu, "\\$&")}>` : href;
 
 const AFTER_BARE_LINK = /^(?:$|[\s*~)])/u;
 const BEFORE_BARE_LINK = /(?:^|[\s(*~])$/u;
