@@ -16,7 +16,6 @@ enum PostHogReporting {
         options.flushAt = 20
         options.flushIntervalSeconds = 30
         #if os(iOS)
-        options.sessionReplay = false
         options.surveys = true
         #endif
         options.errorTrackingConfig.autoCapture = true

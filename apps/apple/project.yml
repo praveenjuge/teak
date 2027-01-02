@@ -14,6 +14,8 @@ packages:
   PostHog:
     url: https://github.com/PostHog/posthog-ios
     exactVersion: 4.8.0
+    # Every trait but SessionReplay, which Teak never turns on and which brings libwebp.
+    traits: [CrashReporting, Surveys]
 
 settings:
   base:
@@ -44,6 +46,7 @@ settings:
       TEAK_ENVIRONMENT: development
       TEAK_DISPLAY_NAME: Teak Dev
     Release:
+      SWIFT_OPTIMIZATION_LEVEL: -Osize
       TEAK_APP_API_URL: https://teakvault.com/api
       TEAK_WORKOS_URL: https://api.workos.com
       TEAK_WEB_URL: https://teakvault.com/app

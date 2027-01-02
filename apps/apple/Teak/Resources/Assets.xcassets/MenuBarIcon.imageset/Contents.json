@@ -2,7 +2,7 @@
   "images" : [
     {
       "filename" : "MenuBarIcon.svg",
-      "idiom" : "universal"
+      "idiom" : "mac"
     }
   ],
   "info" : {
