@@ -467,7 +467,14 @@ final class LibraryFlowTests: XCTestCase {
         tap(tab("Settings"))
         #endif
         tap(scrolled(to: app.buttons["settings.logOut"].firstMatch))
-        tap(confirmation("Sign out").waitToAppear())
+        #if os(iOS)
+        // The row behind the confirmation has the same name.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Sign out",
+                                                       "settings.logOut")).firstMatch
+        #else
+        let confirm = confirmation("Sign out")
+        #endif
+        tap(confirm.waitToAppear())
         app.buttons["signIn.emailSignIn"].waitToAppear(20)
         #if os(macOS)
         XCTAssertFalse(app.windows["Settings"].exists || app.windows["Account"].exists)

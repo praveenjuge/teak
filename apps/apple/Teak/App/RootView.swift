@@ -189,18 +189,8 @@ struct LibraryTab: View {
     @Environment(AppRouter.self) private var router
     @State private var isDropTargeted = false
 
-    var body: some View {
-        NavigationStack(path: $path) {
-            LibraryView(library: library, namespace: namespace)
-                .navigationDestination(for: CardRoute.self) { route in
-                    CardDetailView(route: route, library: library)
-                        .id(route.id)
-                        #if os(iOS)
-                        .navigationTransition(.zoom(sourceID: route.id, in: namespace))
-                        #endif
-                }
-        }
-        .environment(\.filterLibrary, LibraryFilterAction(
+    private var filterLibrary: LibraryFilterAction {
+        LibraryFilterAction(
             tag: { tag in
                 path.removeAll()
                 library.filterByTag(tag)
@@ -208,7 +198,22 @@ struct LibraryTab: View {
             type: { type in
                 path.removeAll()
                 library.filterByType(type)
-            }))
+            })
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            LibraryView(library: library, namespace: namespace)
+                .navigationDestination(for: CardRoute.self) { route in
+                    CardDetailView(route: route, library: library)
+                        .id(route.id)
+                        // On the page itself: on iPad it doesn't get what's set outside the stack.
+                        .environment(\.filterLibrary, filterLibrary)
+                        #if os(iOS)
+                        .navigationTransition(.zoom(sourceID: route.id, in: namespace))
+                        #endif
+                }
+        }
         .onDrop(of: [.fileURL, .image, .movie, .audio, .pdf, .url, .plainText, .data], isTargeted: $isDropTargeted) { providers in
             Task { await capture.save(providers) }
             return true
