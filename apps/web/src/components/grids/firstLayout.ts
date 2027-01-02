@@ -156,12 +156,6 @@ const navigationEntry = (): PerformanceNavigationTiming | undefined =>
     PerformanceNavigationTiming | undefined;
 
 /**
- * The URL this document loaded at: an in-app navigation is not a reload. Read
- * once, at module load, because the router changes the URL after that.
- */
-const loadedAt = typeof window === "undefined" ? "" : window.location.href;
-
-/**
  * Scrolls a reloaded page back. The router does so too, but only once the app
  * runs, so the page would show its top until then; a page that streamed as
  * loading has no grid to scroll yet, and takes its go when the grid arrives.
@@ -171,11 +165,16 @@ export const restoreScroll = () => {
     return;
   }
   scrolledBack = true;
+  const loaded = navigationEntry();
+  // Another page was loaded, and a link in it led here: start at the top.
+  if (loaded?.name !== window.location.href) {
+    return;
+  }
   const y = keptScroll(
     () => sessionStorage.getItem(SCROLL_KEY),
-    loadedAt,
+    window.location.href,
     window.scrollY,
-    navigationEntry()?.type
+    loaded.type
   );
   if (y !== undefined) {
     window.scrollTo(0, y);

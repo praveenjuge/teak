@@ -151,6 +151,37 @@ test("a reload is scrolled to where it was from the first frame", ({
     })
   ));
 
+test("the library opens at its top from a reloaded Settings", ({
+  browser,
+  screen,
+  webAccount,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* seedScenario(webAccount, "ordering");
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() => watchFrames(browser));
+      yield* Effect.promise(() =>
+        browser.evaluate(() => {
+          window.scrollTo(0, 400);
+          return null;
+        })
+      );
+      yield* pageIdle(browser);
+      // Leaving keeps the library's position; Settings has none of its own.
+      yield* gotoApp(browser, "/settings");
+      yield* reloadApp(browser);
+      yield* Effect.promise(() =>
+        screen.getByRole("link", "Everything").first().click()
+      );
+      yield* expectLibrary(screen);
+      yield* expectSettledAtOnce(browser);
+      expect(
+        yield* Effect.promise(() => browser.evaluate(() => window.scrollY))
+      ).toBe(0);
+    })
+  ));
+
 test("coming to the library from Settings draws every card in its place", ({
   browser,
   screen,
