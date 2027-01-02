@@ -40,10 +40,6 @@ const typeEntries = Object.entries(DEMO_CARD_TYPES) as [
   { icon: string; label: string },
 ][];
 
-const cardsById = Object.fromEntries(
-  columns.flat().map((card) => [card.id, card])
-);
-
 const sidebarTop = [
   { icon: "plus", label: "New" },
   { icon: "layout-grid", label: "Everything", active: true },
@@ -400,7 +396,6 @@ const chipClass =
   {[...typeEntries.map(([type, { icon }]) => [type, icon]), ["hash", "hash"], ["sparkles", "sparkles"], ["play", "play"], ["plus", "plus"], ["heart", "heart"], ["trash", "trash-2"]].map(([key, icon]) => (
     <template data-demo-icon={key}><Icon name={icon} size={14} /></template>
   ))}
-  <script is:inline type="application/json" data-demo-cards set:html={JSON.stringify(cardsById)} />
 </div>
 
 <script>

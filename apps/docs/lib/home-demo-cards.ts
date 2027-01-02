@@ -312,7 +312,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
   ],
 ];
 
-const DEMO_CARDS_BY_ID = new Map(
+export const DEMO_CARDS_BY_ID = new Map(
   DEMO_COLUMNS.flat().map((card) => [card.id, card])
 );
 

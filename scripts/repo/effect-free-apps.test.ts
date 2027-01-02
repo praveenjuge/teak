@@ -37,7 +37,7 @@ const jsx = new Bun.Transpiler({ loader: "tsx" });
 /** An Astro component's frontmatter and its bundled scripts, which are the `<script>`s with no attributes. */
 const astroCode = (source: string): string[] => [
   /^---\n([\s\S]*?)\n---/.exec(source)?.[1] ?? "",
-  ...[...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+  ...[...source.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)].map(
     (match) => match[1] ?? ""
   ),
 ];
@@ -99,6 +99,9 @@ describe("apps that stay free of Effect", () => {
         '---\nimport a from "effect";\na();\n---\n<p/><script>import b from "effect/ui"; b();</script>'
       )
     ).toEqual(["effect", "effect/ui"]);
+    expect(
+      importsOf("a.astro", '<script>import "effect";</SCRIPT\n><p>no code</p>')
+    ).toEqual(["effect"]);
   });
 
   test("none of their files imports it, tests and types included", () => {

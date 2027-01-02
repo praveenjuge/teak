@@ -1,6 +1,7 @@
 import type { CardType } from "@teak/shared/constants";
 import {
   DEMO_CARD_TYPES,
+  DEMO_CARDS_BY_ID,
   type DemoCard,
   noteParts,
   SHORT_NOTE,
@@ -42,9 +43,6 @@ export function mountHomeAppDemo(root: HTMLElement) {
   const $ = <T extends Element>(selector: string) =>
     root.querySelector<T>(selector) as T;
 
-  const cards: Record<string, DemoCard> = JSON.parse(
-    $<HTMLScriptElement>("[data-demo-cards]").textContent ?? "{}"
-  );
   const grid = $<HTMLElement>("[data-demo-grid]");
   const noteItem = $<HTMLElement>("[data-demo-note-item]");
   const filters = $<HTMLElement>("[data-demo-filters]");
@@ -77,6 +75,15 @@ export function mountHomeAppDemo(root: HTMLElement) {
   const cardButtons = () => [
     ...grid.querySelectorAll<HTMLButtonElement>("[data-card-id]"),
   ];
+
+  /** The cards on this page in the order they're drawn, then saved notes. */
+  const cards: Record<string, DemoCard> = {};
+  for (const { dataset } of cardButtons()) {
+    const card = DEMO_CARDS_BY_ID.get(dataset.cardId ?? "");
+    if (card) {
+      cards[card.id] = card;
+    }
+  }
 
   const hasFilters = () =>
     state.favorites ||

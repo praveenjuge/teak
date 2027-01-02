@@ -206,8 +206,12 @@ const showPictures = (grid: Element) => {
   }
 };
 
+const SIZES_SOURCE = `{${Object.entries(SIZES)
+  .map(([name, size]) => `${name}:${size}`)
+  .join()}}`;
+
 /**
  * The same, for the page to run on the server's HTML. A bundler that keeps
  * names wraps functions in `__name`, which the page doesn't have.
  */
-export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${JSON.stringify(SIZES)})};${RESTORE_SCROLL};(${showPictures})(grid)})()`;
+export const LAY_OUT_GRID = `(()=>{const __name=(f)=>f;const grid=document.querySelector('[data-slot="masonry-layout"].card-grid-rows');if(!grid)return;window.__teakGrid={grid,end:(${layOut})(grid,${planMasonry},${SIZES_SOURCE})};${RESTORE_SCROLL};(${showPictures})(grid)})()`;
