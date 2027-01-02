@@ -46,7 +46,8 @@
     "playwright-core": "1.65.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "teak-sdk": "workspace:*"
+    "teak-sdk": "workspace:*",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@effect/tsgo": "0.76.2",
