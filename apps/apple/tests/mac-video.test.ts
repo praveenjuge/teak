@@ -32,7 +32,12 @@ const macLines = (source: string): string[] => {
     } else if (directive) {
       const last = open.at(-1);
       if (last) {
-        last.taken = last.otherwise;
+        const next =
+          directive === "elseif"
+            ? onMac(condition)
+            : { otherwise: false, taken: true };
+        last.taken = last.otherwise && next.taken;
+        last.otherwise &&= next.otherwise;
       }
     }
     return !directive && open.every(({ taken }) => taken);
@@ -40,7 +45,9 @@ const macLines = (source: string): string[] => {
 };
 
 const usesVideoPlayer = (source: string) =>
-  macLines(source).some((line) => /\bVideoPlayer\(/u.test(line));
+  macLines(source).some((line) =>
+    /\bVideoPlayer(?:<[^(]*>)?(?:\.init)?\(/u.test(line)
+  );
 
 describe("video in the Mac app", () => {
   test("SwiftUI's VideoPlayer is never compiled for the Mac", async () => {
@@ -59,6 +66,17 @@ describe("video in the Mac app", () => {
 
   test.each([
     ["VideoPlayer(player: p)", true],
+    ["VideoPlayer.init(player: p)", true],
+    ["VideoPlayer<EmptyView>(player: p)", true],
+    [
+      "#if os(iOS)\nA()\n#elseif os(macOS)\nA()\n#else\nVideoPlayer(player: p)\n#endif",
+      false,
+    ],
+    ["#if DEBUG\nA()\n#elseif os(iOS)\nVideoPlayer(player: p)\n#endif", false],
+    [
+      "#if DEBUG\nA()\n#elseif BETA\nA()\n#else\nVideoPlayer(player: p)\n#endif",
+      true,
+    ],
     ["#if os(iOS)\nVideoPlayer(player: p)\n#endif", false],
     ["#if os(macOS)\nA()\n#else\nVideoPlayer(player: p)\n#endif", false],
     [
