@@ -10,7 +10,7 @@ import {
   observeResize,
 } from "@/lib/scoped";
 import { cardElement, cardElements, cardIdOf } from "../cards/cardElement";
-import { keepScroll, layOutFirst } from "./firstLayout";
+import { keepScroll, layOutFirst, restoreScroll } from "./firstLayout";
 import { columnWidthIn } from "./gridColumns";
 import { KEY_ATTRIBUTE, makeGridGlide } from "./gridGlide";
 import { rememberedGrid, rememberGrid } from "./gridMemory";
@@ -136,6 +136,9 @@ export const TrackGrid = Mount.makeStream(
             (end) => Effect.sync(end)
           );
         }
+        // A grid the app drew has no page script left to scroll it back, so
+        // this is the first moment the load can.
+        yield* Effect.sync(() => restoreScroll());
 
         const glide = makeGridGlide(grid);
         let frame: typeof Frame.Type | null = null;
