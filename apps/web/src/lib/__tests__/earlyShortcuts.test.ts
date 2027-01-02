@@ -153,5 +153,7 @@ test("a page that never goes live gets its keys back, and keeps the text", () =>
   setSystemTime(start + 15_001);
   expect(press("b")).toBe(true);
   expect(earlyNote()).toBe("a");
+  press("Escape");
+  expect(earlyNote()).toBeUndefined();
   setSystemTime();
 });
