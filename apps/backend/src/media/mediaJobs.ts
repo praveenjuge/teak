@@ -35,6 +35,7 @@ import { FilesBucket, type R2ReadFailed } from "../services";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
 import { type ContainerError, containerStep } from "./containerPool";
 import {
+  isJpeg,
   RendererDeclined,
   type RendererEnv,
   type RendererError,
@@ -252,15 +253,13 @@ export const animationPalette = (
 
 export interface PdfPageBytes {
   height: number;
-  pageCount: number | null;
   png: Uint8Array;
   width: number;
 }
 
 export const pdfPageBytes = (
   env: MediaJobsEnv,
-  sourceKey: string,
-  page = 1
+  sourceKey: string
 ): Effect.Effect<PdfPageBytes, RendererError> =>
   Effect.gen(function* () {
     const result = yield* renderer(env, {
@@ -268,11 +267,7 @@ export const pdfPageBytes = (
       outputs: {
         page: { kind: "png", maxBytes: MAX_PAGE_BYTES, required: true },
       },
-      // Page 1 keeps the path an older renderer image already serves.
-      ...rendererJob(
-        "pdfPage",
-        `?max=${MAX_RENDER_DIMENSION}${page > 1 ? `&page=${page}` : ""}`
-      ),
+      ...rendererJob("pdfPage", `?max=${MAX_RENDER_DIMENSION}`),
     });
     const size = result.manifest.page as Record<string, unknown> | undefined;
     const width = positiveInteger(size?.width, MAX_IMAGE_SIDE);
@@ -280,15 +275,49 @@ export const pdfPageBytes = (
     if (!(width && height)) {
       return yield* new RendererDeclined("page_size_missing");
     }
-    // A renderer image from before `page` draws page 1 for any page.
-    if (page > 1 && result.manifest.pageNumber !== page) {
-      return yield* new RendererDeclined("page_not_supported");
-    }
     return {
       height,
-      pageCount: positiveInteger(result.manifest.pages, 1_000_000),
       png: result.parts.get("page") as Uint8Array,
       width,
+    };
+  });
+
+export interface PdfPagePicture {
+  bytes: Uint8Array;
+  mediaType: string;
+  pageCount: number | null;
+}
+
+/**
+ * A page to read the words of: a JPEG, a tenth of a scan's size as a PNG, so
+ * several can be held at once. A renderer image from before `format` ignores
+ * it and answers a PNG.
+ */
+export const pdfPagePicture = (
+  env: MediaJobsEnv,
+  sourceKey: string,
+  page: number
+): Effect.Effect<PdfPagePicture, RendererError> =>
+  Effect.gen(function* () {
+    const { manifest, parts } = yield* renderer(env, {
+      openSource: r2SourceOpener(env.BUCKET, sourceKey),
+      outputs: {
+        page: { kind: "picture", maxBytes: MAX_PAGE_BYTES, required: true },
+      },
+      ...rendererJob(
+        "pdfPage",
+        `?max=${MAX_RENDER_DIMENSION}&page=${page}&format=jpeg`
+      ),
+    });
+    // A renderer image from before `page` draws page 1 for any page.
+    if (page > 1 && manifest.pageNumber !== page) {
+      return yield* new RendererDeclined("page_not_supported");
+    }
+    const bytes = parts.get("page") as Uint8Array;
+    return {
+      bytes,
+      mediaType: isJpeg(bytes) ? "image/jpeg" : "image/png",
+      pageCount: positiveInteger(manifest.pages, 1_000_000),
     };
   });
 
