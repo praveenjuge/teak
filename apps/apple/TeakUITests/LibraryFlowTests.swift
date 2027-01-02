@@ -380,6 +380,8 @@ final class LibraryFlowTests: XCTestCase {
         }
         #if os(macOS)
         let field = app.sheets.textFields.firstMatch.waitToAppear()
+        // With Keyboard navigation on, macOS gives an alert's focus to Cancel.
+        tap(field)
         #else
         let field = app.alerts.textFields.firstMatch.waitToAppear()
         #endif

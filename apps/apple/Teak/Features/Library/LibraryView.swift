@@ -331,8 +331,12 @@ struct LibraryView: View {
             .draggable(card.url.flatMap(SafeURL.sanitize) ?? CardSheet.webURL(cardId: card.id, base: app.config.webURL))
             #endif
             .accessibilityAddTraits(selected == true ? .isSelected : [])
-            .accessibilityIdentifier("card.\(card.id)")
         }
+        #if os(macOS)
+        // Swipe actions hide the button from a lookup by position, which VoiceOver does under the pointer.
+        .accessibilityElement(children: .combine)
+        #endif
+        .accessibilityIdentifier("card.\(card.id)")
     }
 
     private func open(_ card: CardSummary) {
