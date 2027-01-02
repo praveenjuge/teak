@@ -17,6 +17,7 @@ it.live("cards from the browser's copy come with their tiles' words", () =>
     ] as unknown as ClientCard[];
     close = setLocalLibrary({
       answers: () => true,
+      caughtUp: Effect.void,
       changed: () => {},
       matches: () => undefined,
       page: () => Effect.succeed({ items, pageInfo: { hasMore: false } }),

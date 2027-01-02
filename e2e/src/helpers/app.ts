@@ -5,7 +5,6 @@ import {
 } from "@teak/scripts/dev/local-stack/config";
 import { createWorkosTestSession } from "@teak/scripts/lib/workos-test-session";
 import { Effect } from "effect";
-import { createTeakClient, staticTokenProvider } from "teak-sdk";
 import { createApiKey, makeAccount, openVault } from "../effect/account";
 import { Emulator } from "../effect/emulator";
 import { as, V1 } from "../effect/v1";
@@ -35,12 +34,8 @@ export interface AccountState {
   password?: string;
 }
 
-export const clientFor = (apiKey: string) =>
-  createTeakClient({
-    baseUrl: env.apiUrl,
-    tokenProvider: staticTokenProvider(apiKey),
-    userAgent: "teak-e2e",
-  });
+/** The public API with an account's key, as patient as with its session. */
+export const clientFor = (apiKey: string) => backendClient(apiKey);
 
 /** A page of the web app: `path` is relative to the app's /app. */
 export const appPath = (path: string) =>

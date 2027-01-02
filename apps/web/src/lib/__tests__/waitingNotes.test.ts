@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { it } from "@teak/shared/testing/effectTest";
+import { Effect } from "effect";
+import { workerTransport } from "@/__tests__/helpers/testDoubles";
+import { setWorkerTransport } from "../appApi";
+import { fetchKey } from "../appQueries";
 import type { ClientCard } from "../cardTypes";
 import {
   addWaitingNote,
@@ -52,6 +57,13 @@ describe("notes waiting to sync", () => {
     expect(ids()).toEqual(["w2", "c1"]);
   });
 
+  test("give way to the card they are known to be, whatever its text", () => {
+    addWaitingNote(card("w1", '"Quoted"', 10), "c2");
+    const synced = { items: [card("c2", "Quoted", 20), ...page.items] };
+    expect(ids()).toEqual(["w1", "c1"]);
+    expect(ids({}, synced)).toEqual(["c2", "c1"]);
+  });
+
   test("give way to a long note's excerpt and to a link's card", () => {
     addWaitingNote(card("w1", "A long note", 10));
     addWaitingNote(card("w2", "https://example.com/", 10));
@@ -61,4 +73,29 @@ describe("notes waiting to sync", () => {
     ];
     expect(ids({}, { items: saved })).toEqual(["c2", "c3"]);
   });
+
+  it.live("stay in a list the server answers, until it has them", () =>
+    Effect.gen(function* () {
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      let items = page.items;
+      setWorkerTransport(
+        workerTransport(() =>
+          Effect.succeed(Response.json({ items, pageInfo: { hasMore: false } }))
+        )
+      );
+      const read = Effect.gen(function* () {
+        const key = ["app", "listLibraryCards", { query: {} }, "pages", 30];
+        const answer = yield* fetchKey(key, { cursor: null, numItems: 30 });
+        return (answer as typeof page).items.map(({ id }) => id);
+      });
+      addWaitingNote(card("w1", "First", 10));
+      expect(yield* read).toEqual(["w1", "c1"]);
+      items = [card("c2", "First", 20), ...page.items];
+      expect(yield* read).toEqual(["c2", "c1"]);
+      // An edit of that card doesn't bring the note back.
+      items = [card("c2", "Changed", 20), ...page.items];
+      expect(yield* read).toEqual(["c2", "c1"]);
+      setWorkerTransport(null);
+    })
+  );
 });

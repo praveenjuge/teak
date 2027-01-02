@@ -40,7 +40,8 @@ export interface RendererSource {
   size: number;
 }
 
-export type RendererPartKind = "jpeg" | "mp3" | "png" | "text";
+/** `picture` is a JPEG or a PNG. */
+export type RendererPartKind = "jpeg" | "mp3" | "picture" | "png" | "text";
 
 export interface RendererPartSpec {
   kind: RendererPartKind;
@@ -62,19 +63,25 @@ export interface RendererResult {
 
 const MAX_MANIFEST_CHARS = 64 * 1024;
 
+export const isJpeg = (bytes: Uint8Array): boolean =>
+  bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+const isPng = (bytes: Uint8Array): boolean =>
+  [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+    (value, index) => bytes[index] === value
+  );
+
 const SIGNATURES: Record<
   Exclude<RendererPartKind, "text">,
   (bytes: Uint8Array) => boolean
 > = {
-  jpeg: (bytes) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+  jpeg: isJpeg,
   // An ID3 tag or an MPEG audio frame sync (11 set bits: 0xFF, then >= 0xE0).
   mp3: (bytes) =>
     (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) ||
     (bytes[0] === 0xff && (bytes[1] ?? 0) >= 0xe0),
-  png: (bytes) =>
-    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
-      (value, index) => bytes[index] === value
-    ),
+  picture: (bytes) => isJpeg(bytes) || isPng(bytes),
+  png: isPng,
 };
 
 const readErrorCode = Effect.fnUntraced(function* (

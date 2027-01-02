@@ -67,6 +67,7 @@ const component = (name: string): unknown =>
     },
   );
 let clipboard: { file?: string; text: string } = { text: "" };
+export const copiedText = () => clipboard.text;
 export const setClipboard = (next: { file?: string; text: string }) => {
   clipboard = next;
 };
@@ -78,7 +79,10 @@ export const setFormValues = (next: Record<string, unknown>) => {
 
 export const listPagination: { onLoadMore?: () => void } = {};
 
-export const navigation = { pops: 0 };
+/** What a question to the person is answered with. */
+export const confirmation = { answer: () => Promise.resolve(true) };
+
+export const navigation: { onPop?: () => void; pops: number } = { pops: 0 };
 
 export const shownToasts: Record<string, unknown>[] = [];
 
@@ -93,6 +97,10 @@ export const mockRaycastUi = () => {
     ActionPanel: component("ActionPanel"),
     Alert: { ActionStyle: { Destructive: "destructive" } },
     Clipboard: {
+      copy: (text: string) => {
+        clipboard = { text };
+        return Promise.resolve();
+      },
       read: () => Promise.resolve(clipboard),
       readText: () => Promise.resolve(clipboard.text || undefined),
     },
@@ -106,7 +114,7 @@ export const mockRaycastUi = () => {
     Toast: {
       Style: { Animated: "animated", Failure: "failure", Success: "success" },
     },
-    confirmAlert: () => Promise.resolve(true),
+    confirmAlert: () => confirmation.answer(),
     open: () => Promise.resolve(),
     openExtensionPreferences: () => undefined,
     showToast: (options: Record<string, unknown>) => {
@@ -117,6 +125,7 @@ export const mockRaycastUi = () => {
     useNavigation: () => ({
       pop: () => {
         navigation.pops += 1;
+        navigation.onPop?.();
       },
       push: () => undefined,
     }),

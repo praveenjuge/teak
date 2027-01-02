@@ -16,6 +16,7 @@ import { showLiveCounts } from "./liveCounts";
 import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { READ_KEYS, ReadKey } from "./readKeys";
 import { refusalOf } from "./v1Errors";
+import { waitingEdits, withEdits } from "./waitingEdits";
 
 // Live library updates: the vault says over a WebSocket which cards and tables
 // a write changed, and the store reads again only what shows them. It takes
@@ -236,7 +237,9 @@ export const patchLiveCards = (
     const after = new Map<string, ClientCard | null>();
     let unchanged = true;
     for (const [index, cardId] of cardIds.entries()) {
-      const card = read.value[index] ?? null;
+      const answer = read.value[index] ?? null;
+      // It doesn't know of the edits made offline that still wait.
+      const card = answer && withEdits(answer, waitingEdits());
       const was = before.get(cardId);
       if (card && was && card.updatedAt < was.updatedAt) {
         after.set(cardId, was);

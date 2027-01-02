@@ -120,6 +120,8 @@ const AttachEditor = Mount.make(
         },
         reports
       );
+      // Also after a stand-in, for a window that opens again as it closes.
+      editor.editor.dom.autofocus = options.autoFocus === true;
       // What was written while it attached.
       editor.show(options);
       const standIn = standInInUse(node);

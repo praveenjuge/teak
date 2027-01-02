@@ -17,6 +17,7 @@ import {
   AppApi,
   currentTokenSource,
   currentWorkerTransport,
+  IdempotencyKey,
   sessionRejected,
   type WorkerTransport,
 } from "./appApiSession";
@@ -137,6 +138,7 @@ export const appApiLayer = Layer.effect(
           query?: object;
         };
         const readsBody = v1ReadsBody(operationId);
+        const idempotencyKey = yield* IdempotencyKey;
         const answer = yield* (yield* clientOf)
           .call(operationId, {
             ...(params ? { params } : {}),
@@ -147,6 +149,7 @@ export const appApiLayer = Layer.effect(
             Effect.provideService(V1Bearer, token ?? undefined),
             Effect.provideService(V1Headers, {
               [TEAK_CLIENT_HEADER]: "web",
+              ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
             }),
             Effect.provideService(V1AnswerDrift, reportAnswerDrift),
             Effect.provideService(FetchHttpClient.Fetch, fetchImpl),

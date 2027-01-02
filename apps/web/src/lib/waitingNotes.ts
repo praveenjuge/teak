@@ -5,7 +5,8 @@ import {
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
 
-// The notes saved offline, as the placeholder cards the lists show. A list
+// The notes saved offline, or just before the connection went, as the
+// placeholder cards the lists show. A list
 // that reads again (the local copy answers it) doesn't know them, so they're
 // put back on top of its first page until it holds the saved card instead.
 
@@ -14,15 +15,23 @@ const CLOCK_SLACK_MS = 5 * 60 * 1000;
 
 let waiting: readonly ClientCard[] = [];
 
+/** The cards of the notes that are saved, where the lists may lack them. */
+const savedAs = new WeakMap<ClientCard, string>();
+
 /** Whether `card` is what became of `note` once it synced. */
 const isSaved = (note: ClientCard, card: ClientCard) =>
-  card.createdAt >= note.createdAt - CLOCK_SLACK_MS &&
-  (card.content === note.content ||
-    card.url === note.content ||
-    (card.contentIsExcerpt === true &&
-      Boolean(card.content && note.content?.startsWith(card.content))));
+  card.id === savedAs.get(note) ||
+  (card.createdAt >= note.createdAt - CLOCK_SLACK_MS &&
+    (card.content === note.content ||
+      card.url === note.content ||
+      (card.contentIsExcerpt === true &&
+        Boolean(card.content && note.content?.startsWith(card.content)))));
 
-export const addWaitingNote = (note: ClientCard) => {
+/** `cardId` is its card's, for a note that is saved already. */
+export const addWaitingNote = (note: ClientCard, cardId?: string) => {
+  if (cardId) {
+    savedAs.set(note, cardId);
+  }
   waiting = [note, ...waiting];
 };
 

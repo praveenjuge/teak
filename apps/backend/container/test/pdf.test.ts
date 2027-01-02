@@ -120,6 +120,26 @@ describe.skipIf(!RENDERER_URL)("renderer PDF jobs", () => {
     })
   );
 
+  it.live("draws a page as a JPEG when asked", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/page?max=400&page=2&format=jpeg",
+        "sixty-pages.pdf"
+      );
+      expect(result.status).toBe(200);
+      expect(result.manifest?.pages).toBe(60);
+      expect(result.manifest?.pageNumber).toBe(2);
+      expect(result.manifest?.parts).toEqual([
+        {
+          name: "page",
+          type: "image/jpeg",
+          length: result.parts.page.byteLength,
+        },
+      ]);
+      expect([...result.parts.page.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    })
+  );
+
   it.live("a page past the end is unsupported", () =>
     Effect.gen(function* () {
       const result = yield* renderFixture("/pdf/page?page=2", "no-text.pdf");

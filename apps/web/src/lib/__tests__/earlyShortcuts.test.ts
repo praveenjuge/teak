@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 import { appActionKey } from "../appCommands";
@@ -51,6 +51,7 @@ afterEach(() => {
   document.documentElement.dataset.shortcutsReady = "";
   press("x");
   delete document.documentElement.dataset.shortcutsReady;
+  delete document.documentElement.dataset.earlyNote;
   document.body.replaceChildren();
 });
 
@@ -109,4 +110,50 @@ test("leaves every key alone once the app listens", () => {
   document.documentElement.dataset.shortcutsReady = "";
   expect(press("n")).toBe(true);
   expect(document.activeElement).not.toBe(note);
+});
+
+const earlyNote = () => document.documentElement.dataset.earlyNote;
+
+test("a page without a note box keeps what follows N for the app", () => {
+  expect(press("n")).toBe(false);
+  expect(earlyNote()).toBe("");
+  for (const key of ["E", "g", "g", "x", "Backspace", "Enter", "/", "n"]) {
+    expect(press(key)).toBe(false);
+  }
+  // A held key writes once, and a browser shortcut stays the browser's.
+  expect(press("n", { repeat: true })).toBe(false);
+  expect(press("r", { ctrlKey: true })).toBe(true);
+  expect(press("Shift")).toBe(true);
+  // Option and a letter write a character on a Mac.
+  expect(press("é", { altKey: true })).toBe(false);
+  expect(earlyNote()).toBe("Egg\n/né");
+});
+
+test("Escape, or typing somewhere else, lets the early note go", () => {
+  press("n");
+  press("a");
+  press("Escape");
+  expect(earlyNote()).toBeUndefined();
+  press("n");
+  const search = drawn("data-library-search", "<input>");
+  expect(press("b", {}, search)).toBe(true);
+  expect(earlyNote()).toBeUndefined();
+});
+
+test("other keys on a page without a note box are left alone", () => {
+  expect(press("e")).toBe(true);
+  expect(earlyNote()).toBeUndefined();
+});
+
+test("a page that never goes live gets its keys back, and keeps the text", () => {
+  const start = Date.now();
+  setSystemTime(start);
+  press("n");
+  press("a");
+  setSystemTime(start + 15_001);
+  expect(press("b")).toBe(true);
+  expect(earlyNote()).toBe("a");
+  press("Escape");
+  expect(earlyNote()).toBeUndefined();
+  setSystemTime();
 });
