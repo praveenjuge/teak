@@ -9,7 +9,7 @@ import { Effect, Layer, Option, Queue, Schedule } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";
 import type { OfflineJournal } from "./offlineSync";
-import { listen, resource } from "./scoped";
+import { heard, listen, resource } from "./scoped";
 import type { StoredKey } from "./storage";
 
 // The device's journal of offline saves and edits, one IndexedDB database per
@@ -21,7 +21,11 @@ export interface OfflineJournalOptions {
   /** The API base, such as `https://teakvault.com/api`. */
   readonly apiBase: string;
   readonly identityKey: StoredKey<string>;
-  readonly onSynced: Effect.Effect<void>;
+  /**
+   * Told as a sync starts; answers what to do once it is sent. If that fails,
+   * both are tried again.
+   */
+  readonly onSync: () => Effect.Effect<void, unknown>;
   readonly open: (journal: OfflineJournal) => () => void;
   /** The signed-in person's access token, or null when signed out. */
   readonly token: Effect.Effect<string | null>;
@@ -95,18 +99,26 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
   );
 
   const syncing = Effect.gen(function* () {
+    if (!navigator.onLine) {
+      // A socket that can't open would keep this try busy long after the
+      // connection is back; that kicks the next one at once.
+      return yield* Effect.fail("unsent" as const);
+    }
     // What is journaled while this sync runs is left for the next one.
     const sending = yield* waitingCards;
-    const synced = yield* syncOnce({
-      apiBase: options.apiBase,
-      token: options.token,
-    });
-    if (!synced) {
+    const synced = options.onSync();
+    // A try the connection drops under would wait for its answer until it
+    // times out, also once the connection is back.
+    const sent = yield* Effect.raceFirst(
+      syncOnce({ apiBase: options.apiBase, token: options.token }),
+      Effect.as(heard(window, "offline"), false)
+    );
+    if (!sent) {
       return yield* Effect.fail("unsent" as const);
     }
     yield* unsentKey.write(false).pipe(Effect.ignore);
     yield* addWaiting(-sending);
-    yield* options.onSynced;
+    yield* synced;
   }).pipe(Effect.retry(retry));
 
   const loop = Effect.forever(

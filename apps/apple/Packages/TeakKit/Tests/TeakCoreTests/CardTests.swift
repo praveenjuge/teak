@@ -100,6 +100,24 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
                                            thumbnailUrl: "https://files.example/thumb.jpg")) == ShareTarget.none)
     }
 
+    @Test func offersPhotosOnlyWhatItKeeps() {
+        for name in ["a.png", "a.JPG", "a.webp", "a.avif", "a.heic", "a.tiff", "camera roll"] {
+            #expect(CardSheet.photosMedia(.image, fileName: name) == .photo, "\(name)")
+        }
+        for name in ["a.mp4", "a.MOV", "a.m4v", "clip"] {
+            #expect(CardSheet.photosMedia(.video, fileName: name) == .video, "\(name)")
+        }
+        #expect(CardSheet.photosMedia(.video, fileName: "motion.gif") == .photo)
+        for name in ["a.webm", "a.mkv", "a.avi", "a.mpg", "a.wmv"] {
+            #expect(CardSheet.photosMedia(.video, fileName: name) == nil, "\(name)")
+        }
+        #expect(CardSheet.photosMedia(.image, fileName: "vector.svg") == nil)
+        #expect(CardSheet.photosMedia(.video, fileName: "clip", mimeType: "video/webm") == nil)
+        for type in [CardType.link, .document, .audio, .text] {
+            #expect(CardSheet.photosMedia(type, fileName: "a.png") == nil, "\(type)")
+        }
+    }
+
     @Test func routesHEICAndSVGThroughRenditions() {
         for name in ["vector.svg", "photo.heic"] {
             let urls = CardSheet.imageURLs(card(.image, file: FileMetadata(fileName: name),

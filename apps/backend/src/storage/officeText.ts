@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { Effect } from "effect";
 import type { WorkersAiBinding } from "../ai/aiGateway";
@@ -93,8 +94,8 @@ export const officeText = Effect.fn("officeText")(function* (
     yield* Effect.logWarning("Office file not converted", converted.error);
   }
   return converted?.format === "text"
-    ? cleanOfficeText(converted.data).slice(
-        0,
+    ? cutText(
+        cleanOfficeText(converted.data),
         FILES_EXTRACTED_TEXT_MAX_CHARACTERS
       )
     : "";

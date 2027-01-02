@@ -1,5 +1,6 @@
-import { CardsPageResponse } from "@teak/api/schemas/cards";
-import { Clock, Effect, Option, PubSub, Schema } from "effect";
+import { CardListItem, CardsPageResponse } from "@teak/api/schemas/cards";
+import { WEB_ONLY_ITEM_FIELDS } from "@teak/api/webOnly";
+import { Clock, Effect, Option, PubSub, Record, Schema } from "effect";
 import { inputOf } from "./appQueries";
 import {
   type AppStore,
@@ -15,9 +16,28 @@ const MAX_AGE_MS = 20 * 60_000;
 const MAX_PAGES = 4;
 const MAX_CHARS = 240_000;
 
+const webOnlyFields = Record.fromIterableWith(WEB_ONLY_ITEM_FIELDS, (field) => [
+  field,
+  Schema.optionalKey(Schema.Unknown),
+]);
+
+/**
+ * The public page with the web app's own keys too. Without them a note opens
+ * from the snapshot in a rough reading, and changes when the server answers.
+ */
+const LibraryPage = Schema.Struct({
+  ...CardsPageResponse.fields,
+  items: Schema.Array(
+    Schema.Struct({
+      ...CardListItem.fields,
+      ...webOnlyFields,
+    })
+  ),
+});
+
 const SnapshotPage = Schema.Struct({
   folder: Schema.NullOr(Schema.String),
-  page: CardsPageResponse,
+  page: LibraryPage,
   updatedAt: Schema.Finite,
 });
 
@@ -49,7 +69,7 @@ const snapshotFolder = (key: QueryKey): string | null | undefined => {
   return hashKey(key) === hashKey(pageQuery(id).queryKey) ? id : undefined;
 };
 
-const validPage = Schema.is(CardsPageResponse);
+const validPage = Schema.is(LibraryPage);
 
 export const clearLibrarySnapshot = Effect.ignore(snapshot.remove);
 

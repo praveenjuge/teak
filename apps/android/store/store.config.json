@@ -1,7 +1,7 @@
 {
   "packageName": "com.praveenjuge.teak",
   "locale": "en-US",
-  "whatsNew": "Folders, types and Favorites open right away, and changes from your other devices show up as they happen.\n\n• A search that finds nothing suggests a spelling\n• Type \"is:gone\" to find saved links whose pages have left the web\n• Code files have colors, and long ones scroll smoothly\n• Large files upload in parts and pick up where they stopped\n• Revisit deals one deck a day, the same on every device",
+  "whatsNew": "Searching for a plural, like \"bananas\", now also finds \"banana\".\n\nNew in the last update:\n• Folders, types and Favorites open right away\n• A search that finds nothing suggests a spelling\n• Large files upload in parts and pick up where they stopped",
   "listing": {
     "title": "Teak: Save Inspirations",
     "shortDescription": "Save anything, organize nothing. A private moodboard for links, images & notes.",

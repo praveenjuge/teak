@@ -64,3 +64,25 @@ export const fetcherPost = (
   fetcherJson(path, body, timeoutMs).pipe(
     Effect.provide(Containers.layer(env, random))
   );
+
+/**
+ * Starts the link fetcher that the next link goes to, and waits for it. An
+ * idle one sleeps and takes seconds to start, so opening a Teak app wakes it
+ * for the link that may be saved next. A miss costs nothing: the link's own
+ * fetch starts it then.
+ */
+export const wakeLinkFetcher: Effect.Effect<void, never, Containers> =
+  Containers.use((containers) =>
+    containers.probe("fetcher", "/health", CONTAINER_START_ALLOWANCE_MS)
+  ).pipe(
+    Effect.flatMap((response) =>
+      response?.ok
+        ? discardResponse(response)
+        : Effect.andThen(
+            response ? discardResponse(response) : Effect.void,
+            Effect.logWarning("[linkFetcher] not woken").pipe(
+              Effect.annotateLogs({ status: response?.status })
+            )
+          )
+    )
+  );

@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { Effect, Result } from "effect";
 import { AiCallFailed, aiFailure } from "../ai/aiEffect";
 import { generateText, hasText } from "../ai/models";
@@ -45,7 +46,7 @@ const boundPrompt = (content: string): string => {
   if (content.length <= MAX_PROMPT_CHARS) {
     return content;
   }
-  return `${content.slice(0, MAX_PROMPT_CHARS)}\n\n[Content truncated]`;
+  return `${cutText(content, MAX_PROMPT_CHARS)}\n\n[Content truncated]`;
 };
 
 const RETRY_IMAGE_OCR_CHARS = 1000;

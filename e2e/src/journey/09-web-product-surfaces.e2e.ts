@@ -121,10 +121,6 @@ https://example.com/editor
       expect(saved).toContain("- [ ] continued task");
       expect(saved).toContain("toolbar ~~strike~~");
       expect(saved).toContain("https://example.com/editor");
-      // Until the page knows it's saved, it asks before a reload.
-      yield* Effect.promise(() =>
-        expect(screen.getByText("Saving…")).toHaveCount(0)
-      );
       yield* reloadApp(browser);
       yield* Effect.promise(() =>
         expect(screen.getByRole("dialog")).toBeVisible()

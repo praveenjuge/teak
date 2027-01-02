@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { readCsvTable } from "./csv";
@@ -42,7 +43,7 @@ export const parseMymindCsv = (
           type: "text",
           content: title ? `# ${title}\n\n${text}` : text,
           tags: cleanTags(tags),
-          notes: notes.slice(0, MAX_NOTES_LENGTH) || undefined,
+          notes: cutText(notes, MAX_NOTES_LENGTH) || undefined,
           createdAt,
         },
       };

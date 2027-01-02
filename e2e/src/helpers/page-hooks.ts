@@ -154,3 +154,20 @@ export const pressWhileComposing = (
       { ctrlKey, key }
     )
   ).pipe(Effect.map((untouched) => expect(untouched).toBe(true)));
+
+/**
+ * e2e has no network emulation, so this does what the browser does when the
+ * connection drops or comes back: `navigator.onLine` changes and the window
+ * hears `offline` or `online`.
+ */
+export const setOnline = (browser: Browser, online: boolean) =>
+  Effect.promise(() =>
+    browser.evaluate((isOnline: boolean) => {
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        get: () => isOnline,
+      });
+      window.dispatchEvent(new Event(isOnline ? "online" : "offline"));
+      return null;
+    }, online)
+  );

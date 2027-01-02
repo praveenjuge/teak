@@ -336,56 +336,59 @@ const topCard = (
     dateStyle: "medium",
   }).format(card.createdAt);
   const badge = (text: string) => h.span.class("revisit-badge").children(text);
-  return h.div.class("revisit-top").children(
-    leaving &&
+  return h.div
+    .key("card")
+    .class("revisit-top")
+    .children(
+      leaving &&
+        h.div
+          .key(`leaving-${leaving.card.id}`)
+          .attr("aria-hidden", "true")
+          .class(
+            "revisit-leaving",
+            leaving.move === "archive"
+              ? "revisit-leaving-left"
+              : "revisit-leaving-right"
+          )
+          .onMount(LeaveScreen().pipe(Mount.map(() => Message.Left())))
+          .children(deckCard(h, leaving.card)),
       h.div
-        .key(`leaving-${leaving.card.id}`)
-        .attr("aria-hidden", "true")
+        .key(card.id)
         .class(
-          "revisit-leaving",
-          leaving.move === "archive"
-            ? "revisit-leaving-left"
-            : "revisit-leaving-right"
+          "appear revisit-entering",
+          model.undone ? "revisit-from-left" : "revisit-from-below"
         )
-        .onMount(LeaveScreen().pipe(Mount.map(() => Message.Left())))
-        .children(deckCard(h, leaving.card)),
-    h.div
-      .key(card.id)
-      .class(
-        "appear revisit-entering",
-        model.undone ? "revisit-from-left" : "revisit-from-below"
-      )
-      .onMount(
-        DragCard({ disabled: model.pending !== null }).pipe(
-          Mount.map(fromGesture)
+        .onMount(
+          DragCard({ disabled: model.pending !== null }).pipe(
+            Mount.map(fromGesture)
+          )
         )
-      )
-      .children(
-        h.button
-          .attrs({
-            "aria-label": t("openDetails", { type: typeLabel }),
-            type: "button",
-          })
-          .class("revisit-open")
-          .children(h.div.class("revisit-card").children(deckCard(h, card)))
-      ),
-    h.div
-      .key("about")
-      .class("revisit-facts")
-      .children(
-        h.span.children(typeLabel),
-        h.span.attr("aria-hidden", "true").children("·"),
-        h.span.children(t("added", { date: added })),
-        now?.isDeleted && badge(t("inTrash")),
-        !now?.isDeleted && now?.isArchived && badge(t("archived")),
-        hint &&
-          h.span
-            .class("strong")
-            .children(
-              t(hint === "archive" ? "releaseToArchive" : "releaseToKeep")
-            )
-      )
-  );
+        .children(
+          h.button
+            .attrs({
+              "aria-label": t("openDetails", { type: typeLabel }),
+              type: "button",
+            })
+            .class("revisit-open")
+            .children(h.div.class("revisit-card").children(deckCard(h, card)))
+        ),
+      h.div
+        .key("about")
+        .class("revisit-facts")
+        .children(
+          h.span.children(typeLabel),
+          h.span.attr("aria-hidden", "true").children("·"),
+          h.span.children(t("added", { date: added })),
+          now?.isDeleted && badge(t("inTrash")),
+          !now?.isDeleted && now?.isArchived && badge(t("archived")),
+          hint &&
+            h.span
+              .class("strong")
+              .children(
+                t(hint === "archive" ? "releaseToArchive" : "releaseToKeep")
+              )
+        )
+    );
 };
 
 const noticeKind = (model: Model) => {
@@ -399,32 +402,35 @@ const notice = (h: H, model: Model, title: string, i18n: Translations) => {
   const t = deckWords(i18n);
   const common = i18n.t("common");
   const kind = noticeKind(model);
-  return h.div.class("revisit-notice-frame").children(
-    DeckNotice(h, {
-      key: kind,
-      onEmit: {
-        Exit: () => Message.RequestedExit(),
-        More: () => Message.RequestedMore(),
-        Retry: () => Message.RequestedRetry(),
-      },
-      props: {
-        done: common("done"),
-        kind,
-        more: model.exhausted
-          ? t("startOver")
-          : t("revisitMore", { count: REVISIT_DECK_SIZE }),
-        retry: common("retry"),
-        summary: t("summary", {
-          archived: countOf(model, "archived"),
-          kept: countOf(model, "kept"),
-        }),
-        title,
-      },
-    }),
-    kind === "finished" &&
-      model.archivedIds.length > 0 &&
-      h.p.class("fine-print").children(withKeys(h, t, "undoHint"))
-  );
+  return h.div
+    .key("notice")
+    .class("revisit-notice-frame")
+    .children(
+      DeckNotice(h, {
+        key: kind,
+        onEmit: {
+          Exit: () => Message.RequestedExit(),
+          More: () => Message.RequestedMore(),
+          Retry: () => Message.RequestedRetry(),
+        },
+        props: {
+          done: common("done"),
+          kind,
+          more: model.exhausted
+            ? t("startOver")
+            : t("revisitMore", { count: REVISIT_DECK_SIZE }),
+          retry: common("retry"),
+          summary: t("summary", {
+            archived: countOf(model, "archived"),
+            kept: countOf(model, "kept"),
+          }),
+          title,
+        },
+      }),
+      kind === "finished" &&
+        model.archivedIds.length > 0 &&
+        h.p.class("fine-print").children(withKeys(h, t, "undoHint"))
+    );
 };
 
 const NOTICE_TITLES = {

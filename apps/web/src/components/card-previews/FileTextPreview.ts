@@ -21,7 +21,7 @@ const markdownBody = <M>(h: Html.H<M>, nodes: readonly PreparedNode[]) =>
       codeBlock: ({ code, colors, language }) =>
         language
           ? sourceCode(h, { code, colors })
-          : h.pre.children(h.code.children(code)),
+          : h.pre.attr("tabindex", "0").children(h.code.children(code)),
     })
   );
 

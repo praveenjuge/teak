@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import type { PdfPageFormat } from "./args";
 import { badRequest, type JobError } from "./errors";
 
 const INTEGER = /^\d{1,9}$/;
@@ -89,13 +90,24 @@ export interface AudioParams {
 export const audioParams = (query: URLSearchParams): Param<AudioParams> =>
   Effect.all({ peaks: peakCountsParam(query), whisper: whisperParam(query) });
 
+export const pdfPageFormatParam = (
+  query: URLSearchParams
+): Param<PdfPageFormat> => {
+  const raw = query.get("format") ?? "png";
+  return raw === "png" || raw === "jpeg"
+    ? Effect.succeed(raw)
+    : badRequest("format must be png or jpeg");
+};
+
 export interface PdfPageParams {
+  format: PdfPageFormat;
   max: number;
   page: number;
 }
 
 export const pdfPageParams = (query: URLSearchParams): Param<PdfPageParams> =>
   Effect.all({
+    format: pdfPageFormatParam(query),
     max: intParam(query, "max", 1600, 64, 4096),
     page: intParam(query, "page", 1, 1, 3),
   });

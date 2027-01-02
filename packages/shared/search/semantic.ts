@@ -1,3 +1,4 @@
+import { cutText } from "../text/cutText";
 import {
   VECTOR_QUERY_MAX_CHARS,
   VECTOR_QUERY_MAX_TOP_K,
@@ -35,13 +36,10 @@ export const semanticQueryText = (parsed: ParsedSearchQuery): string => {
     ...parsed.phrases,
     ...expressionIndexWords(parsed.expression),
   ].filter((term) => !(term.startsWith("#") && normalizeHexColor(term)));
-  const text = words
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-    .slice(0, SEMANTIC_QUERY_MAX_CHARS)
-    .trim();
+  const text = cutText(
+    words.join(" ").replace(/\s+/g, " ").trim().toLowerCase(),
+    SEMANTIC_QUERY_MAX_CHARS
+  ).trim();
   return text.length >= SEMANTIC_QUERY_MIN_CHARS ? text : "";
 };
 
@@ -121,11 +119,10 @@ export type SemanticRequest =
   | { kind: "mood"; text: string; cacheText: string };
 
 const normalizeMood = (text: string) =>
-  text
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-    .slice(0, SEMANTIC_QUERY_MAX_CHARS);
+  cutText(
+    text.replace(/\s+/g, " ").trim().toLowerCase(),
+    SEMANTIC_QUERY_MAX_CHARS
+  );
 
 export const similarityRequest = (
   similarity: SearchSimilarity

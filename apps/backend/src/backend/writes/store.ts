@@ -1,3 +1,4 @@
+import type { Doc, TableName } from "../documents/model";
 import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
 import { randomBytes, runCryptoSync } from "../../services/crypto";
@@ -57,6 +58,17 @@ const nextCreationTime = (now: number) => {
 
 export type Fields = Record<string, unknown>;
 
+/** A rate limit's row, the one kept without a document model. */
+export type RateLimitDoc = Record<"creationTime" | "ts" | "value", number> & {
+  id: string;
+};
+
+/**
+ * What a vault read may answer with: a table's own document, whole. A shape
+ * written by hand at the call would compile with a field no row has.
+ */
+export type VaultDoc = Doc<TableName> | RateLimitDoc;
+
 export type FieldsOf<T extends AnyTable> = {
   [K in Exclude<FieldOf<T>, "id" | "creationTime" | "seq">]?: unknown;
 };
@@ -89,7 +101,7 @@ export class VaultDocs {
     return this.db.sql;
   }
 
-  all<D = StoredDocument>(
+  all<D extends VaultDoc>(
     table: AnyTable,
     rest?: Fragment
   ): Effect.Effect<D[]> {
@@ -103,14 +115,14 @@ export class VaultDocs {
     );
   }
 
-  first<D = StoredDocument>(
+  first<D extends VaultDoc>(
     table: AnyTable,
     rest?: Fragment
   ): Effect.Effect<D | null> {
     return Effect.map(this.all<D>(table, rest), (found) => found[0] ?? null);
   }
 
-  get<D = StoredDocument>(
+  get<D extends VaultDoc>(
     table: AnyTable,
     id: string
   ): Effect.Effect<D | null> {

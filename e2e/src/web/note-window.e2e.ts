@@ -127,6 +127,48 @@ test("Discard throws a new note away, and Undo brings it back", ({
     })
   ));
 
+test("Undo pressed while the window still closes puts the caret back in the note", ({
+  browser,
+  screen,
+  library: _,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
+      // The first note after a page load starts in the editor's stand-in.
+      const editor = yield* newNote({ browser, screen });
+      yield* Effect.promise(() => browser.keyboard.type("Kept"));
+      yield* Effect.promise(() => expect(editor).toHaveText("Kept"));
+      yield* Effect.promise(() =>
+        browser.evaluate(() => {
+          const press = (name: string) => {
+            const button = [...document.querySelectorAll("button")].findLast(
+              ({ textContent }) => textContent === name
+            );
+            button?.focus();
+            button?.click();
+            return button !== undefined;
+          };
+          press("Discard");
+          // The next frames: too soon for the window to have gone.
+          const undo = () => {
+            if (!press("Undo")) {
+              requestAnimationFrame(undo);
+            }
+          };
+          requestAnimationFrame(undo);
+          return null;
+        })
+      );
+      yield* Effect.promise(() =>
+        expect(toast(browser, "Note discarded")).toHaveCount(0)
+      );
+      yield* Effect.promise(() => expect(editor).toBeFocused());
+      yield* Effect.promise(() => browser.keyboard.type(" on"));
+      yield* Effect.promise(() => expect(editor).toHaveText("Kept on"));
+    })
+  ));
+
 test("Edit writes a saved note over its card: it saves itself, Done goes back, and the grid never moves", ({
   browser,
   screen,
@@ -292,6 +334,7 @@ for (const how of ["closing the card", "moving to another card"] as const) {
         yield* Effect.promise(() =>
           expect.poll(() => slow.waiting.length).toBe(1)
         );
+        yield* Effect.promise(() => expect(noteWindow(browser)).toHaveCount(0));
         yield* Effect.promise(() =>
           browser.keyboard.press(
             how === "closing the card" ? "Escape" : "ArrowRight"

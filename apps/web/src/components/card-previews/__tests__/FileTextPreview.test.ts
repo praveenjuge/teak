@@ -68,7 +68,7 @@ describe("file text previews", () => {
       expect(markup).not.toContain("<script>");
       expect(markup).not.toContain("javascript:");
       expect(markup).toContain('<span class="code-keyword">let</span>');
-      expect(markup).toContain("<pre><code>raw\n</code></pre>");
+      expect(markup).toContain('<pre tabindex="0"><code>raw\n</code></pre>');
     })
   );
 

@@ -21,6 +21,7 @@ import {
   isExtractedTextTruncated,
   searchPrefix,
 } from "../../storage/documentText";
+import { whileRendererBusy } from "../filesOps";
 import { call, isNonRetryable, StepCallFailed } from "../step";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";
@@ -114,14 +115,16 @@ export const transcribeStoredAudio = Effect.fn(
       traceId: job.cardId,
     },
     Effect.gen(function* () {
-      const outcome = yield* job.deps.filesOp({
-        op: "process-audio",
-        params: {
-          sourceKey,
-          transcribe: true,
-          ...(mimeType && { mimeType }),
-        },
-      });
+      const outcome = yield* job.deps
+        .filesOp({
+          op: "process-audio",
+          params: {
+            sourceKey,
+            transcribe: true,
+            ...(mimeType && { mimeType }),
+          },
+        })
+        .pipe(whileRendererBusy);
       if (outcome.kind !== "ok") {
         return yield* new AudioDeclined({
           message: `audio_declined:${outcome.message}`,

@@ -3,6 +3,7 @@ import { Clock, Effect, Exit, Layer, Queue, Schedule, Semaphore } from "effect";
 import type { ClientCard } from "../cardTypes";
 import type { LibraryQuery } from "../librarySearch";
 import { resource } from "../scoped";
+import type { WaitingEdit } from "../waitingEdits";
 import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
 import { keepSignedLinks } from "./links";
@@ -60,6 +61,13 @@ export interface LocalLibraryOptions {
   /** Reads every library read the copy answers again. */
   readonly refresh: Effect.Effect<void>;
   readonly userId: string;
+  /** The edits still to sync, a new array when they change. */
+  readonly waitingEdits: () => readonly WaitingEdit[];
+  /** A card as it is once the `edits` still to sync are in. */
+  readonly withEdits: (
+    card: ClientCard,
+    edits: readonly WaitingEdit[]
+  ) => ClientCard;
   /** Counts this app's writes, so a read after one reads the changes first. */
   readonly writeEpoch: () => number;
 }
@@ -81,6 +89,7 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
   const matchesByQuery = new Map<string, ClientCard[]>();
   let caughtUpAt = 0;
   let caughtUpEpoch = options.writeEpoch();
+  let edits = options.waitingEdits();
   const oneAtATime = yield* Semaphore.make(1);
 
   const changedNow = () => {
@@ -88,12 +97,19 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
     matchesByQuery.clear();
   };
 
+  /** The cards as they show: the edits still to sync are only laid over. */
+  const shownCard = ({ card }: Kept) => options.withEdits(card, edits);
+
   const cards = (): ClientCard[] => {
-    sorted ??= [...kept.values()].map(({ card }) => card);
+    sorted ??= [...kept.values()].map(shownCard);
     return sorted;
   };
 
   const matched = (query: LibraryQuery): ClientCard[] => {
+    if (edits !== options.waitingEdits()) {
+      edits = options.waitingEdits();
+      changedNow();
+    }
     const key = JSON.stringify(query);
     let found = matchesByQuery.get(key);
     if (!found) {
@@ -188,51 +204,53 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
       return changed;
     });
 
+  let waiting = new Map<string, ClientCard | null>();
+
+  const takeWaiting = Effect.suspend(() => {
+    const { gone, items } = broughtChanges((id) => kept.get(id)?.card, waiting);
+    waiting = new Map();
+    return apply(items, gone);
+  });
+
+  /** Takes the cards that were brought, in place of reading them. */
+  const take = oneAtATime.withPermits(1)(
+    Effect.gen(function* () {
+      const changed = yield* takeWaiting;
+      caughtUpAt = yield* Clock.currentTimeMillis;
+      return changed;
+    })
+  );
+
+  /** Reads what changed. What was brought shows even when that fails. */
   const catchUp = oneAtATime.withPermits(1)(
     Effect.gen(function* () {
       const epoch = options.writeEpoch();
+      const took = yield* takeWaiting;
       const changed = yield* pull(Math.max(0, watermark - WATERMARK_SLACK_MS));
       caughtUpAt = yield* Clock.currentTimeMillis;
       caughtUpEpoch = epoch;
       if (changed) {
         yield* saveSync;
       }
-      return changed;
+      return took || changed;
     })
   );
 
-  /** Takes the cards live changes brought, in place of reading them. */
-  const take = (brought: BroughtCards) =>
-    oneAtATime.withPermits(1)(
-      Effect.gen(function* () {
-        const { gone, items } = broughtChanges(
-          (id) => kept.get(id)?.card,
-          brought
-        );
-        const changed = yield* apply(items, gone);
-        caughtUpAt = yield* Clock.currentTimeMillis;
-        return changed;
-      })
-    );
-
   const kicks = yield* Queue.sliding<void>(1);
   let mustRead = false;
-  let waiting = new Map<string, ClientCard | null>();
   const kick = () => {
     mustRead = true;
     Queue.offerUnsafe(kicks, undefined);
   };
   const changed = (brought?: BroughtCards) => {
+    for (const [id, card] of brought ?? []) {
+      waiting.set(id, card);
+    }
     // After this app's own write its changes are read whole: a list that
     // reads next waits for them.
     if (!brought || options.writeEpoch() !== caughtUpEpoch) {
       kick();
-      return;
-    }
-    if (brought.size > 0) {
-      for (const [id, card] of brought) {
-        waiting.set(id, card);
-      }
+    } else if (brought.size > 0) {
       Queue.offerUnsafe(kicks, undefined);
     }
   };
@@ -241,11 +259,9 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
   const follow = Effect.forever(
     Effect.gen(function* () {
       yield* Queue.take(kicks);
-      const brought = waiting;
       const reads = mustRead;
-      waiting = new Map();
       mustRead = false;
-      const news = yield* (reads ? catchUp : take(brought)).pipe(
+      const news = yield* (reads ? catchUp : take).pipe(
         Effect.retry({ schedule: Schedule.exponential("2 seconds"), times: 3 }),
         Effect.orElseSucceed(() => false)
       );
@@ -275,8 +291,8 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
         ids.filter((id) => !found.has(id))
       );
       return shown.flatMap((card) => {
-        const now = kept.get(card.id)?.card;
-        return now ? [now] : [];
+        const now = kept.get(card.id);
+        return now ? [shownCard(now)] : [];
       });
     }).pipe(Effect.orElseSucceed(() => shown));
 
@@ -326,9 +342,17 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
   const answers = (query: LibraryQuery) =>
     ready() && localAnswer(query) === "whole";
 
+  const caughtUp = catchUp.pipe(
+    Effect.timeout(WRITE_WAIT),
+    Effect.provideContext(database),
+    Effect.asVoid
+  );
+
   // Once: an opening that fails after this and runs again keeps its place.
   const register = yield* Effect.cached(
-    resource(() => setLocalLibrary({ answers, changed, matches, page }))
+    resource(() =>
+      setLocalLibrary({ answers, caughtUp, changed, matches, page })
+    )
   );
 
   /** Opens the copy, or reads the whole library into a new one. */

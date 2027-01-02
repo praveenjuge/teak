@@ -25,6 +25,7 @@ const methodPathSlug = (method: string, path: string): string =>
     .toLowerCase();
 
 const RETIRED: Record<string, string> = {
+  "get-v1-cards-favorites": "listCards",
   "get-v1-cards-search": "listCards",
   searchcards: "listCards",
 };

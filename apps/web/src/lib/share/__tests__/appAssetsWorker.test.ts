@@ -100,14 +100,14 @@ describe("the app's files in the service worker", () => {
   it.live("answer from its cache once they've been fetched", () =>
     Effect.gen(function* () {
       const worker = startWorker();
-      const first = yield* Effect.promise(() =>
+      const first = yield* Effect.promise(async () =>
         worker.request("/app/assets/index-A1.js")
       );
       expect(yield* Effect.promise(() => first?.text())).toBe(
         `code of ${ORIGIN}/app/assets/index-A1.js`
       );
       yield* settle();
-      const again = yield* Effect.promise(() =>
+      const again = yield* Effect.promise(async () =>
         worker.request("/app/assets/index-A1.js")
       );
       expect(yield* Effect.promise(() => again?.text())).toBe(
@@ -139,11 +139,11 @@ describe("the app's files in the service worker", () => {
         const worker = startWorker(true);
         const path = "/app/assets/lazy-A.js";
         expect(
-          (yield* Effect.promise(() => worker.request(path)))?.status
+          (yield* Effect.promise(async () => worker.request(path)))?.status
         ).toBe(200);
         yield* settle();
         expect(
-          (yield* Effect.promise(() => worker.request(path)))?.status
+          (yield* Effect.promise(async () => worker.request(path)))?.status
         ).toBe(200);
         expect(worker.fetched).toEqual([path, path]);
       })

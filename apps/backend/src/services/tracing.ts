@@ -68,6 +68,8 @@ const fallbackId = (length: number) =>
 
 export class CloudflareSpan extends Tracer.NativeSpan {
   readonly cf: CfSpan;
+  /** The runtime wouldn't make this span active, so it isn't asked again. */
+  refused = false;
 
   constructor(
     options: ConstructorParameters<typeof Tracer.NativeSpan>[0],
@@ -113,7 +115,7 @@ export class CloudflareSpan extends Tracer.NativeSpan {
         this.cf.setStatus({ code: "ok" });
       }
     });
-    this.cf.end();
+    Result.try(() => this.cf.end());
   }
 }
 
@@ -127,6 +129,31 @@ const startCfSpan = (
     return api.withActiveSpan(parentSpan.cf, () => api.startSpan(name));
   }
   return api.startSpan(name);
+};
+
+/**
+ * Runs one step of a fiber with its span active. The runtime can refuse a span,
+ * and that must not reach the fiber: Effect turns what a step throws into the
+ * next step, which would be refused again, in a loop that never ends.
+ */
+const runInSpan = (
+  withActiveSpan: NonNullable<CfTracing["withActiveSpan"]>,
+  span: CloudflareSpan,
+  run: () => unknown
+): unknown => {
+  if (span.refused) {
+    return run();
+  }
+  let step: Result.Result<unknown, unknown> | undefined;
+  const active = Result.try(() =>
+    withActiveSpan(span.cf, () => {
+      step = Result.try(run);
+    })
+  );
+  if (Result.isFailure(active)) {
+    span.refused = true;
+  }
+  return step ? Result.getOrThrowWith(step, (error) => error) : run();
 };
 
 export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
@@ -159,7 +186,7 @@ export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
               )[EVALUATE].call(primitive, fiber);
             return (
               span instanceof CloudflareSpan
-                ? withActiveSpan(span.cf, run)
+                ? runInSpan(withActiveSpan, span, run)
                 : run()
             ) as never;
           },

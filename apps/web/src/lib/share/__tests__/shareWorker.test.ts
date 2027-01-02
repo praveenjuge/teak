@@ -74,7 +74,7 @@ describe("the share service worker", () => {
         new File(["pdf"], "doc.pdf", { type: "application/pdf" })
       );
 
-      const response = yield* Effect.promise(() =>
+      const response = yield* Effect.promise(async () =>
         worker.fetch(
           new Request("https://teak.test/app/share", {
             method: "POST",
@@ -112,7 +112,7 @@ describe("the share service worker", () => {
       form.append("files", new File(["a"], "a.png", { type: "image/png" }));
       form.append("files", new File(["b"], "b.png", { type: "image/png" }));
 
-      const response = yield* Effect.promise(() =>
+      const response = yield* Effect.promise(async () =>
         worker.fetch(
           new Request("https://teak.test/app/share", {
             method: "POST",
@@ -141,7 +141,7 @@ describe("the share service worker", () => {
         form.set(field, value);
       }
       form.append("files", new File(["a"], "a.png", { type: "image/png" }));
-      const response = yield* Effect.promise(() =>
+      const response = yield* Effect.promise(async () =>
         worker.fetch(
           new Request("https://teak.test/app/share", {
             method: "POST",
@@ -175,7 +175,7 @@ describe("the share service worker", () => {
       const worker = startWorker();
       const form = new FormData();
       form.set("text", "https://example.com/b");
-      const response = yield* Effect.promise(() =>
+      const response = yield* Effect.promise(async () =>
         worker.fetch(
           new Request("https://teak.test/app/share", {
             method: "POST",

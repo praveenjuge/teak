@@ -11,12 +11,14 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
+import { MAX_BMP_BYTES } from "./bmp";
 import {
   finalizeImage,
   MAX_HELD_BYTES,
   MAX_SINGLE_READ_BYTES,
 } from "./finalizeImage";
 import { ImageFetchFailed } from "./imageFacts";
+import { decodePng } from "./pngPixels";
 
 const SECRET = "finalize-test-secret";
 const NOW = 1_800_000_000;
@@ -433,6 +435,63 @@ describe("one read for the usual picture", () => {
       reads.length = 0;
       yield* many(fit);
       expect(reads).not.toContain("head");
+    })
+  );
+
+  /** One red pixel, as the 24-bit BMP Windows Paint writes. */
+  const redBmp = () => {
+    const bytes = new Uint8Array(58);
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x42, 0x4d]);
+    view.setUint32(10, 54, true);
+    view.setUint32(14, 40, true);
+    view.setInt32(18, 1, true);
+    view.setInt32(22, 1, true);
+    view.setUint16(28, 24, true);
+    bytes.set([0, 0, 255], 54);
+    return bytes;
+  };
+  const BMP_KEY = "users/u1/cards/pending/file/scan.bmp";
+
+  it.live("keeps a BMP, which Cloudflare can't read, as a PNG", () =>
+    Effect.gen(function* () {
+      const bytes = redBmp();
+      const env = makeEnv({ bytes, contentType: "image/bmp", info: null });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      const result = yield* runOp(env, { expectedSize: bytes.length });
+      const stored = bucket.storedBytes(DEST_KEY) as Uint8Array;
+      expect(result).toMatchObject({
+        decodedFormat: "image/png",
+        height: 1,
+        storedFileSize: stored.length,
+        storedMimeType: "image/png",
+        width: 1,
+      });
+      expect([...(yield* Effect.fromResult(decodePng(stored))).pixels]).toEqual(
+        [255, 0, 0, 255]
+      );
+    })
+  );
+
+  it.live("tries a BMP again when there's no room for it now", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({ bytes: redBmp(), info: null });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      bucket.objects.set(BMP_KEY, {
+        bytes: redBmp(),
+        httpMetadata: { contentType: "image/bmp" },
+      });
+      reportSize(bucket, MAX_BMP_BYTES);
+      const outcomes = yield* Effect.all(
+        [1, 2].map(() =>
+          runOp(env, { sourceKey: BMP_KEY }).pipe(
+            Effect.as("stored"),
+            Effect.catchTag("R2ReadFailed", () => Effect.succeed("try again"))
+          )
+        ),
+        { concurrency: "unbounded" }
+      );
+      expect(outcomes).toEqual(["stored", "try again"]);
     })
   );
 

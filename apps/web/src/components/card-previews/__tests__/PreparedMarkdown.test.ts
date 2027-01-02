@@ -57,7 +57,7 @@ describe("the server's Markdown", () => {
 
   test("puts the language on a code block", () => {
     expect(html("```ts\nlet a = 1;\n```")).toContain(
-      '<pre><code class="language-ts">let a = 1;\n</code></pre>'
+      '<pre tabindex="0"><code class="language-ts">let a = 1;\n</code></pre>'
     );
   });
 

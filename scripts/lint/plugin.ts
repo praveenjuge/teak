@@ -25,6 +25,7 @@ interface Fields extends Node {
   readonly openingElement: Fields;
   readonly parent: Fields;
   readonly property: Fields;
+  readonly params?: Fields[];
   readonly quasis: { readonly value: { readonly raw: string } }[];
   readonly value: unknown;
 }
@@ -83,12 +84,125 @@ const isMethodCall = (node: Fields, name: string, args: number): boolean =>
   memberName(node.callee) === name &&
   node.arguments.length === args;
 
+const isFunction = (node: Fields): boolean =>
+  /^(?:ArrowFunction|Function)(?:Expression|Declaration)$/.test(node.type);
+
+const ancestors = (node: Fields): Fields[] =>
+  node.parent ? [node.parent, ...ancestors(node.parent)] : [];
+
 const noBareAppReload = rule((context) => ({
   CallExpression(node) {
     if (isMethodCall(node, "reload", 0)) {
       context.report({
         message:
           "The app renders on the server, so after a bare reload a spec can act on the page before it hydrates and the action does nothing. Use reloadApp(browser) from helpers/app, which waits for data-hydrated.",
+        node,
+      });
+    }
+  },
+}));
+
+const noBareEnter = rule((context) => ({
+  BinaryExpression(node) {
+    const { left, operator, right } = node as Fields & {
+      left: Fields;
+      operator: string;
+      right: Fields;
+    };
+    const comparesEnter =
+      ["!==", "==="].includes(operator) &&
+      [left, right].some(({ value }) => value === "Enter") &&
+      [left, right].some(
+        (side) => isIdentifier(side, "key") || memberName(side) === "key"
+      );
+    if (
+      comparesEnter &&
+      !ancestors(node).some(
+        (outer) =>
+          isFunction(outer) &&
+          /\b(?:isC|c)omposing\b/.test(context.sourceCode.getText(outer))
+      )
+    ) {
+      context.report({
+        message:
+          "Enter also picks a word on Japanese, Chinese and Korean keyboards. Leave the key alone while `composing` (`event.isComposing`) is true.",
+        node,
+      });
+    }
+  },
+}));
+
+/** `Promise<…>` anywhere in a type but in what a function of it answers. */
+const holdsPromise = (context: Context, type: Fields): boolean =>
+  contains(
+    context,
+    type,
+    (inner) =>
+      inner.type === "TSTypeReference" &&
+      /^Promise\b/.test(context.sourceCode.getText(inner)),
+    (inner) => /^TS(?:FunctionType|MethodSignature)$/.test(inner.type)
+  );
+
+const noSharedPromise = rule((context) => {
+  const isShared = (node: Fields) => !ancestors(node).some(isFunction);
+  const report = (node: Node) =>
+    context.report({
+      message:
+        "A Worker can't finish one request's work from another, so a request that waits on work in flight here can hang. Keep only what was answered, and let each request that finds nothing ask by itself.",
+      node,
+    });
+  return {
+    CallExpression(node) {
+      const { callee } = node;
+      const isMaker =
+        (memberName(callee)?.startsWith("make") &&
+          isIdentifier(callee.object, "Cache", "ScopedCache")) ||
+        (memberName(callee)?.startsWith("cached") &&
+          isIdentifier(callee.object, "Effect"));
+      if (isMaker && isShared(node)) {
+        report(node);
+      }
+    },
+    VariableDeclarator(node) {
+      const { id } = node as Fields & {
+        id: Fields & { typeAnnotation?: Fields };
+      };
+      if (
+        id.typeAnnotation &&
+        holdsPromise(context, id.typeAnnotation) &&
+        isShared(node)
+      ) {
+        report(node);
+      }
+    },
+  };
+});
+
+/** A limit on text by its name, such as `MAX_TITLE_LENGTH` or `maxChars`. */
+const TEXT_LIMIT =
+  /_(?:LENGTH|CHARS|CHARACTERS)$|^max(?:Length|Chars|Characters)$/;
+
+const noTextCut = rule((context) => ({
+  CallExpression(node) {
+    const { arguments: args, callee } = node;
+    const [from, to] = args;
+    const limit =
+      to &&
+      (memberName(to) ?? (to.type === "Identifier" ? String(to.name) : ""));
+    // `Array.from(text)` holds whole characters already.
+    const isList =
+      callee.type === "MemberExpression" &&
+      /^Array\.from\b/.test(context.sourceCode.getText(callee.object));
+    if (
+      ["slice", "substring"].includes(memberName(callee) ?? "") &&
+      from?.value === 0 &&
+      limit &&
+      TEXT_LIMIT.test(limit) &&
+      !isList
+    ) {
+      context.report({
+        message:
+          "This can leave half an emoji at the end. Use cutText from @teak/shared/text/cutText.",
         node,
       });
     }
@@ -337,11 +451,14 @@ export default {
   meta: { name: "teak" },
   rules: {
     "no-bare-app-reload": noBareAppReload,
+    "no-bare-enter": noBareEnter,
     "no-e2e-agent": noE2eAgent,
     "no-e2e-guesswork": noE2eGuesswork,
     "no-floating-assertion": noFloatingAssertion,
     "no-promise-code": noPromiseCode,
     "no-remove-child": noRemoveChild,
+    "no-shared-promise": noSharedPromise,
+    "no-text-cut": noTextCut,
     "no-ui-string": noUiString,
   },
 };

@@ -77,6 +77,16 @@ A test that reads another workspace's file lists it in `READS` in `scripts/repo/
 - Seed and read an account through `/v1`, as the apps do: the `library` fixture's `client` is the SDK signed in with the account's session (`e2e/src/web/editor-library.ts`), and `createMany` saves many cards in bulk calls.
 - Never point a test at production or staging accounts.
 
+## What runs without you asking
+
+Most past bugs came in a few kinds, so these look for the kind, not the one bug:
+
+- **Every browser test also watches its page** (`e2e/src/helpers/page-watch.ts`). It fails on a page error or a console error, focus that falls back to the page, content that jumps by itself, a storm of requests, and an axe fault. When a fault is the point of the test, name it with `expectProblem`.
+- **Random use.** `randomEdits.test.ts` (backend) edits an account and compares lists, counts and searches with a model; `randomNotes.test.ts` (web) opens and saves notes; `anyText.test.ts` (shared) gives every exported function odd text; `random-*.e2e.ts` specs press keys, write notes and drop files on a failing connection, with ten new sequences a day (`E2E_FIRST_SEED=<n>`). `EDITS_SEED=<n>` repeats one; `SEED=<n>` tries others.
+- **Changed tests run ten times**, and changed browser specs four times, without retries.
+- **Daily**, every browser spec runs with slow, out-of-order answers (`E2E_SLOW_ANSWERS=1`), and the unit tests run in another time zone and language.
+- **A fix brings its guard.** A `fix:` commit that changes code needs a test, lint rule, type or CI change with it. The `commit-msg` hook and Unit Tests check. When nothing could catch it, say why on a line of its own: `No guard: <why>`.
+
 ## Reuse before you write
 
 - **Backend:** `apps/backend/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the backend), `readCalls.ts` and `writeCalls.ts` (`/v1` calls: `asUser` as a Teak app, `callV1` and `writeV1` as an API key). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
@@ -125,7 +135,7 @@ cd e2e && E2E_TELEMETRY_DISABLED=1 bunx e2e run src/web/markdown-editor-blocks.e
 
 Specs that only need a signed-in account also run against the `bun run dev` stack. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step, the app's console errors and failed requests, and the screen at the failure; read it before re-running. `--headed` watches a run, `--video on` records every attempt (CI records only retries, because recording took a third of the run), `--trace on` keeps traces for passing tests, and `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` work too.
 
-One workflow, `E2E` (`.github/workflows/e2e.yml`), runs every suite in CI through `.github/actions/e2e-suite`. On every pull request, and every push to `main`, that changes more than the docs site's pages, `.agents`, Markdown or the native apps, it runs the Chromium specs that change may break in up to six shards, each with its own stack. `scripts/ci/affected-specs.ts` holds the rules: a changed spec runs alone, a change to the web app skips the API and CLI journeys, a folder used in one place runs the specs that mention it, and anything shared or unknown runs them all, as the daily run does. `E2E_SHARD=1/6`… picks each shard's spec files so they take about as long (`src/config/shards.ts`), from the seconds each file took in the last three passing runs on `main`, which `scripts/ci/spec-timings.ts` reads once per run. A new file counts as an average one, so moving or adding specs needs no upkeep. The same seconds seed e2e's timings history, so each shard's three workers start its slowest files first. One more job runs three short suites in turn on one runner and install, and still finishes before the shards: a clean-container smoke (from a clean checkout with no dotenv files and `bun run setup --check` passing without secrets, `src/matrix` in Chromium), the hermetic suite, then the extension suite. Each starts its own stack or none, and each runs even when the one before it failed. The shards retry a failed test once, so a test must fail twice to block; the report marks one that passed on retry as flaky. Daily and on demand it runs the WebKit matrix (`e2e_args` runs other specs instead), the docs suite, and the specs that failed now and then, 50 times each. Every suite adds its report to the run's summary page and uploads `.e2e/` and the stack log.
+One workflow, `E2E` (`.github/workflows/e2e.yml`), runs every suite in CI through `.github/actions/e2e-suite`. On every pull request, and every push to `main`, that changes more than the docs site's pages, `.agents`, Markdown or the native apps, it runs the Chromium specs that change may break in up to six shards, each with its own stack. `scripts/ci/affected-specs.ts` holds the rules: a changed spec runs alone, a change to the web app skips the API and CLI journeys, a folder used in one place runs the specs that mention it, and anything shared or unknown runs them all, as the daily run does. `E2E_SHARD=1/6`… picks each shard's spec files so they take about as long (`src/config/shards.ts`), from the seconds each file took in the last three passing runs on `main`, which `scripts/ci/spec-timings.ts` reads once per run. A new file counts as an average one, so moving or adding specs needs no upkeep. The same seconds seed e2e's timings history, so each shard's three workers start its slowest files first. One more job runs three short suites in turn on one runner and install, and still finishes before the shards: a clean-container smoke (from a clean checkout with no dotenv files and `bun run setup --check` passing without secrets, `src/matrix` in Chromium), the hermetic suite, then the extension suite. Each starts its own stack or none, and each runs even when the one before it failed. The shards retry a failed test once, so a test must fail twice to block; the report marks one that passed on retry as flaky. Daily and on demand it runs the WebKit matrix (`e2e_args` runs other specs instead), the docs suite, and the specs that failed now and then, 20 or 50 times each. Every suite adds its report to the run's summary page and uploads `.e2e/` and the stack log.
 
 ### Suites
 
@@ -188,14 +198,6 @@ A spec on another set of fixtures (`library`, `webAccount`) registers with that 
 - **WorkOS Connect OAuth** for the CLI, extensions, Raycast and MCP: the emulator's Connect flow has no PKCE or refresh tokens. The API, CLI and MCP journeys use API keys, and the browser OAuth flows have hermetic checks (`bun run --cwd e2e e2e:hermetic` and the `Extension OAuth Runtime` workflow).
 - **Billing.** Polar checkout needs Polar credentials.
 - **The extension's sign-in.** The extension suite writes the sign-in into the extension's storage, with an API key as its access token, since the emulator has no Connect flow. e2e only opens http(s) pages, so `src/config/extension.ts` opens `chrome-extension://` pages and serves stand-in sites over its own CDP connection.
-
-## Bun test options
-
-- `--changed[=<ref>]` runs only test files affected by changed files.
-- `--only-failures`, `--bail` and `--rerun-each=20` confirm a flake is fixed.
-- `--randomize` with `--seed=<n>` finds and replays order dependence.
-- `--isolate` gives each file a fresh global.
-- `--parallel=<n>`, `--shard=<i>/<n>` and `--coverage --coverage-reporter=lcov` are also available.
 
 <Visibility for="agents">
 

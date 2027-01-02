@@ -28,6 +28,7 @@ import {
   RunCard,
   TakeOutOfFolder,
 } from "./gridCommands";
+import { FocusGrid } from "./gridFocus";
 import { GridKey, GridKeys } from "./gridKeyListener";
 
 const BulkActionBar = Component.lazy("BulkActionBar", () =>
@@ -94,6 +95,7 @@ const Message = Schema.Union([
     BarActed: { action: Schema.declare(isSelectionAction) },
     BarCancelled: {},
     Dismissed: {},
+    Refocused: {},
     PickedFolder: { id: Schema.String, name: Schema.String },
     TypedTags: { tags: Schema.Array(Schema.String) },
     Confirmed: {},
@@ -165,6 +167,8 @@ export const SelectableGrid = Html.component({
       const cards = asClient($.props.cards);
       const { asked, busy, selected, selecting } = $.model;
 
+      const refocus = (cardId: string | null) =>
+        FocusGrid.make({ cardId, cardIds: cards.map(({ id }) => id) });
       const ask = (next: typeof Asked.Type) =>
         $.evolve({ asked: next, asking: true });
       const exit = { selected: [], selecting: false };
@@ -204,7 +208,9 @@ export const SelectableGrid = Html.component({
           case "done":
             return $.model;
           default:
-            return $.run(RunCard.make({ action, card, source }));
+            return $.run(RunCard.make({ action, card, source })).run(
+              refocus(card.id)
+            );
         }
       };
       const runBulk = (
@@ -325,8 +331,12 @@ export const SelectableGrid = Html.component({
           });
         case "AddingTo":
           return $.evolve({ selected: [], selecting: true });
+        case "Refocused":
+          return $.model;
         case "Dismissed":
-          return $.evolve({ asking: false });
+          return $.evolve({ asking: false }).run(
+            refocus(asked && "cardId" in asked ? asked.cardId : null)
+          );
         case "TypedTags":
           return asked?._tag === "Tags"
             ? runBulk(
@@ -369,7 +379,7 @@ export const SelectableGrid = Html.component({
               selecting: true,
             });
           }
-          const done = $.evolve({ ...exit, busy: false });
+          const done = $.evolve({ ...exit, busy: false }).run(refocus(null));
           return addToFolder
             ? done.emit(SelectableGridEvent.LeftFolder({ added: true }))
             : done;

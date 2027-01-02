@@ -6,8 +6,8 @@ import { ArticleReader } from "../ArticleReader";
 import { CardPreview } from "../CardPreview";
 import { highlightCommands } from "../highlightCommands";
 
-type PreviewProps = typeof CardPreview.Props.Type;
-type ReaderProps = typeof ArticleReader.Props.Type;
+type PreviewProps = Component.Props<typeof CardPreview>;
+type ReaderProps = Component.Props<typeof ArticleReader>;
 
 /** An open card's preview, as the dialog shows it. */
 export function Preview({
@@ -15,14 +15,16 @@ export function Preview({
   onEmit,
 }: {
   card: PreviewProps["card"];
-  onEmit?: (event: typeof CardPreview.Events.Type) => void;
+  onEmit?: (event: Component.Events<typeof CardPreview>) => void;
 }) {
   return draw(
     CardPreview,
     {
       canReplaceImage: true,
       card,
-      content: card.content,
+      content: card.content ?? "",
+      layout: "panel",
+      linkPart: "picture",
       uploadingPreviewUrl: null,
     },
     onEmit
@@ -54,7 +56,7 @@ export const makeReader = (writer: Partial<Writer> = {}) => {
     ...props
   }: Partial<ReaderProps> &
     Pick<ReaderProps, "card"> & {
-      onEmit?: (event: typeof ArticleReader.Events.Type) => void;
+      onEmit?: (event: Component.Events<typeof ArticleReader>) => void;
     }) {
     return draw(
       component,

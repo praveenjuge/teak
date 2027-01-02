@@ -128,11 +128,11 @@ final class CardDetailModel {
         }
     }
 
-    func show(_ text: String, undo: (@MainActor () -> Void)? = nil) {
+    func show(_ text: String, isError: Bool = false, undo: (@MainActor () -> Void)? = nil) {
         noticeTask?.cancel()
-        notice = LibraryModel.StatusMessage(text: text, isError: false, isCardLimit: false, undo: undo)
+        notice = LibraryModel.StatusMessage(text: text, isError: isError, isCardLimit: false, undo: undo)
         noticeTask = Task {
-            try? await Task.sleep(for: .seconds(undo == nil ? 3 : 10))
+            try? await Task.sleep(for: .seconds(isError ? 5 : undo == nil ? 3 : 10))
             if !Task.isCancelled { notice = nil }
         }
     }

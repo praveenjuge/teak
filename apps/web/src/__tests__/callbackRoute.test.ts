@@ -27,7 +27,7 @@ Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
-process.env.NODE_ENV = "development";
+Object.assign(process.env, { NODE_ENV: "development" });
 process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
 const { authkit, RequestSession, setCookiesIn } =
   await import("../server/requestSession");

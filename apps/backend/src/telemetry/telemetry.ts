@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { createPostHogBatch } from "@teak/api/posthog";
 import { parseCardObjectKey } from "@teak/shared/files/storage";
 import { BACKEND_POSTHOG_LIB } from "@teak/shared/telemetry/posthog";
@@ -73,7 +74,7 @@ const MAX_CONTEXT_STRING_LENGTH = 256;
 const bounded = (value: string): string =>
   value.length <= MAX_CONTEXT_STRING_LENGTH
     ? value
-    : value.slice(0, MAX_CONTEXT_STRING_LENGTH);
+    : cutText(value, MAX_CONTEXT_STRING_LENGTH);
 
 export const reportInternalOpError = (
   env: TelemetryEnvVars,

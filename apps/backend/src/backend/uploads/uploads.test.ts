@@ -212,14 +212,19 @@ describe("a direct upload", () => {
     })
   );
 
-  const picture = (fileName: string, fileType: string, decoded: string) => {
+  const picture = (
+    fileName: string,
+    fileType: string,
+    decoded: string,
+    storedFileSize = 2048
+  ) => {
     core.answers["finalize-image-upload"] = ({ destinationKey }) => ({
       decodedFormat: decoded,
       destinationKey,
       height: 480,
       sourceEtag: "source",
       storedEtag: "stored",
-      storedFileSize: 2048,
+      storedFileSize,
       storedMimeType: decoded,
       width: 640,
     });
@@ -273,6 +278,24 @@ describe("a direct upload", () => {
           }),
         ]);
       })
+  );
+
+  it.live("keeps a BMP stored as a PNG, whose size isn't the one sent", () =>
+    Effect.gen(function* () {
+      const saved = yield* picture("scan.bmp", "image/bmp", "image/png", 512);
+      expect(saved.status).toBe(200);
+      expect(documents(world, vault.cards)).toEqual([
+        expect.objectContaining({
+          fileMetadata: expect.objectContaining({
+            fileName: "scan.png",
+            fileSize: 512,
+            mimeType: "image/png",
+          }),
+          metadataTitle: "scan.png",
+          type: "image",
+        }),
+      ]);
+    })
   );
 
   it.live("refuses a picture decoded as a type Teak doesn't keep", () =>

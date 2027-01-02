@@ -41,6 +41,7 @@ jobs:
       shards: ${{ steps.filter.outputs.shards }}
       specs: ${{ steps.filter.outputs.specs }}
       timings: ${{ steps.timings.outputs.timings }}
+      changed: ${{ steps.changed.outputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +78,14 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.base.outputs.sha }}
           E2E_TIMINGS: ${{ steps.timings.outputs.timings }}
         run: bun --no-env-file scripts/ci/affected-specs.ts $BASE
+      # The free plan's spec uses up one account, so it can't run twice.
+      - name: Find the specs it wrote
+        id: changed
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          specs=$(git diff --name-only --diff-filter=AMR "$BASE" HEAD -- 'e2e/src/web/*.e2e.ts' 'e2e/src/journey/*.e2e.ts' | grep -v free-plan | sed 's#^e2e/##' | head -12 | paste -sd' ' || true)
+          echo "specs=$specs" | tee -a "$GITHUB_OUTPUT"
 
   pull-request:
     needs: changes
@@ -108,6 +117,27 @@ jobs:
           args: --config e2e.config.ts --retries 1
           # Only whole runs say how long every spec takes (spec-timings.ts).
           artifact: ${{ needs.changes.outputs.specs && 'e2e-some' || 'e2e-pr' }}-shard-${{ matrix.shard }}
+
+  # No retries: a new spec that fails now and then fails here first.
+  repeat-changed:
+    needs: changes
+    if: ${{ needs.changes.outputs.changed != '' }}
+    name: Repeat changed specs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+          filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+      - uses: ./.github/actions/e2e-suite
+        with:
+          args: --config e2e.config.ts --repeat-each 4 ${{ needs.changes.outputs.changed }}
+          artifact: e2e-repeat-changed
 
   extension-and-smoke:
     needs: changes
@@ -212,18 +242,42 @@ jobs:
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
             artifact: e2e-chromium-results
             timeout: 30
-          # The specs that failed on GitHub now and then, 50 times each. Drop
-          # one once it has passed here for a week.
-          - name: Repeat flaky browser specs
-            args: --config e2e.config.ts --repeat-each 50 src/web/note-window.e2e.ts src/web/card-menu.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/data-layer.e2e.ts src/web/offline.e2e.ts
+          # Answers come late and out of order, as on a phone. A spec that
+          # fails here has found a race.
+          - name: Every Chromium spec with slow answers
+            args: --config e2e.config.ts --retries 1
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
-            artifact: e2e-repeat-browser
+            slow: "1"
+            artifact: e2e-slow-results
+            timeout: 45
+          # The specs that failed on GitHub now and then, 50 times each. Drop
+          # one once it has passed here for a week. A job takes about half an
+          # hour; seven specs in one took over an hour.
+          - name: Repeat flaky specs of the grid and syncing
+            args: --config e2e.config.ts --repeat-each 50 src/web/card-menu.e2e.ts src/web/data-layer.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/offline.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-repeat-grid
             timeout: 60
+          - name: Repeat flaky specs of notes, search and installing
+            args: --config e2e.config.ts --repeat-each 50 src/web/install.e2e.ts src/web/note-window.e2e.ts src/web/search-url.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-repeat-notes
+            timeout: 60
+          # One at a time: each fills whole libraries, and three at once keep
+          # the local backend's only thread busy until requests time out.
           - name: Repeat flaky journeys
-            args: --config e2e.config.ts --repeat-each 50 src/journey/23-seed-demo.e2e.ts src/journey/23-seed-showcase.e2e.ts src/journey/09-web-bulk-actions.e2e.ts src/web/install.e2e.ts src/web/search-url.e2e.ts
+            args: --config e2e.config.ts --workers 1 --repeat-each 20 src/journey/23-seed-demo.e2e.ts src/journey/23-seed-showcase.e2e.ts src/journey/09-web-bulk-actions.e2e.ts
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
             artifact: e2e-repeat-journeys
             timeout: 60
+          # Ten sequences nobody has tried, for each random spec. A failure
+          # names its seed: add it to the spec's own once it is fixed.
+          - name: Random use, somewhere new each day
+            args: --config e2e.config.ts src/web/random-notes.e2e.ts src/web/random-uploads.e2e.ts src/web/random-use.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            random: "1"
+            artifact: e2e-random-results
+            timeout: 30
           - name: Docs and production
             filter: "@teak/e2e"
             script: e2e:docs
@@ -239,6 +293,9 @@ jobs:
           install: "true"
           filter: ${{ matrix.filter }}
       - uses: ./.github/actions/e2e-suite
+        env:
+          E2E_FIRST_SEED: ${{ matrix.random && format('{0}0', github.run_number) || '' }}
+          E2E_SLOW_ANSWERS: ${{ matrix.slow }}
         with:
           browsers: ${{ matrix.browsers || 'chromium-headless-shell' }}
           script: ${{ matrix.script || 'e2e' }}

@@ -12,7 +12,7 @@ import type {
   FilesVideoFrameResult,
 } from "../../protocol";
 import { isBackendUnavailable } from "../backend";
-import { isRetryableFilesError } from "../filesOps";
+import { isRetryableFilesError, whileRendererBusy } from "../filesOps";
 import { causeOf, isNonRetryable, StepFailed } from "../step";
 import {
   type CardJob,
@@ -44,6 +44,7 @@ const runRendering = <Op extends RenderingOp>(
   params: FilesOpParams<Op>
 ) =>
   job.deps.filesOp({ op, params }).pipe(
+    whileRendererBusy,
     Effect.map((outcome): RenderingOutcome<FilesOpResult<Op>> =>
       outcome.kind === "ok"
         ? outcome
@@ -58,6 +59,8 @@ interface PartResult {
   error?: string;
   generated: boolean;
   retryable?: boolean;
+  /** The video has no soundtrack, so there is nothing to transcribe. */
+  silent?: true;
   success: boolean;
 }
 
@@ -208,7 +211,11 @@ const generateVideoThumbnail = Effect.fn(function* (
   if (frame.palette?.length) {
     yield* updateColors(job, frame.palette);
   }
-  return { generated: true, success: true } satisfies PartResult;
+  return {
+    generated: true,
+    success: true,
+    ...(frame.facts?.hasAudio === false ? { silent: true } : {}),
+  } satisfies PartResult;
 });
 
 const extractAnimationPalette = Effect.fn(function* (
@@ -326,6 +333,7 @@ const generatePdfThumbnail = Effect.fn(function* (
 
 export interface RenderablesResult {
   mode: "completed" | "skipped";
+  silentVideo?: true;
   success: boolean;
   thumbnailGenerated: boolean;
 }
@@ -344,6 +352,7 @@ export const generateRenderables = Effect.fn(
   const { card } = loaded;
 
   let thumbnailGenerated = false;
+  let silentVideo = false;
   let succeeded = true;
   let failureReason: string | undefined;
   const handle = (result: PartResult) => {
@@ -383,6 +392,7 @@ export const generateRenderables = Effect.fn(
     if (!result.generated) {
       yield* recordMediaFacts(job, card, "video");
     }
+    silentVideo = result.silent === true;
     handle(result);
   }
   if (cardType === "video" && card.fileKey && isGif) {
@@ -420,6 +430,7 @@ export const generateRenderables = Effect.fn(
     mode: saved === false ? "skipped" : "completed",
     success: saved === false ? true : succeeded,
     thumbnailGenerated,
+    ...(silentVideo ? { silentVideo } : {}),
   } satisfies RenderablesResult;
 });
 

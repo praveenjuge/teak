@@ -7,7 +7,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
@@ -19,9 +19,12 @@ import {
 import type { TagSummary } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { tagsAtom } from "./lib/reads";
+import { useAccountText } from "./lib/useAccountText";
+import { usePushedView } from "./lib/usePushedView";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function TagCardsView({ tag }: { tag: string }) {
+  usePushedView();
   return (
     <CardsListCommand
       emptyDescription={`No cards are tagged with "${tag}" right now.`}
@@ -44,7 +47,7 @@ export default function TagsCommand() {
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useAccountText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter tags…",

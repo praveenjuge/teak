@@ -40,6 +40,7 @@ import {
   matchAnchorOf,
   type ShuffleApiCursor,
 } from "./cardCursors";
+import type { VaultDoc } from "../../writes/store";
 import { searchTooBroad } from "./cardDocuments";
 import {
   cardListScope,
@@ -85,7 +86,7 @@ const savedBounds = (
   ...(bounds.lte === undefined ? [] : [lte(column, bounds.lte)]),
 ];
 
-const pageCapped = Effect.fnUntraced(function* <T>(
+const pageCapped = Effect.fnUntraced(function* <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   keep: (row: T) => boolean,

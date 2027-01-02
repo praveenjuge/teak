@@ -29,6 +29,7 @@ import {
 } from "../vault/sqlExpr";
 import { flagEquals, flagNotTrue, typeList } from "./common";
 import { type KeyedRange, pageKeyed } from "./paging";
+import type { VaultDoc } from "../writes/store";
 
 type FolderCardDoc = Doc<"folderCards">;
 type CardSearchTagDoc = Doc<"cardSearchTags">;
@@ -137,7 +138,7 @@ export const tagCardRange = (
   };
 };
 
-export const takeRange = Effect.fnUntraced(function* <T>(
+export const takeRange = Effect.fnUntraced(function* <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   limit: number

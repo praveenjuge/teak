@@ -32,7 +32,7 @@ Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = cookiePassword;
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
-process.env.NODE_ENV = "development";
+Object.assign(process.env, { NODE_ENV: "development" });
 process.env.VITE_PUBLIC_API_URL = "https://sign-up-tests.example/api";
 
 const requestSession = await import("../server/requestSession");

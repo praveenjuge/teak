@@ -268,3 +268,33 @@ test("Escape closes a card whose dialog is still loading, and focus returns to i
       }
     })
   ));
+
+test("archiving from a card's menu or by its key moves the focus to the next card", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const ids: string[] = [];
+      for (const name of ["Third", "Second", "First"]) {
+        ids.unshift(yield* library.create(`${name} to leave`));
+      }
+      const [first, second, third] = ids;
+      const card = (id?: string) => browser.locator(`[data-card-id="${id}"]`);
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() => card(first).focus());
+      yield* Effect.promise(() => browser.keyboard.press("Shift+F10"));
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("menuitem", "Archive", { exact: false })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() => browser.keyboard.press("e"));
+      yield* Effect.promise(() => expect(card(first)).toHaveCount(0));
+      yield* Effect.promise(() => expect(card(second)).toBeFocused());
+      yield* Effect.promise(() => browser.keyboard.press("e"));
+      yield* Effect.promise(() => expect(card(second)).toHaveCount(0));
+      yield* Effect.promise(() => expect(card(third)).toBeFocused());
+    })
+  ));

@@ -61,9 +61,9 @@ describe("the Worker's own routes", () => {
           Effect.gen(function* () {
             const response = yield* visit(path);
             expect(response?.status).toBe(404);
-            expect(yield* Effect.promise(() => response?.text())).toContain(
-              "nonce"
-            );
+            expect(
+              yield* Effect.promise(async () => response?.text())
+            ).toContain("nonce");
           })
         )
       )

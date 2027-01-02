@@ -98,8 +98,18 @@ const sharePrompt = (browser: Browser) =>
     .filter({ hasText: "Save the shared file to Teak?" })
     .getByRole("button", "Save");
 
-const confirmSharedFiles = (browser: Browser) =>
-  Effect.promise(() => sharePrompt(browser).click({ timeout: 60_000 }));
+const confirmSharedFiles = Effect.fnUntraced(function* (browser: Browser) {
+  yield* Effect.promise(() => sharePrompt(browser).click({ timeout: 60_000 }));
+  // The button goes; the keyboard's place doesn't, with the note open or not.
+  yield* Effect.promise(() => expect(sharePrompt(browser)).toHaveCount(0));
+  yield* Effect.promise(() =>
+    expect
+      .poll(() =>
+        browser.evaluate(() => document.activeElement !== document.body)
+      )
+      .toBe(true)
+  );
+});
 
 const expectUploaded = (library: EditorLibrary, marker: string) =>
   Effect.promise(() =>

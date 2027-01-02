@@ -835,7 +835,8 @@
   "apple": {
     "infoPlist": {
       "NSCameraUsageDescription": "Teak はライブラリに保存する写真や動画を撮影するためにカメラを使用します。",
-      "NSMicrophoneUsageDescription": "Teak はライブラリに保存するボイスメモを録音します。"
+      "NSMicrophoneUsageDescription": "Teak はライブラリに保存するボイスメモを録音します。",
+      "NSPhotoLibraryAddUsageDescription": "Teak は、“写真”に保存を選ぶとカードの写真や動画を“写真”に追加します。"
     },
     "safari": {
       "extensionDescription": "Safari のページを Teak のライブラリに保存します。",
@@ -1026,6 +1027,14 @@
       "zoomIn": "拡大",
       "zoomOut": "縮小",
       "zoomToFit": "ウインドウに合わせる"
+    },
+    "photos": {
+      "save": "“写真”に保存",
+      "saving": "“写真”に保存中…",
+      "saved": "“写真”に保存しました",
+      "failed": "“写真”に追加できませんでした。代わりに“ファイル”に保存してください。",
+      "accessOff": "“写真”へのアクセスがオフです",
+      "accessOffMessage": "“設定”で Teak に写真の追加を許可してから、もう一度お試しください。"
     }
   },
   "android": {

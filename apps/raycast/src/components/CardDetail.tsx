@@ -7,7 +7,6 @@ import {
   Keyboard,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect, Fiber, Result } from "effect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +42,7 @@ import {
   moveCardToTrash,
   restoreFromTrash,
 } from "../lib/trashActions";
+import { usePushedView } from "../lib/usePushedView";
 import { AccountActions } from "./AccountActions";
 import { CardCopyActions, CardOrganizeActions } from "./CardOrganizeActions";
 import { getCardSavedAt } from "./cardListItem";
@@ -109,12 +109,11 @@ export function CardDetail({
   onNavigateBackAfterDelete,
   onSignedOut,
 }: CardDetailProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const [cardState, setCardState] = useState(card);
   const [isDeleting, setIsDeleting] = useState(false);
   const fullCard = useTeakRead(cardAtom(card.id)).data;
   const cardStateRef = useRef(card);
-  const isOpenRef = useRef<boolean>(true);
   const favoriteMutationRef = useRef<FavoriteMutationState>({
     desired: card.isFavorited,
     inFlight: null,
@@ -176,10 +175,7 @@ export function CardDetail({
                 message: "It was removed from your list.",
               }),
             );
-            if (isOpenRef.current) {
-              isOpenRef.current = false;
-              pop();
-            }
+            pop();
             return false;
           }
 
@@ -201,7 +197,10 @@ export function CardDetail({
       return true;
     });
     const fiber = Effect.runFork(
-      Effect.provide(commit, teakLayer("interactive")),
+      Effect.provide(
+        commit,
+        teakLayer("interactive", { oneAccount: true, startedIn: openedIn }),
+      ),
     );
     mutationState.inFlight = fiber;
     fiber.addObserver(() => {
@@ -210,7 +209,7 @@ export function CardDetail({
       }
     });
     return Fiber.join(fiber);
-  }, [emitCardUpdate, onCardDeleted, pop]);
+  }, [emitCardUpdate, onCardDeleted, openedIn, pop]);
   const flushFavoriteCommitRef = useRef(flushFavoriteCommit);
   useEffect(() => {
     flushFavoriteCommitRef.current = flushFavoriteCommit;
@@ -277,8 +276,16 @@ export function CardDetail({
           }).pipe(Effect.ensuring(Effect.sync(() => setIsDeleting(false))));
         }),
         "interactive",
+        openedIn,
       ),
-    [isDeleting, leaveDetail, onCardDeleted, onCardRestored, settleFavorite],
+    [
+      isDeleting,
+      leaveDetail,
+      onCardDeleted,
+      onCardRestored,
+      openedIn,
+      settleFavorite,
+    ],
   );
 
   const handleRestore = useCallback(
@@ -293,8 +300,9 @@ export function CardDetail({
           }
         }),
         "interactive",
+        openedIn,
       ),
-    [leaveDetail, onCardDeleted, settleFavorite],
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
   );
 
   const handleDeleteForever = useCallback(
@@ -309,8 +317,9 @@ export function CardDetail({
           }
         }),
         "interactive",
+        openedIn,
       ),
-    [leaveDetail, onCardDeleted, settleFavorite],
+    [leaveDetail, onCardDeleted, openedIn, settleFavorite],
   );
 
   const tagAction = useCallback(
@@ -343,18 +352,17 @@ export function CardDetail({
 
   // Leaving the detail sends a favorite change still waiting on its debounce,
   // since the list already shows it.
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
+  useEffect(
+    () => () => {
       const mutationState = favoriteMutationRef.current;
       if (mutationState.timer) {
         clearTimeout(mutationState.timer);
         mutationState.timer = null;
         Effect.runFork(flushFavoriteCommitRef.current());
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   const openableUrl = getOpenableUrl(cardState);
   const domain = getCardDomain(cardState);
@@ -492,9 +500,7 @@ export function CardDetail({
             beforeSignOut={settleFavorite}
             onSignedOut={() => {
               onSignedOut?.();
-              if (isOpenRef.current) {
-                pop();
-              }
+              pop();
             }}
           />
         </ActionPanel>

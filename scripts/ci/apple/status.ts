@@ -178,9 +178,10 @@ export const status = Effect.fn("apple.status")(function* () {
     }
 
     // The schedule and the webhook ship the Mac once iOS is live: only for
-    // the version on main, which the release must build from (the next
-    // release replaces an older one), and once per version (a run that
-    // fails reports to the release issue instead of retrying here).
+    // the version on main (the next release replaces an older one), from its
+    // tag, so a push to main while it waits for a Mac can't stop it, and
+    // once per version (a run that fails reports to the release issue; one
+    // that found no Mac starts itself again).
     if (
       automatic &&
       version === rootVersion &&
@@ -208,7 +209,7 @@ export const status = Effect.fn("apple.status")(function* () {
           "run",
           "apple-release.yml",
           "--ref",
-          "main",
+          `v${version}`,
           "-f",
           `version=${version}`,
           "-f",

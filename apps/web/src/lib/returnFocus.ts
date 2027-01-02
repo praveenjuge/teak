@@ -1,3 +1,5 @@
+import { Effect, Schedule } from "effect";
+
 export function focusedElement(): HTMLElement | null {
   if (typeof document === "undefined") {
     return null;
@@ -19,3 +21,23 @@ export const giveFocusBack = (target: HTMLElement | null | undefined) => {
     target.focus({ preventScroll: true });
   }
 };
+
+/**
+ * Focuses `place` once what had the focus is gone. A dialog on its way out
+ * looks for its own opener first and a list can still be on its way, so this
+ * waits a little for both. After that, `keepFocus` picks.
+ */
+export const focusOnceLost = (place: () => HTMLElement | null | undefined) =>
+  Effect.sync(() => {
+    const found = document.activeElement === document.body && place();
+    if (found) {
+      found.focus({ preventScroll: true });
+    }
+    return Boolean(found);
+  }).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("50 millis"),
+      times: 9,
+      until: (placed) => placed,
+    })
+  );

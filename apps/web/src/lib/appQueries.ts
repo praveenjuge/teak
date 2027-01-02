@@ -5,6 +5,7 @@ import { appCall } from "./appApi";
 import {
   APP_QUERY_ROOT,
   type Invalidates,
+  readAfterWrites,
   type WriteState,
   writeState,
 } from "./appQueryClient";
@@ -19,12 +20,14 @@ import {
   type SkipToken,
   skipToken,
 } from "./appStore/store";
+import { cachedCard } from "./cardQueryOptimisticUpdates";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
 import { keepNewestLinks } from "./localLibrary/links";
 import { localPage, readsLocally } from "./localLibrary/reader";
 import { tileTextWriter } from "./markdownLater";
 import { refusalOf, type V1Refusal } from "./v1Errors";
+import { answerWithEdits, type HeldCards, waitingEdits } from "./waitingEdits";
 import { withWaitingNotes } from "./waitingNotes";
 
 /**
@@ -70,11 +73,23 @@ export const v1PageInput = <Input extends { query?: object }>(
   query: { ...input.query, limit: numItems, ...(cursor ? { cursor } : {}) },
 });
 
+/** The cards this page has: those the read of `queryKey` holds first. */
+const heldBy =
+  (client: AppStore, queryKey: QueryKey): HeldCards =>
+  (cardId) =>
+    client
+      .getQueryData<{ items?: ClientCard[] }>(queryKey)
+      ?.items?.find((card) => card.id === cardId) ??
+    cachedCard(client, cardId) ??
+    undefined;
+
 /** Fetches what a key built here asks for, as the signed-in person. */
 export const fetchKey = (
   queryKey: QueryKey,
-  pageParam?: unknown
+  pageParam?: unknown,
+  held: HeldCards = () => undefined
 ): Effect.Effect<unknown, unknown> => {
+  const libraryQuery = () => (inputOf(queryKey).query ?? {}) as LibraryQuery;
   const local =
     pageParam === undefined
       ? undefined
@@ -90,12 +105,7 @@ export const fetchKey = (
       })
     );
     return cursor === null
-      ? Effect.map(page, (first) =>
-          withWaitingNotes(
-            first,
-            (inputOf(queryKey).query ?? {}) as LibraryQuery
-          )
-        )
+      ? Effect.map(page, (first) => withWaitingNotes(first, libraryQuery()))
       : page;
   }
   if ((pageParam as PageParam | undefined)?.cursor?.startsWith("local:")) {
@@ -110,7 +120,23 @@ export const fetchKey = (
   const v1Input = (
     pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)
   ) as never;
-  return appCall(name, v1Input);
+  return Effect.suspend(() => {
+    const asked = waitingEdits();
+    return Effect.map(appCall(name, v1Input), (answer) =>
+      // The notes first: an edit can hide which card one became.
+      answerWithEdits(
+        name,
+        input,
+        answer &&
+          name === "listLibraryCards" &&
+          (pageParam as PageParam | undefined)?.cursor === null
+          ? withWaitingNotes(answer as { items: ClientCard[] }, libraryQuery())
+          : answer,
+        asked,
+        held
+      )
+    );
+  });
 };
 
 /**
@@ -125,7 +151,11 @@ const readKey = (
   client: AppStore,
   queryKey: QueryKey,
   pageParam: unknown,
-  load: Effect.Effect<unknown, unknown> = fetchKey(queryKey, pageParam)
+  load: Effect.Effect<unknown, unknown> = fetchKey(
+    queryKey,
+    pageParam,
+    heldBy(client, queryKey)
+  )
 ): Effect.Effect<unknown, unknown> =>
   Effect.suspend(() => {
     const before = writeState(client, queryKey);
@@ -135,9 +165,18 @@ const readKey = (
         )
       : load;
     return answer.pipe(
-      Effect.map((result) =>
-        keptAfterWrites(client, queryKey, pageParam, before, result)
-      )
+      Effect.flatMap((result) => {
+        const kept = keptAfterWrites(
+          client,
+          queryKey,
+          pageParam,
+          before,
+          result
+        );
+        return kept === result
+          ? Effect.succeed(result)
+          : Effect.as(readAfterWrites(client, queryKey), kept);
+      })
     );
   });
 
@@ -246,7 +285,7 @@ const v1Read = <Id extends PublicApiOperationId, Result>(
               client,
               queryKey,
               undefined,
-              fetchKey(queryKey).pipe(
+              fetchKey(queryKey, undefined, heldBy(client, queryKey)).pipe(
                 Effect.catchIf(
                   (error) => {
                     const refusal = refusalOf(error);

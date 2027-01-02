@@ -5,7 +5,6 @@ import {
 } from "@teak/scripts/dev/local-stack/config";
 import { createWorkosTestSession } from "@teak/scripts/lib/workos-test-session";
 import { Effect } from "effect";
-import { createTeakClient, staticTokenProvider } from "teak-sdk";
 import { createApiKey, makeAccount, openVault } from "../effect/account";
 import { Emulator } from "../effect/emulator";
 import { as, V1 } from "../effect/v1";
@@ -35,12 +34,8 @@ export interface AccountState {
   password?: string;
 }
 
-export const clientFor = (apiKey: string) =>
-  createTeakClient({
-    baseUrl: env.apiUrl,
-    tokenProvider: staticTokenProvider(apiKey),
-    userAgent: "teak-e2e",
-  });
+/** The public API with an account's key, as patient as with its session. */
+export const clientFor = (apiKey: string) => backendClient(apiKey);
 
 /** A page of the web app: `path` is relative to the app's /app. */
 export const appPath = (path: string) =>
@@ -100,12 +95,29 @@ export const expectHydrated = Effect.fn("expectHydrated")(function* (
   );
 });
 
+/**
+ * The page asks before it goes until it knows an edit is saved, and leaving
+ * it would wait for that answer until the test ends.
+ */
+const leavesFreely = (browser: Browser) =>
+  until(
+    "the page to know its edits are saved",
+    // A test's first page has none open before it.
+    Effect.tryPromise(() =>
+      browser.evaluate(() =>
+        dispatchEvent(new Event("beforeunload", { cancelable: true }))
+      )
+    ).pipe(Effect.orElseSucceed(() => true)),
+    (leaves) => leaves
+  );
+
 export const gotoApp = Effect.fn("gotoApp")(function* (
   browser: Browser,
   path: string,
   /** `domcontentloaded` doesn't wait for the page's pictures. */
   waitUntil: "domcontentloaded" | "load" = "load"
 ) {
+  yield* leavesFreely(browser);
   yield* Effect.promise(() => browser.goto(appPath(path), { waitUntil }));
   yield* expectHydrated(browser);
 });
@@ -149,6 +161,7 @@ export const gotoServerDrawn = (
   );
 
 export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
+  yield* leavesFreely(browser);
   yield* Effect.promise(() => browser.reload());
   yield* expectHydrated(browser);
 });

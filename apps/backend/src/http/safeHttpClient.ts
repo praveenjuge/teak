@@ -20,9 +20,11 @@ export interface SafeHttpDeps {
   resolveDns: DnsResolver;
 }
 
-const checkedFetch =
-  ({ pinnedFetch, resolveDns }: SafeHttpDeps): typeof globalThis.fetch =>
-  (input, init) => {
+const checkedFetch = ({
+  pinnedFetch,
+  resolveDns,
+}: SafeHttpDeps): typeof globalThis.fetch =>
+  ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     return Effect.runPromise(
       safeFetchEffect(url, resolveDns, init, pinnedFetch).pipe(
@@ -30,7 +32,7 @@ const checkedFetch =
       ),
       { signal: init?.signal ?? undefined }
     );
-  };
+  }) as typeof globalThis.fetch;
 
 /**
  * The `HttpClient` for third-party sites: fetch over `safeFetch`, Teakbot's
@@ -74,9 +76,9 @@ export const vendorHttpClient = (
       Layer.succeed(
         FetchHttpClient.Fetch,
         fetcher ??
-          ((input: RequestInfo | URL, init?: RequestInit) =>
+          (((input: RequestInfo | URL, init?: RequestInit) =>
             // eslint-disable-next-line teak/no-promise-code -- A vendor transport must dispatch through the platform fetch active at request time.
-            globalThis.fetch(input, init))
+            globalThis.fetch(input, init)) as typeof globalThis.fetch)
       )
     )
   );

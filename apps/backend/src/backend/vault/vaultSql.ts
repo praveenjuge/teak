@@ -1,9 +1,10 @@
 import { Cause, Effect, type Exit, References, Result } from "effect";
 import type { Fragment, Statement } from "effect/sql/Statement";
-import type { Row, StoredDocument } from "../documents/codec";
+import type { Row } from "../documents/codec";
 import type { VaultDb } from "../reads/context";
 import { documentsOfRows, tableNameOf } from "../reads/documents";
 import type { AnyTable } from "../schema/table";
+import type { VaultDoc } from "../writes/store";
 
 // Vault queries on Effect SQL. A Durable Object's SQLite answers in place, so
 // none of these waits, and a write runs them all inside one transaction
@@ -41,7 +42,7 @@ export const vaultRow = <A extends object = Row>(
 ): Effect.Effect<A | undefined> =>
   Effect.map(vaultRows(statement), (rows) => rows[0]);
 
-export const vaultDocuments = <D = StoredDocument>(
+export const vaultDocuments = <D extends VaultDoc>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   rest?: Fragment
@@ -55,7 +56,7 @@ export const vaultDocuments = <D = StoredDocument>(
   );
 };
 
-export const vaultDocument = <D = StoredDocument>(
+export const vaultDocument = <D extends VaultDoc>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   rest?: Fragment
@@ -65,7 +66,7 @@ export const vaultDocument = <D = StoredDocument>(
     (found) => found[0] ?? null
   );
 
-export const vaultDocumentById = <D = StoredDocument>(
+export const vaultDocumentById = <D extends VaultDoc>(
   vault: Pick<VaultDb, "sql">,
   table: AnyTable,
   id: string

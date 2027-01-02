@@ -27,6 +27,7 @@ export const Card = ({
       draggable: nativeDrag,
       inFolder: Boolean(onRemoveFromFolder),
       isPriority,
+      open: false,
       selected: isSelected,
       selecting: isSelectionMode,
       sizes: TILE_SIZES,

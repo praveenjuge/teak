@@ -29,6 +29,7 @@ import {
   unsigned,
 } from "./paginated";
 import { expandFolderSearch } from "./planner";
+import type { VaultDoc } from "../writes/store";
 
 // The search actions the apps call beside their card query. Each fills the
 // cache that query reads (the meaning ranking, the best-match scores) from
@@ -43,7 +44,7 @@ const GRID_SEMANTIC_TIMEOUT_MS = 5000;
 
 type CacheTable = typeof searchRelevanceResults | typeof semanticSearchResults;
 
-const findEntry = <T extends { id: string }>(
+const findEntry = <T extends VaultDoc>(
   ctx: WriteContext,
   table: CacheTable,
   key: string

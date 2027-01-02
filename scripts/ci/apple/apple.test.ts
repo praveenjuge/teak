@@ -33,6 +33,7 @@ import {
   privateKeyHash,
   profileName,
 } from "./sign.ts";
+import { MAX_ATTEMPTS, retry } from "./retry.ts";
 import { macReleaseRan, storefrontVersion, versionsToCheck } from "./status.ts";
 import {
   ageRating,
@@ -436,6 +437,78 @@ layer(ScriptServices, { excludeTestServices: true })(
           expect(calls).toHaveLength(1);
           expect(summary.join("\n")).toContain("### iOS dry run");
         })
+    );
+
+    it.live("a release no Mac was free for starts again from its tag", () =>
+      Effect.gen(function* () {
+        const started = (attempt: number, latest = "v1.2.3") =>
+          Effect.gen(function* () {
+            const runs: (readonly string[])[] = [];
+            const exit = yield* Effect.exit(
+              retry().pipe(
+                Effect.provide(
+                  Layer.mergeAll(
+                    Actions.memory({ outputs: {}, summary: [] }),
+                    fakeGh((args) => {
+                      if (args[0] === "workflow") {
+                        runs.push(args);
+                      }
+                      return { status: 0, stdout: `${latest}\n` };
+                    })
+                  )
+                ),
+                withEnv({
+                  ATTEMPT: String(attempt),
+                  PLATFORMS: "macos",
+                  VERSION: "1.2.3",
+                })
+              )
+            );
+            return { ok: exit._tag === "Success", runs };
+          });
+        const first = yield* started(1);
+        expect(first.runs).toHaveLength(1);
+        expect(first.runs[0]?.join(" ")).toBe(
+          "workflow run apple-release.yml --ref v1.2.3 -f version=1.2.3 -f platforms=macos -f dry_run=false -f attempt=2"
+        );
+        // It gives up in the open, and never starts a replaced version.
+        expect(yield* started(MAX_ATTEMPTS)).toEqual({ ok: false, runs: [] });
+        expect(yield* started(Number.NaN)).toEqual({ ok: false, runs: [] });
+        expect(yield* started(1, "v1.2.4")).toEqual({ ok: true, runs: [] });
+      })
+    );
+
+    it.live("only a build no Mac took is tried again", () =>
+      Effect.sync(() => {
+        const workflow = Bun.YAML.parse(
+          readFileSync(
+            join(
+              import.meta.dir,
+              "../../../.github/workflows/apple-release.yml"
+            ),
+            "utf8"
+          )
+        ) as {
+          jobs: Record<
+            string,
+            { if?: string; needs?: unknown; permissions?: unknown }
+          >;
+          on: { workflow_dispatch: { inputs: Record<string, unknown> } };
+        };
+        expect(workflow.on.workflow_dispatch.inputs.attempt).toMatchObject({
+          default: "1",
+        });
+        const job = workflow.jobs.retry;
+        expect(job?.needs).toBe("build");
+        expect(job?.permissions).toMatchObject({ actions: "write" });
+        for (const condition of [
+          "!cancelled()",
+          "inputs.dry_run == false",
+          "needs.build.result == 'cancelled'",
+        ]) {
+          expect(job?.if).toContain(condition);
+        }
+      })
     );
 
     it.live("a new build takes the next number across both platforms", () =>

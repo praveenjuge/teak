@@ -26,36 +26,10 @@ const browser = new OAuth.PKCEClient({
 
 const credentialsKey = () => `teak.oauth.credentials:${getApiBaseUrl()}`;
 
-// Raycast 1.0 kept tokens in a PKCE client per sign-in server, listed under
-// this prefix. They move to the SDK's shape on first read, so an update
-// doesn't sign anyone out.
+// Raycast 1.0 kept each sign-in server's tokens in a PKCE client of its own,
+// listed under this prefix.
 const legacyPrefix = () =>
   `teak.oauth.provider:${encodeURIComponent(`${getApiBaseUrl()}/v1`)}:`;
-
-interface LegacyConnection {
-  clientId: string;
-  issuer: string;
-  providerId: string;
-}
-
-const parseLegacy = (value: unknown): LegacyConnection | null => {
-  const parsed = Result.try(() => JSON.parse(String(value)) as unknown);
-  if (
-    Result.isFailure(parsed) ||
-    !parsed.success ||
-    typeof parsed.success !== "object"
-  ) {
-    return null;
-  }
-  const raw = parsed.success as Record<string, unknown>;
-  const { clientId, issuer, providerId } = raw;
-  return typeof clientId === "string" &&
-    typeof issuer === "string" &&
-    typeof providerId === "string" &&
-    providerId.startsWith("teak:")
-    ? { clientId, issuer, providerId }
-    : null;
-};
 
 const legacyClient = (providerId: string) =>
   new OAuth.PKCEClient({
@@ -68,60 +42,98 @@ const legacyClient = (providerId: string) =>
 const storage = <A>(work: () => Promise<A>) =>
   Effect.tryPromise({ try: work, catch: (error) => error });
 
-const moveLegacyCredentials = Effect.gen(function* () {
-  const entries = Object.entries(
-    yield* storage(() => LocalStorage.allItems()),
-  ).filter(([key]) => key.startsWith(legacyPrefix()));
-  let moved: OAuthCredentials | null = null;
-  for (const [key, value] of entries) {
-    const connection = parseLegacy(value);
-    if (connection) {
-      const client = legacyClient(connection.providerId);
-      const tokens = yield* storage(() => client.getTokens());
-      if (!moved && tokens?.refreshToken) {
-        moved = {
-          accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
-          expiresAt: tokens.expiresIn
-            ? tokens.updatedAt.getTime() + tokens.expiresIn * 1000
-            : 0,
-          origin: getApiBaseUrl(),
-          issuer: connection.issuer,
-          clientId: connection.clientId,
-        };
-      }
-      yield* storage(() => client.removeTokens());
-    }
-    yield* storage(() => LocalStorage.removeItem(key));
-  }
-  if (moved) {
-    const saved = JSON.stringify(moved);
-    yield* storage(() => LocalStorage.setItem(credentialsKey(), saved));
-  }
-  return moved;
+const legacyKeys = Effect.map(
+  storage(() => LocalStorage.allItems()),
+  (items) => Object.keys(items).filter((key) => key.startsWith(legacyPrefix())),
+);
+
+const forgetLegacy = Effect.fnUntraced(function* (key: string) {
+  const client = legacyClient(key.slice(legacyPrefix().length));
+  yield* storage(() => client.removeTokens());
+  yield* storage(() => LocalStorage.removeItem(key));
 });
 
-const readCredentials = Effect.gen(function* () {
-  const saved = yield* storage(() =>
-    LocalStorage.getItem<string>(credentialsKey()),
-  );
-  if (!saved) {
-    return yield* moveLegacyCredentials;
+/** The Raycast 1.0 sign-in for the server Teak uses now, if there is one. */
+const currentLegacy = Effect.gen(function* () {
+  const keys = yield* legacyKeys;
+  if (keys.length === 0) {
+    return null;
   }
-  const credentials = Result.try(() => JSON.parse(saved) as OAuthCredentials);
-  if (Result.isSuccess(credentials)) {
-    return credentials.success;
+  const { clients, issuer } = yield* teakSession().discover();
+  const clientId = clients.raycast;
+  const providerId = `teak:${getApiBaseUrl()}/v1|${issuer}|${clientId}`;
+  const key = `${legacyPrefix()}${providerId}`;
+  return keys.includes(key) ? { clientId, issuer, key, providerId } : null;
+});
+
+const forgetCurrentLegacy = Effect.flatMap(currentLegacy, (legacy) =>
+  legacy ? forgetLegacy(legacy.key) : Effect.void,
+);
+
+const writeCredentials = Effect.fnUntraced(function* (
+  credentials: OAuthCredentials | null,
+) {
+  if (credentials) {
+    const saved = JSON.stringify(credentials);
+    yield* storage(() => LocalStorage.setItem(credentialsKey(), saved));
+    // The new sign-in is safe, so a failed clean-up mustn't lose it.
+    yield* Effect.ignore(forgetCurrentLegacy);
+    return;
   }
   yield* storage(() => LocalStorage.removeItem(credentialsKey()));
-  return null;
+  yield* forgetCurrentLegacy;
 });
 
-const writeCredentials = (credentials: OAuthCredentials | null) =>
-  credentials
-    ? storage(() =>
-        LocalStorage.setItem(credentialsKey(), JSON.stringify(credentials)),
-      )
-    : storage(() => LocalStorage.removeItem(credentialsKey()));
+/**
+ * Moves the Raycast 1.0 sign-in to the SDK's shape, so an update doesn't
+ * sign anyone out. Sign-ins for other servers stay as they are, and so does
+ * one without a refresh token: it is used where it lies until it expires.
+ */
+const legacyCredentials = Effect.gen(function* () {
+  const legacy = yield* currentLegacy;
+  if (!legacy) {
+    return null;
+  }
+  const { clientId, issuer, providerId } = legacy;
+  const client = legacyClient(providerId);
+  const tokens = yield* storage(() => client.getTokens());
+  if (!tokens) {
+    return null;
+  }
+  const { accessToken, expiresIn, refreshToken, updatedAt } = tokens;
+  // Without a stated lifetime, a token that can be refreshed is, and one
+  // that can't is trusted for an hour.
+  const lifetime = expiresIn ?? (refreshToken ? 0 : 3600);
+  const credentials: OAuthCredentials = {
+    accessToken,
+    refreshToken: refreshToken ?? "",
+    expiresAt: updatedAt.getTime() + lifetime * 1000,
+    origin: getApiBaseUrl(),
+    issuer,
+    clientId,
+  };
+  if (refreshToken) {
+    yield* writeCredentials(credentials);
+    return credentials;
+  }
+  return credentials.expiresAt > Date.now() ? credentials : null;
+});
+
+const readCredentials: Effect.Effect<OAuthCredentials | null, unknown> =
+  Effect.gen(function* () {
+    const saved = yield* storage(() =>
+      LocalStorage.getItem<string>(credentialsKey()),
+    );
+    if (!saved) {
+      return yield* legacyCredentials;
+    }
+    const credentials = Result.try(() => JSON.parse(saved) as OAuthCredentials);
+    if (Result.isSuccess(credentials)) {
+      return credentials.success;
+    }
+    yield* storage(() => LocalStorage.removeItem(credentialsKey()));
+    return null;
+  });
 
 // Credential work runs one at a time: a refresh rotates the refresh token.
 const credentialLock = Semaphore.makeUnsafe(1);
@@ -135,8 +147,7 @@ const teakSession = (): OAuthSessionEffects => {
       Effect.runPromise(credentialLock.withPermit(Effect.promise(work))),
     store: {
       read: () => Effect.runPromise(readCredentials),
-      write: (credentials) =>
-        Effect.runPromise(Effect.asVoid(writeCredentials(credentials))),
+      write: (credentials) => Effect.runPromise(writeCredentials(credentials)),
     },
   });
   return session;
@@ -153,14 +164,68 @@ export const asTeakError = (error: unknown): Error => {
     : new RaycastApiError("NETWORK_ERROR");
 };
 
+// The account each access token was used for; undefined for a Raycast 1.0
+// sign-in, which didn't keep it.
+const tokenOwners = new Map<string, string | undefined>();
+
+// Another command, or a browser sign-in, can change the account while a view
+// is open. Views hear of it here, to drop what the last account left.
+/** Who is signed in; a 1.0 sign-in doesn't say. */
+export interface Account {
+  readonly ownerId: string | undefined;
+}
+let account: Account | undefined;
+let switches = 0;
+const switchListeners = new Set<() => void>();
+
+/** The account this command last saw, or nothing yet. */
+export const currentAccount = () => account;
+
+/** How many times the account has changed since this command opened. */
+export const accountSwitches = () => switches;
+
+export const onAccountSwitch = (listener: () => void) => {
+  switchListeners.add(listener);
+  return () => {
+    switchListeners.delete(listener);
+  };
+};
+
+const noteAccount = (ownerId: string | undefined) => {
+  const switched = account !== undefined && account.ownerId !== ownerId;
+  account = { ownerId };
+  if (switched) {
+    switches += 1;
+    for (const listener of switchListeners) {
+      listener();
+    }
+  }
+};
+
 /** The session's saved access token, or null; failures in Raycast's terms. */
 const savedToken = (rejectedToken?: string) =>
-  Effect.mapError(
-    Effect.suspend(() =>
-      teakSession().accessToken(rejectedToken ? { rejectedToken } : {}),
-    ),
-    asTeakError,
+  Effect.suspend(() => teakSession().credentials(rejectedToken)).pipe(
+    Effect.map((saved) => {
+      if (!saved) {
+        return null;
+      }
+      tokenOwners.set(saved.accessToken, saved.ownerId);
+      noteAccount(saved.ownerId);
+      return saved.accessToken;
+    }),
+    Effect.mapError(asTeakError),
   );
+
+/**
+ * The token to go on with after a refused one. The request was written for
+ * that token's account, so another account's never gets it.
+ */
+const sameAccount = (rejectedToken: string, token: string | null) =>
+  token === null ||
+  (tokenOwners.has(rejectedToken) &&
+    tokenOwners.get(rejectedToken) === tokenOwners.get(token))
+    ? Effect.succeed(token)
+    : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
 
 const browserSignIn = Effect.gen(function* () {
   // Another command may have signed in meanwhile.
@@ -233,23 +298,89 @@ const tokenOrSignIn = (mode: AuthMode, token: string | null) => {
       );
 };
 
-export const teakTokenProvider = (mode: AuthMode): TokenProvider => ({
-  getAccessToken: () =>
-    Effect.runPromise(
-      Effect.flatMap(savedToken(), (token) => tokenOrSignIn(mode, token)),
-    ),
-  onUnauthorized: (rejectedToken) =>
-    Effect.runPromise(
-      Effect.flatMap(savedToken(rejectedToken), (token) =>
-        mode === "silent" ? Effect.succeed(token) : tokenOrSignIn(mode, token),
+export interface TeakAccountOptions {
+  oneAccount: boolean;
+  startedIn?: Account;
+}
+
+/**
+ * `oneAccount` ties every request to the account this command was showing
+ * when the work began, before any question to the person, so work they meant
+ * for one account never starts or goes on in another. `startedIn` names an
+ * earlier account, as for an Undo. A command that hasn't seen an account yet
+ * takes the first one it does.
+ */
+export const teakTokenProvider = (
+  mode: AuthMode,
+  { oneAccount, startedIn = account }: TeakAccountOptions,
+): TokenProvider => {
+  let started = startedIn;
+  const requireStarted = (token: string) =>
+    Effect.suspend(() => {
+      const ownerId = tokenOwners.get(token);
+      started ??= { ownerId };
+      return !oneAccount || started.ownerId === ownerId
+        ? Effect.succeed(token)
+        : Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
+    });
+  return {
+    getAccessToken: () =>
+      Effect.runPromise(
+        Effect.suspend(() => {
+          started ??= account;
+          return savedToken();
+        }).pipe(
+          Effect.flatMap((token) => tokenOrSignIn(mode, token)),
+          Effect.flatMap(requireStarted),
+        ),
       ),
-    ),
-});
+    onUnauthorized: (rejectedToken) =>
+      Effect.runPromise(
+        Effect.flatMap(savedToken(rejectedToken), (token) =>
+          mode === "silent"
+            ? Effect.succeed(token)
+            : tokenOrSignIn(mode, token),
+        ).pipe(Effect.flatMap((token) => sameAccount(rejectedToken, token))),
+      ),
+  };
+};
 
 export const teakAccessToken: Effect.Effect<string | null, Error> =
   savedToken();
 
 export type SignOutResult = OAuthSignOutResult;
 
-export const signOutTeak: Effect.Effect<SignOutResult, unknown> =
-  Effect.suspend(() => teakSession().signOut).pipe(Effect.mapError(unwrapped));
+// Raycast 1.0 sign-ins for servers Teak no longer uses can't be
+// disconnected, only forgotten here.
+const forgetOtherLegacy = Effect.gen(function* () {
+  const keys = yield* legacyKeys;
+  yield* Effect.forEach(keys, forgetLegacy, { discard: true });
+  return keys.length > 0;
+});
+
+// Sign Out is for the account on screen, not one another command signed in to.
+const requireShownAccount = Effect.gen(function* () {
+  const shown = account;
+  const saved = yield* storage(() =>
+    LocalStorage.getItem<string>(credentialsKey()),
+  );
+  const credentials = Result.try(
+    () => JSON.parse(saved ?? "null") as OAuthCredentials | null,
+  );
+  if (!(shown && Result.isSuccess(credentials) && credentials.success)) {
+    return;
+  }
+  const { ownerId } = credentials.success;
+  if (ownerId !== shown.ownerId) {
+    noteAccount(ownerId);
+    yield* Effect.fail(new RaycastApiError("ACCOUNT_CHANGED"));
+  }
+});
+
+export const signOutTeak: Effect.Effect<SignOutResult, unknown> = Effect.gen(
+  function* () {
+    yield* requireShownAccount;
+    const result = yield* teakSession().signOut;
+    return (yield* forgetOtherLegacy) ? "signed-out-here" : result;
+  },
+).pipe(Effect.mapError(unwrapped));

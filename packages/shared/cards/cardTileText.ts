@@ -1,3 +1,4 @@
+import { cutText } from "../text/cutText";
 import {
   markdownToPlainText,
   startsWithTable,
@@ -88,7 +89,7 @@ const noteRows = (
     const task = tasks.get(index);
     if (task) {
       addWords();
-      const name = task.text.slice(0, TASK_NAME_LENGTH);
+      const name = cutText(task.text, TASK_NAME_LENGTH);
       const text = markdownToPlainText(name) || name;
       rows.push({
         checked: task.checked,

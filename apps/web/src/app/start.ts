@@ -12,6 +12,7 @@ import { pageCodeAtom } from "@/lib/approachPage";
 import { openSession } from "@/lib/appSession";
 import type { AppStore } from "@/lib/appStore/store";
 import { StoreService } from "@/lib/appStore/ui";
+import { keepFocus } from "@/lib/keepFocus";
 import {
   readPage,
   readScreen,
@@ -132,6 +133,7 @@ export const start = Effect.gen(function* () {
       yield* Effect.forkScoped(showToastsIn(toasts));
     }
     yield* root.adopted;
+    yield* keepFocus;
     yield* appServices(router, page.session, tokens);
     // The page's buttons show before they work; this marks the moment they
     // do, which end-to-end tests wait for before clicking.

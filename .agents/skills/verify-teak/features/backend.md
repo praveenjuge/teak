@@ -181,6 +181,7 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 - **Deleted files.** A signed file link answers 200 twice with one `ETag`; after deleting the card: 404. A replaced object answers its new `ETag`.
 - **Crons.** `curl "$X/local/workers"` lists crons. The tick at `"scheduled_time":1796605200000` (a Monday 01:00 UTC; [backend](./backend.md#backend) **Crons**) also logs `[cron] pending uploads swept`.
 - **Low-detail screenshots.** `https://blank.org/?teak-verify=<run-id>` and `http://info.cern.ch/?teak-verify=<run-id>`: text layout and no screenshot in the side panel; seeded links keep theirs.
+- **Waking the link fetcher.** With no fetcher in `docker ps` (stop it, or wait 90 seconds after the last link), open the web app signed in: a `linkfetcher` container is running within a few seconds, before any link is saved. Opening `<web>/` signed out starts none.
 
 **Gotchas:**
 

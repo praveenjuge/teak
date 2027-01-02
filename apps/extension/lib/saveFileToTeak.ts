@@ -10,6 +10,7 @@ import type { TeakSaveResponse } from "../types/messages";
 import { assetFileName } from "./assetFileName";
 import { browserCall } from "./browserCall";
 import { teakEffectClient } from "./oauthAuth";
+import { errorResponse } from "./saveFailures";
 import {
   type SaveSource,
   type SaveToTeakDependencies,
@@ -40,12 +41,6 @@ export const ASSET_IS_PAGE = "ASSET_IS_PAGE";
 export const ASSET_DOWNLOAD_FAILED = "ASSET_DOWNLOAD_FAILED";
 
 export const WEB_PAGE_TYPE = /^\s*(?:text\/html|application\/xhtml\+xml)\b/iu;
-
-const errorResponse = (message: string, code?: string): TeakSaveResponse => ({
-  code,
-  message,
-  status: "error",
-});
 
 const fileTooLargeResponse = (): TeakSaveResponse =>
   errorResponse(

@@ -8,6 +8,7 @@ import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { folderRuleRuns, folders } from "../vault/schema";
 import { vaultDocumentById, vaultDocuments, vaultRow } from "../vault/vaultSql";
+import type { VaultDoc } from "../writes/store";
 
 export type FolderDoc = Doc<"folders">;
 type RuleRunDoc = Doc<"folderRuleRuns">;
@@ -31,7 +32,7 @@ export interface FolderSummary {
   updatedAt: number;
 }
 
-const vaultDoc = <D>(
+const vaultDoc = <D extends VaultDoc>(
   ctx: VaultReader,
   table: typeof folders | typeof folderRuleRuns,
   id: string

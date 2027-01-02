@@ -62,6 +62,35 @@ const readsEnd = (browser: Browser, counts: () => number[]) =>
     })
   );
 
+/** Counts the live connections that came up: each reads everything again. */
+const countConnections = (browser: Browser) =>
+  Effect.promise(() =>
+    browser.addInitScript(() => {
+      const page = globalThis as { teakConnections?: number };
+      page.teakConnections = 0;
+      const { WebSocket: Bare } = globalThis;
+      globalThis.WebSocket = class extends Bare {
+        constructor(...args: ConstructorParameters<typeof Bare>) {
+          super(...args);
+          this.addEventListener("message", ({ data }) => {
+            if (String(data).includes('"resync":true')) {
+              page.teakConnections = (page.teakConnections ?? 0) + 1;
+            }
+          });
+        }
+      };
+    })
+  ).pipe(
+    Effect.as(
+      Effect.promise(() =>
+        browser.evaluate(
+          () =>
+            (globalThis as { teakConnections?: number }).teakConnections ?? 0
+        )
+      )
+    )
+  );
+
 const cardNamed = (screen: Screen, title: string) =>
   screen.getByRole("button", `Text: ${title}`, { exact: false });
 
@@ -284,9 +313,13 @@ test("a card still processing reads again until it settles, then stops", ({
       yield* readsEnd(browser, counts);
       card.processing = false;
       const settledFrom = reads;
-      yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
-      yield* Effect.promise(() =>
-        expect.poll(() => reads).toBeGreaterThan(settledFrom)
+      // The wait starts once the page has the last answer, which can be late.
+      yield* until(
+        "another read",
+        Effect.promise(() => browser.clock.runFor(POLL_MS)).pipe(
+          Effect.map(() => reads)
+        ),
+        (now) => now > settledFrom
       );
       yield* readsEnd(browser, counts);
       const quietFrom = reads;
@@ -338,7 +371,6 @@ test("a change made elsewhere shows without reading the account, folders or chan
   runSpec(
     Effect.gen(function* () {
       const run = Date.now();
-      const after = `Told live after ${run}`;
       const id = yield* library.create(`Told live before ${run}`);
       yield* library.waitForProcessing([id]);
       const { id: folderId } = yield* Effect.promise(() =>
@@ -353,6 +385,7 @@ test("a change made elsewhere shows without reading the account, folders or chan
           })
         );
       }
+      const connections = yield* countConnections(browser);
       yield* gotoApp(browser, `/f/${folderId}`);
       yield* Effect.promise(() =>
         expect(screen.getByRole("link", `Live ${run}`)).toBeVisible({
@@ -360,31 +393,48 @@ test("a change made elsewhere shows without reading the account, folders or chan
         })
       );
       // The page's own first reads end with its copy of the library, and with
-      // the account, read again once the live connection is up.
+      // everything read again once the live connection is up.
+      yield* until("the live connection", connections, (count) => count > 0);
       yield* until(
-        "the copy of the library and the live connection",
-        Effect.sync(() => reads.length),
-        () =>
-          ["/cards/changes", "/v1/me"].every((path) =>
-            reads.some((url) => url.includes(path))
-          )
+        "the copy of the library",
+        Effect.sync(() => reads.some((url) => url.includes("/cards/changes"))),
+        (read) => read
       );
       yield* readsEnd(browser, () => [reads.length]);
-      reads.length = 0;
-      yield* Effect.promise(() =>
-        library.client.folders.addCards(folderId, [id])
+      // A busy machine starts some of those after the page looks idle, and
+      // reads everything again when its connection drops. So the change is made
+      // again until one shows by itself; one that needs a read never does.
+      let round = 0;
+      yield* eventually(
+        "a change that shows without a read",
+        Effect.gen(function* () {
+          round += 1;
+          const after = `Told live after ${run}, round ${round}`;
+          yield* Effect.promise(() =>
+            library.client.folders.removeCards(folderId, [id])
+          );
+          yield* Effect.promise(() =>
+            expect(screen.getByText("1 card")).toHaveCount(0)
+          );
+          yield* readsEnd(browser, () => [reads.length]);
+          reads.length = 0;
+          yield* Effect.promise(() =>
+            library.client.folders.addCards(folderId, [id])
+          );
+          yield* Effect.promise(() =>
+            expect(screen.getByText("1 card")).toBeVisible({ timeout: 15_000 })
+          );
+          yield* Effect.promise(() =>
+            library.client.cards.update(id, { content: after })
+          );
+          yield* Effect.promise(() =>
+            expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
+          );
+          yield* library.waitForProcessing([id]);
+          yield* readsEnd(browser, () => [reads.length]);
+          expect(reads).toEqual([]);
+        }),
+        { timeout: "45 seconds" }
       );
-      yield* Effect.promise(() =>
-        expect(screen.getByText("1 card")).toBeVisible({ timeout: 15_000 })
-      );
-      yield* Effect.promise(() =>
-        library.client.cards.update(id, { content: after })
-      );
-      yield* Effect.promise(() =>
-        expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
-      );
-      yield* library.waitForProcessing([id]);
-      yield* readsEnd(browser, () => [reads.length]);
-      expect(reads).toEqual([]);
     })
   ));

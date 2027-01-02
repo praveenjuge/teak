@@ -1,4 +1,4 @@
-import { Cache, Effect, Exit } from "effect";
+import { Clock, Effect } from "effect";
 import { appCall } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 import { appReturnPath, NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
@@ -6,21 +6,21 @@ import { getSafeNextPath } from "@/lib/safe-next-path";
 import { beginSignIn, type RequestSession } from "./requestSession";
 import { configuredWorkos } from "./workos";
 
-const signupsMode = Effect.runSync(
-  Cache.makeWith(
-    (_: "signups") =>
-      appCall("getAuthConfig", {}).pipe(
-        Effect.map((mode) => !mode.signupsDisabled),
-        Effect.withSpan("web.signupsOpen")
-      ),
-    {
-      capacity: 1,
-      timeToLive: (exit) => (Exit.isSuccess(exit) ? "1 minute" : 0),
-    }
-  )
-);
+const SIGNUPS_TIME_TO_LIVE_MS = 60_000;
 
-const signupsOpen = Cache.get(signupsMode, "signups").pipe(
+/** The last answer, never a read in flight: teak/no-shared-promise says why. */
+let signupsKept: { readonly at: number; readonly open: boolean } | undefined;
+
+const signupsOpen = Effect.gen(function* () {
+  const now = yield* Clock.currentTimeMillis;
+  if (signupsKept && now - signupsKept.at < SIGNUPS_TIME_TO_LIVE_MS) {
+    return signupsKept.open;
+  }
+  const mode = yield* appCall("getAuthConfig", {});
+  signupsKept = { at: now, open: !mode.signupsDisabled };
+  return signupsKept.open;
+}).pipe(
+  Effect.withSpan("web.signupsOpen"),
   Effect.orElseSucceed(() => false)
 );
 

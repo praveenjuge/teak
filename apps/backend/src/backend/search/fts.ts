@@ -1,3 +1,4 @@
+import { singularForms } from "@teak/shared/search/wordForms";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
@@ -7,12 +8,13 @@ import { cardSearchDocuments, cardTextContents } from "../vault/schema";
 import { and, eq, type Fragment, raw, sql } from "../vault/sqlExpr";
 import { vaultQuery } from "../vault/vaultSql";
 import { flagEquals } from "./common";
+import type { VaultDoc } from "../writes/store";
 
 // Keyword search on the vault's FTS5 indexes
 // (migrations/vault/0002_card_search_fts.sql). A query splits into terms on
 // whitespace and punctuation, drops a term of 32 bytes or more, lowercases the
 // rest, keeps 16, and finds documents holding any of them, the last as a
-// prefix, ranked by relevance (BM25, newest first on a tie), at most 1,024.
+// prefix and a plural in the singular too, ranked by relevance (BM25, newest first on a tie), at most 1,024.
 //
 // The index only finds a word from its start, and it keeps an unspaced run of
 // Chinese, Japanese or Thai as one word, so those terms are looked for anywhere
@@ -119,11 +121,13 @@ const matchOf = (
   last: SearchWord | undefined
 ): string =>
   `{${column}} : (${words
-    .flatMap((word) =>
-      word.forms.map(
+    .flatMap((word) => [
+      ...word.forms.map(
         (form) => `"${form}"${word === last && isWordStart(form) ? "*" : ""}`
-      )
-    )
+      ),
+      // Whole, never a prefix: "cats" finds "cat", not "category".
+      ...singularForms(word.word).map((form) => `"${form}"`),
+    ])
     .join(" OR ")})`;
 
 export const ftsQuery = (column: string, text: string): string | null => {
@@ -131,7 +135,7 @@ export const ftsQuery = (column: string, text: string): string | null => {
   return words.length === 0 ? null : matchOf(column, words, words.at(-1));
 };
 
-const matching = Effect.fnUntraced(function* <T>(
+const matching = Effect.fnUntraced(function* <T extends VaultDoc>(
   ctx: Pick<ReadContext, "vault">,
   options: {
     column: Column;

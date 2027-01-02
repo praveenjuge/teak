@@ -1,5 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { errorMessage } from "../errors";
 import {
   INVALID_IMAGE_OUTPUT,
@@ -14,7 +14,7 @@ import {
   normalizeImageOcrText,
 } from "../protocol";
 import { FilesBucket } from "../services";
-import { pdfPageBytes } from "./mediaJobs";
+import { type PdfPagePicture, pdfPagePicture } from "./mediaJobs";
 import { RendererDeclined } from "./rendererClient";
 
 const NOTHING_READ: FilesPdfOcrResult = {
@@ -23,8 +23,8 @@ const NOTHING_READ: FilesPdfOcrResult = {
   text: "",
 };
 
-const readPage = (png: Uint8Array) =>
-  imageText(toDataUrl(png, "image/png"), "teak.ai.ocr.pdf").pipe(
+const readPage = ({ bytes, mediaType }: PdfPagePicture) =>
+  imageText(toDataUrl(bytes, mediaType), "teak.ai.ocr.pdf").pipe(
     Effect.catchIf(
       (error) => {
         const message = errorMessage(
@@ -39,6 +39,12 @@ const readPage = (png: Uint8Array) =>
     )
   );
 
+/**
+ * The words on a scan's first pages. Reading a page takes the model several
+ * seconds, and drawing one a second or two, so each page is read while the
+ * next is drawn. They're drawn in turn: the renderer takes one job at a time.
+ * A failure stops the reads still running.
+ */
 export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
   Effect.gen(function* () {
     const head = yield* FilesBucket.use((files) => files.head(sourceKey)).pipe(
@@ -51,11 +57,13 @@ export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
       return NOTHING_READ;
     }
     const limit = Math.min(Math.max(1, maxPages), FILES_PDF_OCR_MAX_PAGES);
-    const texts: string[] = [];
+    const reads: Fiber.Fiber<
+      string,
+      Effect.Error<ReturnType<typeof readPage>>
+    >[] = [];
     let pageCount: number | null = null;
-    let pagesRead = 0;
     for (let page = 1; page <= Math.min(limit, pageCount ?? 1); page++) {
-      const rendered = yield* pdfPageBytes(env, sourceKey, page).pipe(
+      const rendered = yield* pdfPagePicture(env, sourceKey, page).pipe(
         Effect.catchIf(
           (error) => error instanceof RendererDeclined,
           () => Effect.succeed(null)
@@ -65,18 +73,17 @@ export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
         break;
       }
       pageCount = rendered.pageCount ?? page;
-      const text = yield* readPage(rendered.png);
-      pagesRead += 1;
-      if (text) {
-        texts.push(text);
-      }
+      reads.push(yield* Effect.forkScoped(readPage(rendered)));
     }
-    if (pagesRead === 0) {
+    if (reads.length === 0) {
       return NOTHING_READ;
     }
+    const texts = yield* Effect.forEach(reads, Fiber.join, {
+      concurrency: "unbounded",
+    });
     return {
       pageCount,
-      pagesRead,
-      text: normalizeImageOcrText(texts.join("\n\n")) ?? "",
+      pagesRead: reads.length,
+      text: normalizeImageOcrText(texts.filter(Boolean).join("\n\n")) ?? "",
     };
-  });
+  }).pipe(Effect.scoped);

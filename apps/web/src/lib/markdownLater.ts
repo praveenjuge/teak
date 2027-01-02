@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import { Effect } from "effect";
 import type { ClientCard } from "./cardTypes";
@@ -80,21 +81,22 @@ const ENTITIES: Record<string, string> = {
  * before the tools arrive.
  */
 export const roughPlainText = (markdown?: string | null): string =>
-  (markdown ?? "")
-    .slice(0, MAX_ROUGH_LENGTH * 4)
-    .replace(/^\s*(?:`{3,}|~{3,}).*$/gm, "")
-    .replace(
-      /^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/gm,
-      ""
-    )
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/[*_~`|]+/g, "")
-    .replace(ENTITY, (entity, name: string) => ENTITIES[name] ?? entity)
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_ROUGH_LENGTH)
-    .trimEnd();
+  cutText(
+    (markdown ?? "")
+      .slice(0, MAX_ROUGH_LENGTH * 4)
+      .replace(/^\s*(?:`{3,}|~{3,}).*$/gm, "")
+      .replace(
+        /^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/gm,
+        ""
+      )
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/[*_~`|]+/g, "")
+      .replace(ENTITY, (entity, name: string) => ENTITIES[name] ?? entity)
+      .replace(/\s+/g, " ")
+      .trim(),
+    MAX_ROUGH_LENGTH
+  ).trimEnd();
 
 /** `cardTileText` read roughly, for the moment before the tools arrive. */
 export const roughTileText = (card: {

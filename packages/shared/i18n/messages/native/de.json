@@ -835,7 +835,8 @@
   "apple": {
     "infoPlist": {
       "NSCameraUsageDescription": "Teak verwendet die Kamera, um Fotos und Videos für Ihre Bibliothek aufzunehmen.",
-      "NSMicrophoneUsageDescription": "Teak nimmt Sprachmemos für Ihre Bibliothek auf."
+      "NSMicrophoneUsageDescription": "Teak nimmt Sprachmemos für Ihre Bibliothek auf.",
+      "NSPhotoLibraryAddUsageDescription": "Teak fügt Fotos und Videos aus Ihren Karten zu Fotos hinzu, wenn Sie „In Fotos sichern“ wählen."
     },
     "safari": {
       "extensionDescription": "Sichern Sie Safari-Seiten in Ihrer Teak-Bibliothek.",
@@ -1026,6 +1027,14 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "zoomToFit": "Auf Fenstergröße zoomen"
+    },
+    "photos": {
+      "save": "In Fotos sichern",
+      "saving": "Wird in Fotos gesichert…",
+      "saved": "In Fotos gesichert",
+      "failed": "Das konnte nicht zu Fotos hinzugefügt werden. Sichern Sie es stattdessen in Dateien.",
+      "accessOff": "Zugriff auf Fotos ist deaktiviert",
+      "accessOffMessage": "Erlauben Sie Teak in den Einstellungen, Fotos hinzuzufügen, und versuchen Sie es erneut."
     }
   },
   "android": {

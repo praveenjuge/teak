@@ -163,7 +163,7 @@ it.live("a library with slow cards sends its frame first, then the cards", () =>
     const response = yield* visit("/app/");
     const reader = response.body?.getReader();
     const text = Effect.fnUntraced(function* () {
-      const piece = yield* Effect.promise(() => reader?.read());
+      const piece = yield* Effect.promise(async () => reader?.read());
       return new TextDecoder().decode(piece?.value);
     });
     const frame = yield* text();

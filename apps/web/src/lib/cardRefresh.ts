@@ -17,7 +17,9 @@ import {
 } from "./cardQueryOptimisticUpdates";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
+import { localLibraryChanged } from "./localLibrary/reader";
 import { readNewCard } from "./newCard";
+import { addWaitingNote } from "./waitingNotes";
 
 /**
  * Keeps the screens right after a card changes without reading every list
@@ -455,7 +457,14 @@ export const cardCreated = <Variables, Result>(
       Effect.ensuring(Effect.sync(() => readingNewCards.delete(cardId))),
       Effect.flatMap((card) => {
         if (card) {
+          // Lists read again from it, also where its changes can't be read.
+          localLibraryChanged(new Map([[card.id, card]]));
           return refreshLiveQueries(store, showNewCard(store, card, replaces));
+        }
+        // The lists may not have it either, as the connection has gone.
+        const placeholder = replaces && cachedCard(store, replaces);
+        if (placeholder) {
+          addWaitingNote(placeholder, cardId);
         }
         dropPlaceholder();
         return refreshLiveQueries(store, everyCardRead);

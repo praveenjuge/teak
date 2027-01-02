@@ -1,3 +1,4 @@
+import { cutText } from "../text/cutText";
 export interface CreatedAtRange {
   end: number;
   start: number;
@@ -333,7 +334,7 @@ export function parseTimeSearchQuery(
   const now = options.now ?? new Date();
   const weekStart = options.weekStart ?? 0;
 
-  const safeInput = normalized.slice(0, MAX_REGEX_INPUT_LENGTH);
+  const safeInput = cutText(normalized, MAX_REGEX_INPUT_LENGTH);
 
   const toIndex = safeInput.indexOf(" to ");
   const dashIndex = safeInput.indexOf(" - ");

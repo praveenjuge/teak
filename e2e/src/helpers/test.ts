@@ -1,16 +1,46 @@
-import type { Browser } from "@e2e-dev/web";
+import { type Browser, test as bareTest } from "@e2e-dev/web";
 import { expect as e2eExpect, type Locator, type Screen } from "e2e";
 import { Duration, Effect } from "effect";
 import { eventually, NotYet, until } from "../effect/waits";
+import { testedOrigin } from "./env";
+import { slowAnswers, watchPages } from "./page-watch";
 
 export type { Browser } from "@e2e-dev/web";
-export { describe, test } from "@e2e-dev/web";
+export { describe } from "@e2e-dev/web";
 export { expect, type Locator, type Screen } from "e2e";
 
 export interface Surface {
   browser: Browser;
   screen: Screen;
 }
+
+/** Every page a test opens is watched for what none may do (page-watch.ts). */
+const watched = (
+  { browser }: Surface,
+  use: (browser: Browser) => Promise<void>
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const origin = testedOrigin();
+      if (origin === null) {
+        return yield* Effect.promise(() => use(browser));
+      }
+      yield* slowAnswers(browser);
+      const watch = yield* watchPages(browser, origin);
+      yield* Effect.promise(() => use(browser));
+      const unexpected = yield* watch.unexpected;
+      if (unexpected.length > 0) {
+        throw new Error(
+          `Teak's pages did what none may (page-watch.ts):\n${unexpected
+            .map(({ detail, kind }) => `${kind}: ${detail}`)
+            .join("\n")}`
+        );
+      }
+    })
+  );
+
+// e2e lets a fixture take over a built-in one, but its types don't.
+export const test = bareTest.extend({ browser: watched } as never);
 
 /**
  * Re-runs a block of steps and assertions until it passes or the deadline ends,

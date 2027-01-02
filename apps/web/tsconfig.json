@@ -24,5 +24,40 @@
     "cloudflare.config.ts",
     "scripts/**/*.ts"
   ],
-  "exclude": ["node_modules", "src/**/__tests__"]
+  // Tests whose doubles no longer match the code. Take one off once it does;
+  // never add one (scripts/repo/typed-tests.test.ts).
+  "exclude": [
+    "node_modules",
+    "src/__tests__/callbackRoute.test.ts",
+    "src/__tests__/signInRoute.test.ts",
+    "src/components/card-modal/__tests__/CardPanel.test.ts",
+    "src/components/card-previews/__tests__/lightbox.test.ts",
+    "src/components/forms/__tests__/Composer.scene.test.ts",
+    "src/components/library/__tests__/LibraryBody.test.ts",
+    "src/components/revisit/__tests__/RevisitDeck.test.ts",
+    "src/components/revisit/__tests__/revisitKeys.test.ts",
+    "src/components/search/__tests__/searchSuggestions.test.ts",
+    "src/components/settings/__tests__/EmailSection.scene.test.ts",
+    "src/components/settings/__tests__/importUpload.test.ts",
+    "src/components/text-editor/__tests__/EditorControls.test.ts",
+    "src/components/text-editor/__tests__/MarkdownTextEditor.test.ts",
+    "src/components/text-editor/__tests__/MarkdownTextEditorFallback.test.ts",
+    "src/lib/__tests__/appApiErrors.test.ts",
+    "src/lib/__tests__/appStoreUi.test.ts",
+    "src/lib/__tests__/bulkCardActions.test.ts",
+    "src/lib/__tests__/cardClipboard.test.ts",
+    "src/lib/__tests__/cardCopy.test.ts",
+    "src/lib/__tests__/cardQueryOptimisticUpdates.test.ts",
+    "src/lib/__tests__/cardsSearchState.test.ts",
+    "src/lib/__tests__/folders.test.ts",
+    "src/lib/__tests__/keepSession.test.ts",
+    "src/lib/__tests__/openCardLink.test.ts",
+    "src/lib/__tests__/paging.test.ts",
+    "src/lib/__tests__/pinnedCards.test.ts",
+    "src/lib/__tests__/posthogConfig.test.ts",
+    "src/lib/__tests__/securityHeaders.test.ts",
+    "src/lib/__tests__/tags.test.ts",
+    "src/lib/__tests__/waitingNotes.test.ts",
+    "src/lib/share/__tests__/appAssetsWorker.test.ts"
+  ]
 }

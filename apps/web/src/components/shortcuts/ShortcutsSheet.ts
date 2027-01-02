@@ -142,6 +142,7 @@ export const ShortcutsSheet = Html.component({
               d.description(h.p.class("fine-print")).children(t("description"))
             );
           const rows = h.div
+            .attr("tabindex", "0")
             .class("shortcuts-list")
             .children(
               groups.map((group, i) => section(h, group, i, t("then")))

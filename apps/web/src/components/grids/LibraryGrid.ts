@@ -4,9 +4,9 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { followShortcuts } from "@/lib/followShortcuts";
 import { observeResize } from "@/lib/scoped";
-import { CARD_ID_ATTRIBUTE } from "../cards/cardElement";
 import { Composer } from "../forms/Composer";
 import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "./gridColumns";
+import { gridTabStop } from "./gridFocus";
 import { focusCard } from "./gridTracker";
 import {
   SelectableGrid,
@@ -26,9 +26,7 @@ const nothingFocused = () =>
 /** J or K with nothing focused goes to the grid's tab stop. */
 const EnterGrid = Mount.make("EnterGrid", {}, (grid: HTMLElement) => {
   const run = () => {
-    const card = grid.querySelector<HTMLElement>(
-      `[${CARD_ID_ATTRIBUTE}][tabindex="0"]`
-    );
+    const card = gridTabStop(grid);
     if (card) {
       focusCard(card);
     }

@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import {
   SIGNUP_METHODS,
   type SignupMethod,
@@ -90,7 +91,7 @@ export const parseWorkosAuthFailure = (value: unknown): AuthFailure | null => {
     errorCode: typeof error?.code === "string" ? error.code : "unknown",
     errorMessage:
       typeof error?.message === "string"
-        ? scrubTelemetryString(error.message).slice(0, MAX_MESSAGE_LENGTH)
+        ? cutText(scrubTelemetryString(error.message), MAX_MESSAGE_LENGTH)
         : "",
     os: deviceOs(event.data?.user_agent),
   };

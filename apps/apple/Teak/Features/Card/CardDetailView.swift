@@ -16,6 +16,9 @@ struct CardDetailView: View {
     @State private var width = 0.0
     @State private var showEditSheet = false
     @State private var exporting: CardFile?
+    #if os(iOS)
+    @State private var photosAccessOff = false
+    #endif
     @State private var confirmDeleteForever = false
     @State private var pickingFolders = false
     @State private var editingLink = false
@@ -33,7 +36,9 @@ struct CardDetailView: View {
         .modifier(CardTitle(title: title, editable: editsTitle) { [model] text in Task { await model?.saveTitle(text) } })
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+        // Swiping back while the card is still zooming open leaves its bars on the library,
+        // so the card gives them up itself once it's off the path.
+        .toolbarVisibility(sizeClass == .compact && router.isOpen(route.id) ? .hidden : .automatic, for: .tabBar)
         #endif
         .task {
             if model == nil { model = CardDetailModel(id: route.id, backend: app.backend, spotlight: app.spotlight, reportsOpen: true) }
@@ -69,7 +74,7 @@ struct CardDetailView: View {
     @ViewBuilder private func content(_ model: CardDetailModel) -> some View {
         if let card = model.card {
             page(card, model)
-            .toolbar { toolbar(card, model) }
+            .toolbar { if router.isOpen(route.id) { toolbar(card, model) } }
             .sheet(isPresented: $showEditSheet) { CardEditView(cardId: card.id) }
             .sheet(isPresented: $editingLink) {
                 EditLinkSheet(address: card.url ?? "") { await model.saveLink($0) }
@@ -94,9 +99,16 @@ struct CardDetailView: View {
             })
             .focusedSceneValue(\.cardCommands, commands(card, model))
             .fileExporter(isPresented: Binding(presenting: $exporting), item: exporting,
-                          contentTypes: exporting.map { [$0.contentType] } ?? [], defaultFilename: exporting?.fileName) { _ in
+                          contentTypes: exporting.map { [$0.contentType] } ?? [], defaultFilename: exporting?.fileName) { result in
+                switch result {
+                case .success: model.show(tr("native.capture.saved"))
+                case .failure: model.show(tr("native.card.failed.download"), isError: true)
+                }
                 exporting = nil
             }
+            #if os(iOS)
+            .photosAccessAlert(isPresented: $photosAccessOff)
+            #endif
             .confirmationDialog(tr("native.card.deleteForever.title"), isPresented: $confirmDeleteForever) {
                 Button(tr("native.actions.deleteForever"), role: .destructive) { run { await model.deleteForever() } }
             } message: {
@@ -308,6 +320,14 @@ struct CardDetailView: View {
                 Button(tr("native.card.editLink.menu"), icon: "square-pen") { editingLink = true }
                     .accessibilityIdentifier("detail.editLink")
             }
+            #if os(iOS)
+            if card.fileUrl != nil, CardSheet.photosMedia(card.type, fileName: card.fileMetadata?.fileName,
+                                                          mimeType: card.fileMetadata?.mimeType) != nil {
+                Button(tr("apple.photos.save"), icon: "image-down") {
+                    Task { photosAccessOff = !(await CardFiles.saveToPhotos(card) { model.show($0, isError: $1) }) }
+                }
+            }
+            #endif
             if case let .file(url, name, _) = CardSheet.shareTarget(card) {
                 Button(downloadLabel, icon: "circle-arrow-down") {
                     exporting = CardFile(fileName: name) { url }

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { hold, refuse } from "../helpers/answers";
 import { gotoApp } from "../helpers/app";
+import { expectProblem } from "../helpers/page-watch";
 import type { EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
 
@@ -142,6 +143,8 @@ test("a palette of 12 can't grow, and one in Trash can only be copied from", ({
 }) =>
   runSpec(
     Effect.gen(function* () {
+      // Cards in Trash are faded on purpose, and the pointer rests on one.
+      expectProblem(browser, "unusable", /tile-swatch-code/);
       const twelve = Array.from(
         { length: 12 },
         (_, index) => `#0000${index.toString(16).padStart(2, "0")}`

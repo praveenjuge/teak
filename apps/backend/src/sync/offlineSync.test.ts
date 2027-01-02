@@ -13,7 +13,11 @@ import type { Env } from "../backend/env";
 import { respond, v1Json } from "../backend/reads/v1/envelope";
 import { fakeState } from "../backend/test/storage";
 import { vaultLayer } from "../backend/vault/vaultStorage";
-import { type ApplyWrite, syncServerLayer } from "./vaultSync";
+import {
+  acceptedOnceRead,
+  type ApplyWrite,
+  syncServerLayer,
+} from "./vaultSync";
 
 // A device's journal synced to the vault's end over sockets the test can cut:
 // the app's `syncOnce` against the vault's `syncServerLayer`.
@@ -25,8 +29,17 @@ class Wire implements Socket.WebSocketLike {
   peer: Wire | undefined;
   readyState = 1;
   private readonly listeners = new Map<string, Set<Listener>>();
-  /** What arrived before anything listened. */
+  private accepted = false;
+  /** What arrived before it was accepted, or anything listened. */
   private readonly waiting: Socket.WebSocketEvent[] = [];
+
+  /** As in a Worker: from here on, a message nothing listens to is lost. */
+  accept() {
+    this.accepted = true;
+    for (const event of this.waiting.splice(0)) {
+      queueMicrotask(() => this.emit("message", event));
+    }
+  }
 
   addEventListener(type: string, listener: Listener) {
     const held = this.listeners.get(type) ?? new Set();
@@ -59,7 +72,7 @@ class Wire implements Socket.WebSocketLike {
 
   private emit(type: string, event: Socket.WebSocketEvent) {
     const listeners = [...(this.listeners.get(type) ?? [])];
-    if (type === "message" && listeners.length === 0) {
+    if (type === "message" && listeners.length === 0 && !this.accepted) {
       this.waiting.push(event);
     }
     for (const listener of listeners) {
@@ -96,14 +109,7 @@ const syncingNotes = Effect.fnUntraced(function* (options: {
     const [client, server] = [new Wire(), new Wire()];
     client.peer = server;
     server.peer = client;
-    Queue.offerUnsafe(
-      sockets,
-      Effect.runSync(
-        Socket.fromWebSocket(Effect.succeed(server), {
-          disableReconnects: true,
-        })
-      )
-    );
+    Queue.offerUnsafe(sockets, Effect.runSync(acceptedOnceRead(server)));
     opened += 1;
     Effect.runFork(options.onSocket?.(client, opened) ?? Effect.void);
     return client;
@@ -146,6 +152,19 @@ const contentOf = (body: unknown): string =>
   (body as { content: string }).content;
 
 describe("offline saves reaching the vault", () => {
+  it.live("wait while the vault sets up its first sync", () =>
+    Effect.gen(function* () {
+      const [client, server] = [new Wire(), new Wire()];
+      client.peer = server;
+      server.peer = client;
+      const socket = yield* acceptedOnceRead(server);
+      client.send("hello");
+      yield* Effect.sleep(5);
+      const { pull } = yield* socket.reader;
+      expect(yield* pull).toEqual(["hello"]);
+    }).pipe(Effect.scoped, Effect.timeout("1 second"))
+  );
+
   it.live("arrive when the connection drops again while they sync", () =>
     Effect.gen(function* () {
       const saved: string[] = [];
@@ -196,6 +215,20 @@ describe("offline saves reaching the vault", () => {
           }),
       });
       expect(saved).toEqual(everyNote);
+    }).pipe(Effect.scoped)
+  );
+
+  it.live("carry their own id, for a save that landed without its answer", () =>
+    Effect.gen(function* () {
+      const keys: (string | null)[] = [];
+      yield* syncingNotes({
+        apply: ({ idempotencyKey }) =>
+          Effect.sync(() => {
+            keys.push(idempotencyKey);
+            return respond(v1Json(200, {}));
+          }),
+      });
+      expect(keys).toEqual(everyNote.map((_, at) => `s${at + 1}`));
     }).pipe(Effect.scoped)
   );
 

@@ -4,7 +4,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type { TeakClient } from "teak-sdk/effect";
 import { getUserFacingErrorMessage } from "./apiErrors";
-import type { AuthMode } from "./oauth";
+import { accountSwitches, type AuthMode, onAccountSwitch } from "./oauth";
 import { teakLayer } from "./teak";
 
 // Views read Teak through Atoms (`@effect/atom-react`), as the web app does:
@@ -13,18 +13,37 @@ import { teakLayer } from "./teak";
 // (actions, AI tools, no-view commands) still use `runTeak`.
 
 const runtimes = {
-  interactive: Atom.runtime(teakLayer("interactive")),
-  silent: Atom.runtime(teakLayer("silent")),
+  interactive: Atom.runtime(teakLayer("interactive", { oneAccount: false })),
+  silent: Atom.runtime(teakLayer("silent", { oneAccount: false })),
 } satisfies Record<AuthMode, unknown>;
 
+/** Changes when another account signs in. */
+export const accountSwitchesAtom = Atom.make((get) => {
+  get.addFinalizer(
+    onAccountSwitch(() => {
+      get.setSelf(accountSwitches());
+    }),
+  );
+  return accountSwitches();
+});
+
 /**
- * An Atom of a Teak call. `auth` is how a missing sign-in is handled:
- * `interactive` may open sign-in, `silent` fails instead.
+ * An Atom of a Teak call. Each account has an answer of its own, so one never
+ * shows the last one's while it loads. `auth` is how a missing sign-in is
+ * handled: `interactive` may open sign-in, `silent` fails instead.
  */
 export const teakAtom = <A, E>(
   effect: Effect.Effect<A, E, TeakClient>,
   auth: AuthMode = "interactive",
-) => runtimes[auth].atom(effect);
+) => {
+  const forAccount = Atom.family((switches: number) =>
+    Atom.withLabel(runtimes[auth].atom(effect), `account ${switches}`),
+  );
+  return Atom.readable(
+    (get) => get(forAccount(get(accountSwitchesAtom))),
+    (refresh) => refresh(forAccount(accountSwitches())),
+  );
+};
 
 export const teakAtomFamily = <Arg, A, E>(
   read: (arg: Arg) => Effect.Effect<A, E, TeakClient>,

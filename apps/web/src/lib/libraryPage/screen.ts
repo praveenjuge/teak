@@ -5,12 +5,16 @@ import { cardElement } from "@/components/cards/cardElement";
 import { isOptimisticCard } from "@/components/cards/types";
 import { addSharedText, openNewNote } from "@/components/forms/composerState";
 import { savePasted } from "@/components/forms/saveNote";
-import { makeGridFocus } from "@/components/grids/gridFocus";
+import { gridTabStop, makeGridFocus } from "@/components/grids/gridFocus";
 import { focusRevisitDeck } from "@/components/revisit/focusRevisitDeck";
 import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
 import { type AppServices, StoreService } from "@/lib/appStore/ui";
 import { isOverlayOpen, isTypingTarget } from "@/lib/keyboardShortcuts";
-import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
+import {
+  focusedElement,
+  focusOnceLost,
+  giveFocusBack,
+} from "@/lib/returnFocus";
 import { fire, listen } from "@/lib/scoped";
 import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
 import { steadyAtom } from "@/lib/steadyAtom";
@@ -113,11 +117,11 @@ const makeScreen = (
       ? Effect.void
       : Effect.andThen(
           cardGone,
-          Effect.sync(() => {
+          Effect.suspend(() => {
             const deck = registry.get(page.viewAtom).revisit.open;
             // Someone writing or searching beside the card stays there.
             if (!deck && isTypingTarget(document.activeElement)) {
-              return;
+              return Effect.void;
             }
             if (!(deck ? focusRevisitDeck() : gridFocus.returnTo(left))) {
               // A card unpinned while it was open left the row for the grid.
@@ -126,6 +130,13 @@ const makeScreen = (
               );
             }
             focused = null;
+            // The grid can be about to change under it: a tag that hides the
+            // card, or a list still on its way.
+            return deck
+              ? Effect.void
+              : focusOnceLost(
+                  () => cardElement(document, left) ?? gridTabStop()
+                );
           })
         );
   };

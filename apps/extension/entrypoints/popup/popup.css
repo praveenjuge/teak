@@ -112,7 +112,7 @@
 
   @media (hover: hover) {
     &:hover {
-      background-color: color-mix(in oklab, var(--primary) 90%, transparent);
+      background-color: color-mix(in oklab, var(--primary) 92%, black);
     }
   }
 }

@@ -240,9 +240,10 @@ export class FakeBucket {
     const all = [...this.objects.entries()]
       .filter(([key]) => key.startsWith(options.prefix))
       .sort(([a], [b]) => (a < b ? -1 : 1));
-    const start = options.cursor
+    const { cursor } = options;
+    const start = cursor
       ? Math.max(
-          all.findIndex(([key]) => key > options.cursor),
+          all.findIndex(([key]) => key > cursor),
           0
         )
       : 0;
@@ -361,7 +362,7 @@ export function withObjectGates<T extends { BUCKET: unknown }>(
       if (!gate) {
         const values = new Map<string, unknown>();
         const transactions = Semaphore.makeUnsafe(1);
-        const storage = {
+        const storage: Record<string, any> = {
           get(name: string) {
             return Effect.runPromise(Effect.sync(() => values.get(name)));
           },

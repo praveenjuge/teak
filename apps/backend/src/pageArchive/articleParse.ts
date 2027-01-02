@@ -9,6 +9,7 @@ import {
   isArticleLength,
 } from "../../../../packages/shared/text/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "../../../../packages/shared/files/limits";
+import { cutText } from "../../../../packages/shared/text/cutText";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 import { RASTER_DATA_URI } from "./rasterDataUri";
@@ -533,7 +534,7 @@ const truncateMarkdown = (
   if (markdown.length <= maxChars) {
     return { markdown, truncated: false };
   }
-  const head = markdown.slice(0, maxChars);
+  const head = cutText(markdown, maxChars);
   const boundary = head.lastIndexOf("\n\n");
   const cut = boundary > maxChars / 2 ? head.slice(0, boundary) : head;
   const fences = cut.match(/^\s*```/gmu)?.length ?? 0;

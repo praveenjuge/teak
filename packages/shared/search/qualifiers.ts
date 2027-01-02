@@ -1,3 +1,4 @@
+import { cutText } from "../text/cutText";
 import { type CardType, cardTypes } from "../constants";
 import { ACTIONABLE_LINK_CATEGORIES } from "../cards/linkCategories";
 import { MAX_TAG_KEY_LENGTH, tagKey } from "../cards/tags";
@@ -401,7 +402,7 @@ const parseQualifier = (
     case "like":
       return DOCUMENT_ID_PATTERN.test(value) ? { key, value } : null;
     case "mood": {
-      const text = value.replace(/\s+/g, " ").slice(0, MAX_MOOD_LENGTH).trim();
+      const text = cutText(value.replace(/\s+/g, " "), MAX_MOOD_LENGTH).trim();
       return text ? { key, value: text } : null;
     }
     case "price": {
@@ -409,7 +410,7 @@ const parseQualifier = (
       return bound ? { key, value: formatPriceBound(bound) } : null;
     }
     case "text": {
-      const text = value.replace(/\s+/g, " ").slice(0, MAX_OCR_TEXT_LENGTH);
+      const text = cutText(value.replace(/\s+/g, " "), MAX_OCR_TEXT_LENGTH);
       return text.trim() ? { key, value: text.trim() } : null;
     }
     default:

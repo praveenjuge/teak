@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import {
   type CardListSort,
   formatSearchQualifier,
@@ -52,7 +53,7 @@ export interface SearchUrlState {
 const MAX_URL_TAG_LENGTH = 256;
 
 export function parseTagParam(value: string | null): string {
-  return (value ?? "").trim().toLowerCase().slice(0, MAX_URL_TAG_LENGTH);
+  return cutText((value ?? "").trim().toLowerCase(), MAX_URL_TAG_LENGTH);
 }
 
 /**
@@ -67,7 +68,7 @@ const MAX_URL_HEX_COLORS = 16;
 const HEX_COLOR_PATTERN = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 const urlSearchText = (q: string): string =>
-  q.trim().slice(0, MAX_URL_SEARCH_LENGTH).trimEnd();
+  cutText(q.trim(), MAX_URL_SEARCH_LENGTH).trimEnd();
 
 interface ReadableParams {
   get: (name: string) => string | null;
@@ -92,8 +93,7 @@ export function parseCardTypesParam(value: string | null): CardType[] {
 }
 
 const listParts = (value: string | null | undefined): string[] =>
-  (value ?? "")
-    .slice(0, MAX_URL_FILTER_LENGTH)
+  cutText(value ?? "", MAX_URL_FILTER_LENGTH)
     .split(",")
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean);
@@ -136,14 +136,14 @@ export function timeFilterFromUrl(
   date: string | undefined,
   options: { now?: Date; weekStart?: 0 | 1 } = {}
 ): TimeFilter | null {
-  const label = (date ?? "").trim().slice(0, MAX_URL_FILTER_LENGTH);
+  const label = cutText((date ?? "").trim(), MAX_URL_FILTER_LENGTH);
   return label
     ? parseTimeSearchQuery(label.replace(/\s+–\s+/g, " to "), options)
     : null;
 }
 
 export function parseDateParam(value: string | null): string {
-  const date = (value ?? "").trim().slice(0, MAX_URL_FILTER_LENGTH);
+  const date = cutText((value ?? "").trim(), MAX_URL_FILTER_LENGTH);
   // The label the page shows, so `date=2026-01-05` and the `Jan 5, 2026`
   // the page writes back read as the same search.
   return timeFilterFromUrl(date)?.label ?? "";

@@ -16,6 +16,10 @@ public enum ShareTarget: Hashable, Sendable {
     case file(url: URL, fileName: String, mimeType: String?)
 }
 
+public enum PhotosMedia: Sendable {
+    case photo, video
+}
+
 public struct LinkMediaItem: Hashable, Sendable {
     public let url: URL
     public let width: Double?
@@ -157,6 +161,17 @@ public enum CardSheet {
             return file(card.thumbnailUrl ?? card.screenshotUrl, name: nil, mime: nil)
         default:
             return file(card.fileUrl, name: card.fileMetadata?.fileName, mime: card.fileMetadata?.mimeType)
+        }
+    }
+
+    /// What Photos keeps a card's file as, or nil when it can't: it takes a GIF, a video card here, only as a photo,
+    /// and no SVG, WebM, Matroska, AVI, MPEG or WMV.
+    public static func photosMedia(_ type: CardType, fileName: String?, mimeType: String? = nil) -> PhotosMedia? {
+        guard type == .image || type == .video else { return nil }
+        switch FileFormats.infer(fileName: fileName ?? "", mimeType: mimeType)?.id {
+        case "gif": return .photo
+        case "svg", "webm", "video": return nil
+        default: return type == .image ? .photo : .video
         }
     }
 

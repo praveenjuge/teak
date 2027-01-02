@@ -6,7 +6,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
@@ -14,9 +14,12 @@ import type { RaycastFolder } from "./lib/api";
 import { useTeakRead } from "./lib/atoms";
 import { folderTint } from "./lib/folderColors";
 import { foldersAtom } from "./lib/reads";
+import { useAccountText } from "./lib/useAccountText";
+import { usePushedView } from "./lib/usePushedView";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function FolderCardsView({ folder }: { folder: RaycastFolder }) {
+  usePushedView();
   return (
     <CardsListCommand
       emptyDescription={
@@ -50,7 +53,7 @@ export default function FoldersCommand() {
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useAccountText();
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter folders…",

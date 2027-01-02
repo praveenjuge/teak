@@ -193,6 +193,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Quote.** `"verify-<run-id> quote"` is a quote at once; `> verify-<run-id> a quote` may become one, without the `>`.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Palette: …" within 30 s. One code beside words stays text.
 - **Note window.** Escape, X and a click outside save; "Discard" doesn't, and its message has "Undo". On a note's panel "Edit" (Ctrl+E) opens the same window; "Done" goes back, and no tile moves.
+- **Before the page is live.** Hold `/assets/**.js` back a second, press N and type: every letter is in the note, and no card is archived. `/` puts the cursor in the search field and selects what it holds. On a page without the first card (Tags, Favorites) the note window opens once the page is live, with what was typed.
 - **Paste on the library.** A link: "Link saved" with "Undo". Other text: the window.
 - **Draft.** Reload keeps it, on the first card (localStorage `teak:composer-draft:<user id>`); saving clears it.
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser, "r" the recorder. `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer.
@@ -202,6 +203,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Instant upload card.** A picked, dropped or pasted file shows a disabled card at once with "Uploading <n>%". Abort its `PUT` with a route: "Upload failed" with "Retry" and "Remove"; Retry ends in the real card.
 - **The server makes the card.** The network log shows `POST /v1/uploads` with `card`, then the `PUT`, and no `POST /v1/cards`. Close the tab once the `PUT` is sent: the card is there on the next open.
 - **Checked just after.** A picture's local preview stays up until the stored one loads: no empty tile or change of height. `broken.svg` holding `<svg nope` ends as a card reading "This file couldn’t be read. Upload it again.", with no Download.
+- **BMP.** `scan.bmp` ends as a picture card named "scan.png", with the same pixels (`apps/backend/src/images/bmp.ts`). One over 25 MB, or compressed, can't be read.
 
 **Gotchas:**
 
@@ -325,6 +327,7 @@ Precondition: a card holding this run's marker ([capture](./web.md#capture) or t
 - **More like this.** `?q=like:<id>`, chip "Similar to · <title>", closest cards first, never the card itself or the whole library.
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card: it closes, and the URL is `q=tag:"…"` without `card=`.
 - **Revisit.** One card at a time over the whole window. The keys still work after clicking "Archive". Drag past 96 px: "Release to keep" or "Release to archive". Space opens the card over the deck. Keep one, archive one, reload: "1 of 18". A second browser on the account shows the same deck.
+- **Plurals.** With a note "verify-<run-id> banana bread", `/?q=bananas` shows it, and it isn't marked related. A note with only "bananarama" isn't there, unless it is marked related.
 - **Accents.** With a note "verify-<run-id> Crème brûlée", `/?q=creme brulee` shows it, and it isn't marked related.
 - **Highlight search.** A word only a highlight holds finds its link, whose tile shows "Matched highlight" and the passage; a word only its note holds, "Matched note".
 - **Navigation.** Hover Favorites, Tags, a folder and Settings, let the requests finish, then open each within five seconds: no repeat request.

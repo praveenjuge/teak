@@ -1,5 +1,8 @@
+import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
 import { nearestRemainingCardIds } from "@/lib/cardNeighbors";
-import { cardElement } from "../cards/cardElement";
+import { focusOnceLost } from "@/lib/returnFocus";
+import { CARD_ID_ATTRIBUTE, cardElement } from "../cards/cardElement";
 
 export const GRID_SELECTOR = "[data-slot='card-grid']";
 
@@ -52,3 +55,39 @@ export const makeGridFocus = () => {
     },
   };
 };
+
+/** The grid's own place in the page's Tab order: its last focused card. */
+export const gridTabStop = (grid: ParentNode | null = document) =>
+  grid?.querySelector<HTMLElement>(`[${CARD_ID_ATTRIBUTE}][tabindex="0"]`);
+
+/**
+ * Focuses `cardId` once what had the focus is gone (its menu, or a dialog the
+ * grid opened), or the nearest of `cardIds` when the card itself went. The
+ * last card takes the grid with it, so this goes on without the grid.
+ */
+export const FocusGrid = Command.make(
+  "FocusGrid",
+  {
+    args: {
+      cardId: Schema.NullOr(Schema.String),
+      cardIds: Schema.Array(Schema.String),
+    },
+  },
+  ({ cardId, cardIds }) =>
+    focusOnceLost(
+      () =>
+        (cardId === null
+          ? null
+          : (cardElement(document, cardId) ??
+            nearestRemainingCardIds(
+              cardIds,
+              cardIds.filter((id) => id !== cardId),
+              cardId
+            )
+              .map((id) => cardElement(document, id))
+              .find((found) => found !== null))) ?? gridTabStop()
+    ).pipe(
+      Effect.forkDetach({ startImmediately: true }),
+      Effect.as({ _tag: "Refocused" } as const)
+    )
+);

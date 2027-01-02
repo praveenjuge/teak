@@ -22,6 +22,7 @@
  * Submit and report (scripts/ci/apple/submit.ts):
  *   read-state, check-handoff, version, age-rating, submit, prove,
  *   failed-jobs, diagnostics
+ *   retry            starts the release again when no Mac was free (retry.ts)
  *
  * Status (scripts/ci/apple/status.ts):
  *   status           every pending release's state, issue and the Mac release
@@ -42,6 +43,7 @@ import {
   state,
   verify,
 } from "./apple/build.ts";
+import { retry } from "./apple/retry.ts";
 import {
   archive,
   dsyms,
@@ -83,6 +85,7 @@ const STEPS = {
   prove,
   "failed-jobs": failedJobs,
   diagnostics,
+  retry,
   status,
 } as const;
 

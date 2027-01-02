@@ -4,6 +4,7 @@ import { TeakApiError } from "teak-sdk";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import type { TeakSaveResponse } from "../types/messages";
 import { isSupportedInlineSaveHost } from "../types/social";
+import { errorResponse } from "./saveFailures";
 import { inExtensionWords, isSignedOut, teakEffectClient } from "./oauthAuth";
 import { type PageSnapshot, uploadPageSnapshot } from "./pageSnapshot";
 import { parseUrl } from "./restrictedUrl";
@@ -108,22 +109,17 @@ export const saveToTeak = (
 ): Effect.Effect<TeakSaveResponse> =>
   Effect.gen(function* () {
     if (!input.content.trim()) {
-      return {
-        status: "error",
-        message: "No content to save",
-        code: "EMPTY_CONTENT",
-      } satisfies TeakSaveResponse;
+      return errorResponse("No content to save", "EMPTY_CONTENT");
     }
     const parsedUrl = parseContentAsUrl(input.content.trim());
     if (
       input.enforceAllowedHosts &&
       !(parsedUrl && isAllowedInlineHost(parsedUrl.hostname))
     ) {
-      return {
-        status: "error",
-        message: "Unsupported host for inline save",
-        code: "UNSUPPORTED_HOST",
-      } satisfies TeakSaveResponse;
+      return errorResponse(
+        "Unsupported host for inline save",
+        "UNSUPPORTED_HOST"
+      );
     }
     const client = dependencies.client ?? teakEffectClient();
     const content = parsedUrl ? parsedUrl.toString() : input.content;

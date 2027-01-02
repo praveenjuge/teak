@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/text/article";
 import { cardLinkTokensToText } from "@teak/shared/cards/cardLinks";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
@@ -84,24 +85,26 @@ export const buildEmbeddingText = (
   const body =
     ownContent ??
     (isArticle
-      ? extracted?.slice(0, ARTICLE_EMBEDDING_OPENING_CHARS)
+      ? cutText(extracted, ARTICLE_EMBEDDING_OPENING_CHARS)
       : extracted) ??
     clean(card.aiTranscript);
-  return [
-    title,
-    clean(card.metadataDescription) ?? clean(preview?.description),
-    clean(card.aiSummary),
-    tags.length ? `Tags: ${Array.from(new Set(tags)).join(", ")}` : undefined,
-    clean(card.notes),
-    card.visualStyles?.length
-      ? `Style: ${card.visualStyles.join(", ")}`
-      : undefined,
-    clean(card.aiOcrText)?.slice(0, BODY_CHARS),
-    body?.slice(0, BODY_CHARS),
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join("\n")
-    .slice(0, MAX_TEXT_CHARS);
+  return cutText(
+    [
+      title,
+      clean(card.metadataDescription) ?? clean(preview?.description),
+      clean(card.aiSummary),
+      tags.length ? `Tags: ${Array.from(new Set(tags)).join(", ")}` : undefined,
+      clean(card.notes),
+      card.visualStyles?.length
+        ? `Style: ${card.visualStyles.join(", ")}`
+        : undefined,
+      cutText(clean(card.aiOcrText), BODY_CHARS),
+      cutText(body, BODY_CHARS),
+    ]
+      .filter((part): part is string => Boolean(part))
+      .join("\n"),
+    MAX_TEXT_CHARS
+  );
 };
 
 export const embeddingHash = (

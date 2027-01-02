@@ -10,7 +10,7 @@ import type {
 } from "../email/types";
 
 export const fixture = (name: string): string =>
-  readFileSync(new URL(`../email/fixtures/${name}`, import.meta.url), "utf8");
+  readFileSync(`${import.meta.dirname}/../email/fixtures/${name}`, "utf8");
 
 export const headersOf = (eml: string): Headers => {
   const block = eml.split(/\r?\n\r?\n/, 1)[0] ?? "";

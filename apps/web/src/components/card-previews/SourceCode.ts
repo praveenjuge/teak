@@ -9,7 +9,8 @@ export const sourceCode = <M>(
   { code, colors }: { code: string; colors: CodeColors }
 ) =>
   h.pre
-    .attr("data-not-typeset", "")
+    // Long lines scroll, by the arrow keys too.
+    .attrs({ "data-not-typeset": "", tabindex: "0" })
     .class("source-code-preview source-code")
     .children(
       h.code.children(

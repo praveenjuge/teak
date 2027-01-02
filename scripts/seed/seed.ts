@@ -423,6 +423,9 @@ const main = Effect.fn("seedMain")(function* (argv: string[]) {
     Effect.provide(
       TeakClient.layer({
         ...(baseUrl ? { baseUrl } : {}),
+        // A local backend busy with the pictures just sent can stand still
+        // for over half a minute.
+        timeoutMs: 90_000,
         tokenProvider: staticTokenProvider(token),
         userAgent: "teak-seed",
       })

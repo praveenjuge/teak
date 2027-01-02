@@ -835,7 +835,8 @@
   "apple": {
     "infoPlist": {
       "NSCameraUsageDescription": "Teak usa la cámara para capturar las fotos y los vídeos que guarda en su biblioteca.",
-      "NSMicrophoneUsageDescription": "Teak graba las notas de voz que guarda en su biblioteca."
+      "NSMicrophoneUsageDescription": "Teak graba las notas de voz que guarda en su biblioteca.",
+      "NSPhotoLibraryAddUsageDescription": "Teak añade a Fotos las fotos y los vídeos de sus tarjetas cuando elige Guardar en Fotos."
     },
     "safari": {
       "extensionDescription": "Guarde páginas de Safari en su biblioteca de Teak.",
@@ -1026,6 +1027,14 @@
       "zoomIn": "Ampliar",
       "zoomOut": "Reducir",
       "zoomToFit": "Ajustar a la ventana"
+    },
+    "photos": {
+      "save": "Guardar en Fotos",
+      "saving": "Guardando en Fotos…",
+      "saved": "Guardado en Fotos",
+      "failed": "No se pudo añadir a Fotos. Guárdelo en Archivos.",
+      "accessOff": "El acceso a Fotos está desactivado",
+      "accessOffMessage": "Permita que Teak añada fotos en los ajustes e inténtelo de nuevo."
     }
   },
   "android": {

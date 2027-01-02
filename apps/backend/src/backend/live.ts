@@ -1,7 +1,8 @@
 import { LIVE_SESSION_HEADER, liveTokenOf } from "@teak/api/live";
 import { Effect } from "effect";
 import { answerJson } from "../boundary/route";
-import { Vaults } from "../services";
+import { wakeLinkFetcher } from "../media/linkFetcher";
+import { Containers, Vaults } from "../services";
 import type { KeySet } from "./auth/jwksCache";
 import { invalidAuthLimit } from "./auth/rateLimits";
 import { authorizedCaller } from "./auth/v1Caller";
@@ -18,7 +19,8 @@ const errorBody = (code: string, error: string) => ({ code, error });
 export const liveSocket = Effect.fn("live.socket")(function* (
   request: Request,
   env: Env,
-  keySet: KeySet
+  keySet: KeySet,
+  ctx: { waitUntil: (promise: Promise<unknown>) => void }
 ) {
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return yield* answerJson(
@@ -58,9 +60,20 @@ export const liveSocket = Effect.fn("live.socket")(function* (
     );
   }
   const vaults = yield* Vaults;
-  return yield* vaults
+  const answered = yield* vaults
     .call(caller.teakUserId, (vault) =>
       vault.fetch(new Request(request, { headers: handed }))
     )
     .pipe(Effect.orDie);
+  // Someone opened a Teak app, and may save a link in the next moments. The
+  // vault refuses a session that has since signed out.
+  if (caller.session && answered.status === 101) {
+    const containers = yield* Containers;
+    ctx.waitUntil(
+      Effect.runPromise(
+        Effect.provideService(wakeLinkFetcher, Containers, containers)
+      )
+    );
+  }
+  return answered;
 });

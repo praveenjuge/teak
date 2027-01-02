@@ -20,7 +20,7 @@ Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
-process.env.NODE_ENV = "development";
+Object.assign(process.env, { NODE_ENV: "development" });
 const { sessionHintHeaders, signInGuard } = await import("../server/session");
 const { analyticsProxy } = await import("../server/analyticsProxy");
 const { createNonce, withSecurityHeaders } =
@@ -150,7 +150,9 @@ describe("the /ingest analytics proxy", () => {
           const response = yield* proxy(path, {
             headers: { cookie: "wos-session=secret", "user-agent": "test" },
           });
-          expect(yield* Effect.promise(() => response?.text())).toBe("ok");
+          expect(yield* Effect.promise(async () => response?.text())).toBe(
+            "ok"
+          );
           expect(forwarded.map((request) => request.url)).toEqual([target]);
           expect(forwarded[0]?.headers.get("cookie")).toBeNull();
           expect(forwarded[0]?.headers.get("user-agent")).toBe("test");

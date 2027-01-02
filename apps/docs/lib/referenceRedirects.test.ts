@@ -23,6 +23,9 @@ describe("legacy API reference addresses", () => {
     expect(target("/reference/operations/get-healthz")).toBe(
       "/reference/operations/get-health"
     );
+    expect(target("/reference/operations/get-v1-cards-favorites")).toBe(
+      "/reference/operations/list-cards"
+    );
     expect(target("/reference/operations/get-v1-cards-search")).toBe(
       "/reference/operations/list-cards"
     );

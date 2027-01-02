@@ -71,18 +71,20 @@ test("scrolling the library shows more cards without shifting the layout", ({
       );
 
       for (const shown of [60, 90]) {
-        yield* Effect.promise(() =>
-          browser.evaluate(() => {
-            const cards = document.querySelectorAll(
-              "[data-slot='card-grid'] [data-card-id]"
-            );
-            cards[cards.length - 1]?.scrollIntoView({ block: "end" });
-            return cards.length;
-          })
-        );
+        // Each time to the last card drawn by then: cards that have just come
+        // may not be on the page yet, and the end is below them.
         yield* Effect.promise(() =>
           expect
-            .poll(() => loadedCardCount(browser))
+            .poll(async () => {
+              await browser.evaluate(() => {
+                const cards = document.querySelectorAll(
+                  "[data-slot='card-grid'] [data-card-id]"
+                );
+                cards[cards.length - 1]?.scrollIntoView({ block: "end" });
+                return cards.length;
+              });
+              return loadedCardCount(browser);
+            })
             .toBeGreaterThanOrEqual(shown)
         );
         yield* Effect.promise(() =>

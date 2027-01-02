@@ -9,13 +9,13 @@ import {
   List,
   showToast,
   Toast,
-  useNavigation,
 } from "@raycast/api";
 import { Effect } from "effect";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { TagSummary } from "../lib/api";
 import { runTeak } from "../lib/api";
 import { changeTagWithFeedback } from "../lib/tagOperations";
+import { usePushedView } from "../lib/usePushedView";
 
 const MAX_TAG_LENGTH = 64;
 
@@ -25,16 +25,8 @@ interface TagChangeProps {
 }
 
 export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const submittingRef = useRef<boolean>(false);
-  // Leaving the form before Teak answers means `pop` would close another view.
-  const isOpenRef = useRef<boolean>(true);
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
-    };
-  }, []);
 
   const handleSubmit = (values: { name: string }) =>
     runTeak(
@@ -63,11 +55,7 @@ export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
         yield* changeTagWithFeedback(
           { kind: "rename", tag: tag.name, to: name },
           onFinished,
-          () => {
-            if (isOpenRef.current) {
-              pop();
-            }
-          },
+          pop,
         ).pipe(
           Effect.ensuring(
             Effect.sync(() => {
@@ -77,6 +65,7 @@ export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (
@@ -107,7 +96,7 @@ interface MergeTagListProps extends TagChangeProps {
 }
 
 export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
-  const { pop } = useNavigation();
+  const { openedIn, pop } = usePushedView();
   const targets = useMemo(
     () => tags.filter((other) => other.name !== tag.name),
     [tag.name, tags],
@@ -134,6 +123,7 @@ export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
         );
       }),
       "interactive",
+      openedIn,
     );
 
   return (

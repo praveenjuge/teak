@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import {
   type HighlightSpan,
   spansOverlap,
@@ -369,7 +370,7 @@ export const createHighlight = Effect.fnUntraced(function* (
       : { prefix: args.prefix.slice(-HIGHLIGHT_CONTEXT_CHARS) }),
     ...(args.suffix === undefined
       ? {}
-      : { suffix: args.suffix.slice(0, HIGHLIGHT_CONTEXT_CHARS) }),
+      : { suffix: cutText(args.suffix, HIGHLIGHT_CONTEXT_CHARS) }),
   };
   const overlaps = rows.some(
     (row) => isAnchored(row) && spansOverlap(row, span)

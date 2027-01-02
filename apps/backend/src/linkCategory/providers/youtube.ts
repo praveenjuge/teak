@@ -1,3 +1,4 @@
+import { cutText } from "@teak/shared/text/cutText";
 import type { LinkCategoryDetail } from "@teak/shared";
 import type { ProviderEnrichmentResult, RawSelectorMap } from "./common";
 import { formatDate, getRawAttribute } from "./common";
@@ -46,9 +47,10 @@ export const formatVideoLength = (
 export const enrichYoutube = (
   rawMap: RawSelectorMap
 ): ProviderEnrichmentResult | null => {
-  const channel = getRawAttribute(rawMap, "link[itemprop='name']", "content")
-    ?.slice(0, CHANNEL_MAX_LENGTH)
-    .trim();
+  const channel = cutText(
+    getRawAttribute(rawMap, "link[itemprop='name']", "content"),
+    CHANNEL_MAX_LENGTH
+  )?.trim();
   const durationRaw = getRawAttribute(
     rawMap,
     "meta[itemprop='duration']",

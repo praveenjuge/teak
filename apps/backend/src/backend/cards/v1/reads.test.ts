@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -82,7 +82,7 @@ const all = [soup, bread, link, linker, archived, trashed, hidden];
 const live = [linker, link, bread, soup];
 const tombstoneId = "k_gone_for_good";
 
-beforeAll(() =>
+beforeEach(() =>
   Effect.runPromise(
     Effect.gen(function* () {
       world = yield* scenario();
@@ -443,7 +443,7 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
     BUCKET: bucketServing(body).bucket,
   });
 
-  beforeAll(() =>
+  beforeEach(() =>
     Effect.runPromise(
       Effect.gen(function* () {
         yield* world.put("cards", [documentCard, articleCard]);

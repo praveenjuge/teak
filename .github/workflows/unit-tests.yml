@@ -123,6 +123,30 @@ jobs:
       - name: Run unit tests
         run: bun --no-env-file scripts/repo/run-tasks.ts test
 
+  # What a push brings, before it is one of many: a changed test that fails
+  # now and then, and a fix without what would have caught it.
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+      - name: Every fix brings its guard
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun --no-env-file scripts/repo/fix-guard.ts "$BASE..HEAD"
+      - name: Repeat changed tests
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun --no-env-file scripts/ci/repeat-changed-tests.ts "$BASE"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20

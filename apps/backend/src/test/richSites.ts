@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 
 export const richSiteFixture = (name: string): string =>
   readFileSync(
-    new URL(
-      `../workflows/cardProcessing/remote/fixtures/rich-sites/${name}`,
-      import.meta.url
-    ),
+    `${import.meta.dirname}/../workflows/cardProcessing/remote/fixtures/rich-sites/${name}`,
     "utf8"
   );
 

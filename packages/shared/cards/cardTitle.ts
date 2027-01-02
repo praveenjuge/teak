@@ -1,3 +1,4 @@
+import { cutText } from "../text/cutText";
 import type { Token, Tokens } from "marked";
 import { replaceCardLinkTokens } from "./cardLinks";
 import { cardOwnTitle } from "./cardOwnTitle";
@@ -19,8 +20,7 @@ export const truncateCardTitle = (value: string): string => {
   if (title.length <= MAX_CARD_TITLE_LENGTH) {
     return title;
   }
-  return title
-    .slice(0, MAX_CARD_TITLE_LENGTH)
+  return cutText(title, MAX_CARD_TITLE_LENGTH)
     .replace(LONE_HIGH_SURROGATE, "")
     .trimEnd();
 };
@@ -57,12 +57,13 @@ export const cardPreviewText = (
   card: TitledCard,
   linkTitle: (title: string, id: string) => string = (title) => title
 ): string | undefined =>
-  (card.type === "audio"
-    ? card.aiTranscriptPreview
-    : replaceCardLinkTokens(card.content ?? "", linkTitle)
-  )
-    ?.trim()
-    .slice(0, CONTENT_PREVIEW_LENGTH) || undefined;
+  cutText(
+    (card.type === "audio"
+      ? card.aiTranscriptPreview
+      : replaceCardLinkTokens(card.content ?? "", linkTitle)
+    )?.trim(),
+    CONTENT_PREVIEW_LENGTH
+  ) || undefined;
 
 const blockText = (token: Token): string => {
   switch (token.type) {
